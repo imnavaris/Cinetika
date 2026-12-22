@@ -793,7 +793,7 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
         for (let i = start; i < g.count; i++)
           g.alpha[i] *= h === src ? p.opacidadA : p.opacidadB;
       }
-    if (p.orden === 'Intercalado' && b) {
+    if (p.orden === 'Intercalado' && a && b) {
       let j = 0;
       for (let i = 0; i < Math.max(src.count, b.count); i++)
         for (let h of [src, b])
@@ -806,8 +806,10 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
   }
   if (id === 12 && p.pivote === 'Centro de límites') {
     let r = bbox(g);
-    X = r.minX + r.ancho / 2;
-    Y = r.minY + r.alto / 2;
+    if (Number.isFinite(r.ancho) && r.ancho > 0) {
+      X = r.minX + r.ancho / 2;
+      Y = r.minY + r.alto / 2;
+    }
   }
   if (id === 14 || id === 15) {
     let m =
@@ -3756,6 +3758,10 @@ function validProject(p) {
     Number.isInteger(p.canvas.height) &&
     Math.min(p.canvas.width, p.canvas.height) >= 1 &&
     Math.max(p.canvas.width, p.canvas.height) <= 5000 &&
+    Number.isFinite(p.canvas.fps) &&
+    p.canvas.fps > 0 &&
+    Number.isFinite(p.canvas.loopDuration) &&
+    p.canvas.loopDuration > 0 &&
     Array.isArray(p.graph?.nodes) &&
     Array.isArray(p.graph?.connections) &&
     p.graph.nodes.every(
