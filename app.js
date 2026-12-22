@@ -490,6 +490,7 @@ let project,
   analyser,
   midi,
   midiPush = 0,
+  midiInspect = 0,
   learn,
   cc = {},
   tutorial,
@@ -4238,14 +4239,13 @@ async function midiStart() {
           cc[id] = value / 127;
           let ch = status & 15;
           if (learn) {
-            let [min, max] = range(learn.key, idx(node(learn.nodeId)));
-            project.midiBindings.push({
-              ...learn,
-              channel: ch,
-              cc: id,
-              min,
-              max,
-            });
+            let [min, max] = range(learn.key, idx(node(learn.nodeId))),
+              b = { ...learn, channel: ch, cc: id, min, max },
+              ex = project.midiBindings.findIndex(
+                (m) => m.channel === ch && m.cc === id && m.key === b.key,
+              );
+            if (ex >= 0) project.midiBindings[ex] = b;
+            else project.midiBindings.push(b);
             learn = null;
             msg('Control MIDI asignado');
           }
@@ -4260,7 +4260,10 @@ async function midiStart() {
                 key: m.key,
                 value: n.params[m.key],
               });
-              if (n === sel()) inspect();
+              if (n === sel() && now() - midiInspect > 60) {
+                midiInspect = now();
+                inspect();
+              }
             }
           if (hit) {
             if (now() - midiPush > 1000) {
