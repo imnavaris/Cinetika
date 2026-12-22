@@ -76,7 +76,7 @@ export function compile(src) {
     } else if (['+', '-', '!'].includes(k)) {
       let r = parse(9);
       l = (e) => (k === '-' ? -r(e) : k === '!' ? +!r(e) : +r(e));
-    } else if (isFinite(+k)) l = () => +k;
+    } else if (!Number.isNaN(+k)) l = () => +k;
     else if (vars.includes(k)) l = (e) => e[k];
     else if (['PI', 'TAU', 'E', 'PHI'].includes(k))
       l = () => ({ PI, TAU: T, E: Math.E, PHI: 1.61803398875 })[k];

@@ -110,6 +110,18 @@ textarea:focus,
 select:focus {
   outline: 1px solid var(--focus-ring);
 }
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 99;
+  background: var(--bg-panel);
+  color: var(--fg-1);
+  padding: 6px 10px;
+}
+.skip:focus {
+  left: 0;
+}
 button.ico {
   width: 29px;
   padding: 0;
