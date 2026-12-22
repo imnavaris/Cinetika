@@ -1,7 +1,7 @@
 const CACHE = 'cinetika-v1';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest', '/icon.svg',
-  '/fonts/fonts.css',
+  '/app.css', '/fonts/fonts.css',
   '/src/primitivas.js', '/src/ruido.js', '/src/expresiones.js',
   '/src/geometria.js', '/src/gif.js', '/src/grafos.js',
   '/src/color.js', '/src/exportacion.js',

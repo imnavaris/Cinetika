@@ -17,10 +17,13 @@ Fonts are local (no CDN).
 
 ## Layout
 
-- `index.html` — the app: shell, UI logic, and the inline module script that
-  imports from `src/`.
+- `index.html` — markup only: no inline CSS or JS.
+- `app.css` — the styles.
+- `app.js` — the app: UI, render, audio, graph. Imports `src/`.
 - `src/` — pure modules (math, noise, expressions, geometry, GIF/LZW, graph,
   color, export). No DOM, no globals.
+- `pwa/` — `sw.js` service worker.
+- `servidor.py` — local server with `Service-Worker-Allowed`.
 - `test/` — node:test suites, one per module. Run: `node --test test/`.
 - `old/index.html` — the pre-modularization single-file version, kept as
   reference.
