@@ -14,7 +14,9 @@
 | `fonts/` | Fuentes locales (woff2 + fonts.css), sin CDN. |
 | `icon.svg` | Ícono de la PWA. |
 | `manifest.webmanifest` | Manifest de la PWA. |
-| `sw.js` | Service worker: shell precacheado, runtime cache. |
+| `pwa/sw.js` | Service worker: shell precacheado, runtime cache. |
+| `servidor.py` | Server local con `Service-Worker-Allowed` (offline). |
+| `app.js` | La app: UI, render, audio, grafo. Importa `src/`. |
 | `test/` | node:test suites, one per module. |
 | `old/index.html` | Pre-modularization single-file version. |
 | `docs/` | Design documents. |

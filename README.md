@@ -10,8 +10,10 @@ python3 -m http.server 8000
 ```
 
 Open http://localhost:8000/. The ES modules require a server; `file://` does
-not work. Fonts are local (no CDN); the service worker caches the shell for
-offline use.
+not work. Use `python3 servidor.py` for offline support: it sends the
+`Service-Worker-Allowed` header so the service worker in `pwa/` can control
+the root. With plain `python3 -m http.server` the app works, offline does not.
+Fonts are local (no CDN).
 
 ## Layout
 
