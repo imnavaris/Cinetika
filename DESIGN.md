@@ -238,7 +238,7 @@ selección, ON, play, tabs selected, keyframes, target, primary.
 ### Button
 
 Real del CSS:
-- `height:29px`, `padding:0 8px`, `border-radius:5px`, `background:none`,
+- `height:29px`, `padding:0 8px`, `border-radius:0`, `background:none`,
   `border:1px solid transparent`.
 - Hover / `.active`: `background:var(--surface)`, `color:var(--fg-1)`.
 - `button:focus-visible`: `outline:1px solid var(--focus-ring)`.
@@ -255,7 +255,7 @@ active, on (menta), primary (menta fill). Disabled: `--fg-3`.
 
 Real del CSS:
 - `background:var(--bg-control)`, `border:1px solid var(--border-1)`,
-  `height:30px`, `padding:5px 8px`, `border-radius:5px`.
+  `height:30px`, `padding:5px 8px`, `border-radius:0`.
 - Focus: `outline:1px solid var(--focus-ring)`.
 - `textarea`: `height:65px`, `resize:vertical`, 13px.
 - `input[type=number]`: `appearance:textfield`, `text-align:right`,
@@ -266,9 +266,9 @@ Real del CSS:
 
 ### Checkbox
 
-Real del CSS (la única pill):
-- `width:28px`, `height:16px`, `border-radius:15px`, `background:var(--border-2)`.
-- `:after`: 12×12 círculo `#d7dbe1`.
+Real del CSS:
+- `width:28px`, `height:16px`, `border-radius:0`, `background:var(--border-2)`.
+- `:after`: 12×12 cuadrado `#d7dbe1`.
 - `:checked`: `background:var(--mint)`, `:after` `margin-left:auto`,
   `background:#102724`.
 - Estado ON cambia forma (thumb a la derecha) y color: no es solo color.
@@ -300,24 +300,24 @@ Real del CSS:
   `h3` `gap:7px`.
 - `.scrub`: `cursor:ew-resize` (drag para cambiar valor).
 - `.badge`: `color-mix(--c 12%)`, `color:var(--c)`, `padding:6px`,
-  `border-radius:6px`.
+  `border-radius:0`.
 
 ### Node (grafo)
 
 Real del CSS:
 - `.node`: `width:200px`, `height:108px`, `background:var(--surface)`,
-  `border:1px solid var(--border-2)`, `border-radius:9px`,
+  `border:1px solid var(--border-2)`, `border-radius:0`,
   `box-shadow:0 3px 8px #0003`, `cursor:grab`.
 - `.sel`: `border-color:var(--c)`, `box-shadow:0 0 0 1px var(--c), 0 4px 12px #0003`;
   `.sel .nh` `color-mix(--c 17%)`.
 - `.err`: `border-color:#ff5151`.
 - `.bypass`: `opacity:.52`.
-- `.nh` (header): `height:34px`, `color-mix(--c 9%)`, `border-radius:8px 8px 0 0`,
+- `.nh` (header): `height:34px`, `color-mix(--c 9%)`, `border-radius:0`,
   `font-weight:600`, `svg` `color:var(--c)`.
 - `.meta`: `left:12px`, `top:47px`, `--dim`, 11px.
 - `.node canvas` (preview): `65×44`, `right:12px`, `bottom:18px`,
-  `border-radius:4px`, `--bg-control`, `outline:1px solid #ffffff08`.
-- `.flags`: botones 18×19, `border-radius:4px`, `--dim`; `.on`/hover `--mint`,
+  `border-radius:0`, `--bg-control`, `outline:1px solid #ffffff08`.
+- `.flags`: botones 18×19, `border-radius:0`, `--dim`; `.on`/hover `--mint`,
   `background:#24554d`.
 
 ### Port
@@ -341,7 +341,7 @@ Real del CSS:
 ### Dialog
 
 Real del CSS:
-- `dialog`: `width:min(92vw,510px)`, `max-height:87vh`, `border-radius:11px`,
+- `dialog`: `width:min(92vw,510px)`, `max-height:87vh`, `border-radius:0`,
   `background:var(--panel)`, `box-shadow:0 15px 65px #0006`.
 - `::backdrop`: `#050609aa`.
 - `#content`: `padding:18px`, `line-height:1.55`; `p` 13px `--fg-2`.
@@ -351,7 +351,7 @@ Real del CSS:
 
 Real del CSS:
 - `.grid`: `repeat(auto-fit,minmax(185px,1fr))`, `gap:13px`.
-- `.tile`: `--surface`, `padding:12px`, `border-radius:8px`, `border:var(--line)`;
+- `.tile`: `--surface`, `padding:12px`, `border-radius:0`, `border:var(--line)`;
   hover `border-color:var(--mint)`.
 - `img`: `width:100%`, `height:154px`, `object-fit:contain`.
 
@@ -364,11 +364,11 @@ Real del CSS:
 ### Toast / tutorial
 
 Real del CSS:
-- `#toast`: fixed, `bottom:35px`, centrado, `border-radius:8px`,
+- `#toast`: fixed, `bottom:35px`, centrado, `border-radius:0`,
   `box-shadow:0 4px 26px #0005`, `padding:14px`, `--surface`,
   `pointer-events:none`.
 - `#tutorial`: fixed, `bottom:40px`, `left:16px`, `width:300px`,
-  `border-radius:8px`, `border:var(--border-2)`, `--surface`.
+  `border-radius:0`, `border:var(--border-2)`, `--surface`.
 - `.target`: `outline:1px solid var(--mint)`, `outline-offset:3px`.
 - `.warn`: `color:var(--fam-comp)`.
 
@@ -377,7 +377,7 @@ Real del CSS:
 Real del CSS:
 - `.float`: absolute, `gap:2px`, `padding:3px`, `--panel`,
   `border:1px solid var(--border-1)`, `box-shadow:0 2px 7px #0002`,
-  `border-radius:8px`, `--dim`.
+  `border-radius:0`, `--dim`.
 - Posiciones: `#views` top-left, `#tools` centro-izq (columna, botones
   32×32), `#zoom` bottom-right, `#guides` bottom-left, `#history` top-right.
 - `.split` (handles de resize): 6px, hover `#60e4cc55`.
@@ -408,7 +408,7 @@ Real del CSS:
 |---|---|
 | Marcar estado con `--mint` (selección, ON, play) | Acento en texto corrido o fondos |
 | Jerarquía con peso, espacio y `--border` | Sombras en paneles, badges, eyebrows |
-| Radios reales del CSS (5/8/9/11px) | Pills fuera del checkbox |
+| Radios 0 en contenedores y controles | Radios grandes, pills |
 | Labels secos, un verbo | Adjuntos motivacionales, emoji |
 | Un primario por vista | Dos acentos peleando |
 | Color de familia = información (`--c`) | Color decorativo sin significado |
