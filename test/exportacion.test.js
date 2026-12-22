@@ -35,3 +35,6 @@ test('csv quoting', () => {
   const lines = csv(g).split('\r\n');
   assert.equal(lines[2], '1,"""",1,0,2,4,180,1,1,10,1,#00ff00');
 });
+test('csv count=0 solo header', () => {
+  assert.equal(csv({ ...g, count: 0 }), csv(g).split('\r\n')[0]);
+});

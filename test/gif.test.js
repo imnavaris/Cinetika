@@ -157,3 +157,16 @@ test('dither off por defecto y cambia la salida', () => {
   on.frame(fakeCanvas(W, H, data));
   assert.notDeepEqual(Array.from(off.parts[0]), Array.from(on.parts[0]));
 });
+test('colors=2: LZW min code size >= 2 (spec GIF)', () => {
+  const g = new Gif(W, H, 12, 2);
+  g.frame(fakeCanvas(W, H, pixels(W, H)));
+  const b = g.parts[0];
+  // paleta empieza en 50, se rellena a 2^bits entradas; min code byte tras la paleta
+  assert.equal(b[50 + (1 << 2) * 3], 2);
+});
+test('colors=256: extremos del rango', () => {
+  const g = new Gif(W, H, 12, 256);
+  g.frame(fakeCanvas(W, H, pixels(W, H)));
+  const b = g.parts[0];
+  assert.equal(b[50 + 3 * 256], 8);
+});
