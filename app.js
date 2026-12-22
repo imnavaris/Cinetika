@@ -4059,9 +4059,37 @@ async function asset(file) {
   let id = file.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\d _-]/gu, ''),
     ext = file.name.split('.').at(-1).toLowerCase();
   try {
+    if (ext === 'csv' || ext === 'txt') {
+      let texto = (await file.text()).trim();
+      if (!texto) throw 1;
+      let n = sel() && idx(sel()) === 0 ? sel() : find(0) || add(0);
+      push();
+      n.params.texto = texto;
+      selected = n.id;
+      selection = [n.id];
+      inspect();
+      refresh();
+      changed();
+      msg('Texto importado · ' + id);
+      return;
+    }
     if (ext === 'json') {
       let p = JSON.parse(await file.text());
-      if (!p.schemaVersion) throw 1;
+      if (!p.schemaVersion) {
+        if (Array.isArray(p) && p.every((v) => typeof v === 'string')) {
+          let n = sel() && idx(sel()) === 0 ? sel() : find(0) || add(0);
+          push();
+          n.params.texto = p.join('\n');
+          selected = n.id;
+          selection = [n.id];
+          inspect();
+          refresh();
+          changed();
+          msg('Texto importado · ' + id);
+          return;
+        }
+        throw 1;
+      }
       let base = blank(p.title);
       p = {
         ...base,
@@ -5838,7 +5866,7 @@ async function act(a, b, c) {
       close();
       $('#file').accept =
         a === 'import'
-          ? '.json'
+          ? '.json,.csv,.txt'
           : a === 'uploadFont'
             ? '.woff,.woff2,.ttf,.otf'
             : '.png,.jpg,.jpeg,.webp,.svg';
