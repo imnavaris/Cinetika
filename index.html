@@ -1,8 +1,60 @@
-<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor Tipográfico Nodal</title>
-<link rel="stylesheet" href="fonts/fonts.css">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#101215">
-<link rel="stylesheet" href="app.css">
-</head><body><div id="app"><header aria-label="Controles de composición"></header><nav aria-label="Operadores"><div class="tabs" id="leftTabs"></div><div id="filter" class="search"></div><div id="catalog" class="scroll grow"></div><div class="split" data-size="l"></div></nav><main aria-label="Lienzo"><canvas id="sheet"></canvas><canvas id="overlay"></canvas><div class="float" id="views"></div><div class="float" id="history"></div><div class="float" id="tools"></div><div class="float" id="guides"></div><div class="float" id="zoom"></div></main><aside aria-label="Inspector"><div class="tabs" id="rightTabs"></div><div id="inspector" class="scroll grow"></div><div id="help"></div><div class="split" data-size="r"></div></aside><section id="lower" aria-label="Red de operadores"><div class="split" data-size="b"></div><div class="tabs" id="bottomTabs"></div><div id="graph"><div id="world"><svg id="wires"></svg><div id="nodes"></div></div></div><div id="timeline" class="scroll hide"></div></section><footer></footer></div><div id="tutorial" class="col hide" aria-live="polite"></div><div id="toast" hidden role="status" aria-live="polite"></div><dialog><div class="tabs"><h2 id="modalTitle"></h2><button class="ico end" data-act="close" aria-label="Cerrar">✕</button></div><div id="content" class="col"></div></dialog><input hidden type="file" id="file" multiple>
-<script type="module" src="app.js"></script></body></html>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Editor Tipográfico Nodal</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#101215" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header aria-label="Controles de composición"></header>
+      <nav aria-label="Operadores">
+        <div class="tabs" id="leftTabs"></div>
+        <div id="filter" class="search"></div>
+        <div id="catalog" class="scroll grow"></div>
+        <div class="split" data-size="l"></div>
+      </nav>
+      <main aria-label="Lienzo">
+        <canvas id="sheet"></canvas><canvas id="overlay"></canvas>
+        <div class="float" id="views"></div>
+        <div class="float" id="history"></div>
+        <div class="float" id="tools"></div>
+        <div class="float" id="guides"></div>
+        <div class="float" id="zoom"></div>
+      </main>
+      <aside aria-label="Inspector">
+        <div class="tabs" id="rightTabs"></div>
+        <div id="inspector" class="scroll grow"></div>
+        <div id="help"></div>
+        <div class="split" data-size="r"></div>
+      </aside>
+      <section id="lower" aria-label="Red de operadores">
+        <div class="split" data-size="b"></div>
+        <div class="tabs" id="bottomTabs"></div>
+        <div id="graph">
+          <div id="world">
+            <svg id="wires"></svg>
+            <div id="nodes"></div>
+          </div>
+        </div>
+        <div id="timeline" class="scroll hide"></div>
+      </section>
+      <footer></footer>
+    </div>
+    <div id="tutorial" class="col hide" aria-live="polite"></div>
+    <div id="toast" hidden role="status" aria-live="polite"></div>
+    <dialog>
+      <div class="tabs">
+        <h2 id="modalTitle"></h2>
+        <button class="ico end" data-act="close" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="content" class="col"></div>
+    </dialog>
+    <input hidden type="file" id="file" multiple />
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
