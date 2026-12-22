@@ -34,3 +34,11 @@ Discovery nodes -> síntesis -> run de fixes -> QA -> cierre.
 
 ## Learnings
 (más abajo)
+
+## Cierre 2026-12-22
+- DAG discovery completado; plan en .omo/mass-ulw/discovery/plan.md.
+- Fixes aplicados: B1-B15 (persistencia/export/estado), R1-R11 perf, S1-S18 UI/seg, tests P1/P2/P3 (geometry, sampleAt, ops, ^, csv, isolíneas, gif extremos, ease, zip, Field2D, spline guard).
+- 12 commits (d405d46..494c185). Suite 72/72, npm run check exit 0.
+- QA surface: obscura screenshots antes/después (/tmp/cinetika-qa*.png); app renderiza sin estado roto.
+- Pendiente documentado: fixes de app.js (DOM) sin tests unitarios — no hay harness de tests para app.js; verificados por revisión + QA de surface.
+- Limpieza: servidor 8000 matado, temporales borrados.
