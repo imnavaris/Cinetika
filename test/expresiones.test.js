@@ -17,6 +17,8 @@ test('ternario', () => {
 test('funciones', () => {
   assert.equal(compile('sin(0)')({}), 0);
   assert.equal(compile('max(1,2)')({}), 2);
+  assert.equal(compile('max()')({}), 0);
+  assert.equal(compile('min()')({}), 0);
   assert.equal(compile('clamp(5,0,10)')({}), 5);
   assert.equal(compile('mod(7,3)')({}), 1);
   assert.equal(compile('fract(1.5)')({}), 0.5);

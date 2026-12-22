@@ -12,7 +12,7 @@ export class Gif {
     this.str('GIF89a');
     this.word(w);
     this.word(h);
-    this.b.push(112, 0, 0, 33, 255, 11);
+    this.b.push(0, 0, 112, 33, 255, 11);
     this.str('NETSCAPE2.0');
     this.b.push(3, 1, 0, 0, 0);
   }

@@ -79,6 +79,10 @@ test('estructura GIF header/LSD/app ext/GCE/frames/trailer', async () => {
   assert.equal(String.fromCharCode(...b.slice(0, 6)), 'GIF89a');
   assert.equal(b[6] | (b[7] << 8), W);
   assert.equal(b[8] | (b[9] << 8), H);
+  assert.equal(b[10] & 0x80, 0);
+  assert.equal(b[10], 0);
+  assert.equal(b[11], 0);
+  assert.equal(b[12], 112);
   assert.equal(String.fromCharCode(...b.slice(16, 27)), 'NETSCAPE2.0');
   assert.equal(b[32], 33);
   assert.equal(b[33], 249);

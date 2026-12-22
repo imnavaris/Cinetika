@@ -26,6 +26,8 @@ for (let f of 'sin cos tan asin acos atan atan2 sinh cosh tanh sqrt pow exp log 
   ' ',
 ))
   funcs[f] = Math[f];
+funcs.min = (...a) => (a.length ? Math.min(...a) : 0);
+funcs.max = (...a) => (a.length ? Math.max(...a) : 0);
 export const ops = {
   '||': (a, b) => +(a || b),
   '&&': (a, b) => +(a && b),
