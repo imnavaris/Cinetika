@@ -1948,6 +1948,48 @@ function example(j) {
 }
 const undo = [],
   redo = [];
+let portapapeles = null;
+function copiarSeleccion() {
+  if (!selection.length) return msg('Seleccioná nodos primero');
+  portapapeles = {
+    nodos: selection.map((id) => copy(node(id))).filter(Boolean),
+    aristas: edges()
+      .filter(
+        (e) => selection.includes(e.fromNode) && selection.includes(e.toNode),
+      )
+      .map((e) => ({
+        fromNode: e.fromNode,
+        fromPort: e.fromPort,
+        toNode: e.toNode,
+        toPort: e.toPort,
+      })),
+  };
+  msg(selection.length + ' nodos copiados');
+}
+function pegar() {
+  if (!portapapeles?.nodos.length) return msg('Portapapeles vacío');
+  push();
+  let mapa = {},
+    nuevos = [];
+  for (let v of portapapeles.nodos) {
+    let n = make(idx(v), v.params);
+    n.x = v.x + 40;
+    n.y = v.y + 40;
+    mapa[v.id] = n.id;
+    nuevos.push(n);
+  }
+  for (let e of portapapeles.aristas)
+    connect(
+      node(mapa[e.fromNode]),
+      node(mapa[e.toNode]),
+      inputIndex(node(mapa[e.toNode]), e),
+    );
+  selected = nuevos[0].id;
+  selection = nuevos.map((n) => n.id);
+  sound('node_add');
+  refresh();
+  changed();
+}
 let lastEdit = 0,
   lastKey,
   auto,
@@ -4921,7 +4963,7 @@ function manual(i) {
       .join('<br>') +
       '<br>AND exige ambas condiciones. NOT invierte la condición. XOR exige una sola condición verdadera.',
     'Abra Proyección y arrastre las cuatro esquinas. Haga doble clic en la ventana secundaria para entrar en pantalla completa. Use el menú contextual de un número para aprender un controlador MIDI. En Entrada Audio / MIDI active el micrófono y seleccione graves, medios, agudos o RMS. El navegador debe permitir el dispositivo. Exporte el proyecto como JSON para mantener nodos y pistas.',
-    'Espacio: reproducir o pausar. Mayús+Espacio: reiniciar. Coma y punto: cuadro anterior y siguiente. V: carácter. P: pluma. T: texto. F: fuerza. H: paneo. G: guías. Mayús+1: encuadrar. Tab: ocultar paneles. Mayús+A: añadir operador. Ctrl+S: guardar. Ctrl+E: exportar. Ctrl+D: duplicar. Ctrl+Z: deshacer. Ctrl+Mayús+Z: rehacer. M: silencio. Mayús+B/F/I: apagón, congelación e inversión. Alt+1–9: escenas rápidas.',
+    'Espacio: reproducir o pausar. Mayús+Espacio: reiniciar. Coma y punto: cuadro anterior y siguiente. V: carácter. P: pluma. T: texto. F: fuerza. H: paneo. G: guías. Mayús+1: encuadrar. Tab: ocultar paneles. Mayús+A: añadir operador. Ctrl+S: guardar. Ctrl+E: exportar. Ctrl+D: duplicar. Ctrl+C/V: copiar y pegar nodos. Ctrl+Z: deshacer. Ctrl+Mayús+Z: rehacer. M: silencio. Mayús+B/F/I: apagón, congelación e inversión. Alt+1–9: escenas rápidas.',
   ][i];
   modal(
     'Referencia técnica',
@@ -5803,6 +5845,12 @@ window.onkeydown = (e) => {
   if (dialog.open) return;
   if (e.target.matches('input,textarea,select') && !ctrl) return;
   let action;
+  if (ctrl && (k === 'c' || k === 'v')) {
+    if (e.target.matches('input,textarea,select')) return;
+    e.preventDefault();
+    k === 'c' ? copiarSeleccion() : pegar();
+    return;
+  }
   if (ctrl)
     action = {
       z: e.shiftKey ? 'redo' : 'undo',
