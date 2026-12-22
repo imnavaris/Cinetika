@@ -2137,7 +2137,14 @@ function bars() {
   for (let b of all('#tools button,#guides button'))
     b.setAttribute('aria-pressed', String(b.classList.contains('on')));
   let tabs = (a, arr, v) =>
-    arr.map((s) => btn(a + ':' + s, '', s, v === s ? 'selected' : '')).join('');
+    arr
+      .map((s) =>
+        btn(a + ':' + s, '', s, v === s ? 'selected' : '').replace(
+          '<button ',
+          `<button role="tab" aria-selected="${v === s}" `,
+        ),
+      )
+      .join('');
   html(
     '#leftTabs',
     tabs(
@@ -2159,6 +2166,9 @@ function bars() {
       'Grafo nodal',
       bottom === 'Grafo nodal' ? 'selected' : '',
       'Grafo nodal',
+    ).replace(
+      '<button ',
+      `<button role="tab" aria-selected="${bottom === 'Grafo nodal'}" `,
     ) +
       btn(
         'timeline',
@@ -2166,6 +2176,9 @@ function bars() {
         'Línea de tiempo',
         bottom === 'Línea de tiempo' ? 'selected' : '',
         'Línea de tiempo',
+      ).replace(
+        '<button ',
+        `<button role="tab" aria-selected="${bottom === 'Línea de tiempo'}" `,
       ) +
       '<div class="bar end">' +
       (bottom === 'Grafo nodal'
@@ -2936,8 +2949,10 @@ function overlay() {
     h = main.clientHeight,
     dpr = Math.min(devicePixelRatio, 2),
     { width: W, height: H } = project.canvas;
-  over.width = w * dpr;
-  over.height = h * dpr;
+  if (over.width !== w * dpr || over.height !== h * dpr) {
+    over.width = w * dpr;
+    over.height = h * dpr;
+  }
   over.style.width = w + 'px';
   over.style.height = h + 'px';
   let q = ctx(over);
@@ -3631,7 +3646,7 @@ async function library(preset = false) {
             .join(' ')
             .toLowerCase()
             .includes($('#libq').value.toLowerCase())
-            ? `<div class="tile col">${preset ? '' : `<img alt="${esc(name)}" src="${r.thumbnailDataUrl || ''}" data-act="open${s}">`}<button class="cut" data-act="open${s}">${esc(name)}</button><div class="row spread">${btn('rename' + s, 'pen', 'Renombrar') + btn('duplicate' + s, 'copy', 'Duplicar') + (preset ? btn('overwrite' + s, 'save', 'Sobrescribir') : btn('download' + s, 'export', 'Exportar JSON') + btn('slot' + s, 'screen', 'Asignar escena rápida')) + btn('delRecord' + s, 'trash', 'Eliminar')}</div></div>`
+            ? `<div class="tile col">${preset ? '' : `<img alt="${esc(name)}" src="${esc(r.thumbnailDataUrl || '')}" data-act="open${s}">`}<button class="cut" data-act="open${s}">${esc(name)}</button><div class="row spread">${btn('rename' + s, 'pen', 'Renombrar') + btn('duplicate' + s, 'copy', 'Duplicar') + (preset ? btn('overwrite' + s, 'save', 'Sobrescribir') : btn('download' + s, 'export', 'Exportar JSON') + btn('slot' + s, 'screen', 'Asignar escena rápida')) + btn('delRecord' + s, 'trash', 'Eliminar')}</div></div>`
             : '';
         })
         .join('') || '<p>No hay elementos guardados con estos criterios.</p>',
@@ -5672,6 +5687,7 @@ window.onkeydown = (e) => {
     ) {
       e.preventDefault();
       document.body.classList.add('clean');
+      sheet.focus();
       position();
     }
     return;
@@ -5855,7 +5871,7 @@ window.__ETN_DIAG__ = {
     };
   },
 };
-project = restoreMirror() ?? example(0);
+project = (p => (p && validProject(p) ? p : example(0)))(restoreMirror());
 if (stage) {
   document.body.replaceChildren(sheet);
   document.body.style.background = '#000';

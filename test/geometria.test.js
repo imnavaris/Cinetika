@@ -8,6 +8,7 @@ import {
   contours,
   wave,
   ease,
+  geometry,
 } from '../src/geometria.js';
 test('spline abierta', () => {
   const pts = spline(
@@ -153,4 +154,149 @@ test('ease valores', () => {
   assert.equal(ease(0.5, 'Lineal'), 0.5);
   assert.equal(ease(1, 'Escalón'), 1);
   assert.equal(ease(0.5, 'Escalón'), 0);
+});
+test('ease ramas restantes', () => {
+  assert.equal(ease(0, 'Desacelerar'), 0);
+  assert.equal(ease(1, 'Desacelerar'), 1);
+  assert.equal(ease(0.5, 'Desacelerar'), 1 - 0.5 ** 3);
+  assert.equal(ease(0, 'Elástica'), 0);
+  assert.equal(ease(1, 'Elástica'), 1);
+  assert.ok(Math.abs(ease(0.5, 'Elástica') - 1) < 0.1);
+  assert.equal(ease(0, 'Rebote'), 0);
+  assert.equal(ease(1, 'Rebote'), 1);
+  assert.ok(ease(0.5, 'Rebote') > 0);
+});
+const baseGeom = {
+  primitiva: 'Círculo',
+  radio: 300,
+  lados: 6,
+  paramA: 3,
+  paramB: 4,
+  resolución: 64,
+};
+test('geometry círculo: puntos finitos y count', () => {
+  const path = geometry(0, baseGeom, 500, 500);
+  assert.ok(path.length > 0);
+  const pts = path.paths[0].points;
+  assert.equal(pts.length, (baseGeom.resolución + 2) * 2);
+  for (let i = 0; i < pts.length; i++) assert.ok(Number.isFinite(pts[i]));
+  assert.ok(Math.abs(pts[0] - 550) < 1e-6);
+  assert.ok(Math.abs(pts[1] - 250) < 1e-6);
+});
+test('geometry todas las primitivas generan puntos finitos', () => {
+  for (const primitiva of [
+    'Círculo',
+    'Polígono',
+    'Estrella',
+    'Lissajous',
+    'Superelipse',
+    'Infinito',
+    'Ave',
+    'Pez',
+    'Mariposa',
+    'Gato',
+    'Serpiente',
+  ])
+    for (const p of [{ ...baseGeom, primitiva }, { ...baseGeom, primitiva, lados: 5, paramA: 5, paramB: 2 }]) {
+      const path = geometry(0, p, 500, 500);
+      assert.ok(path.length > 0, primitiva);
+      for (const q of path.paths[0].points)
+        assert.ok(Number.isFinite(q), primitiva);
+    }
+});
+test('geometry espirales (id 7)', () => {
+  for (const tipo of [
+    'Arquímedes',
+    'Logarítmica',
+    'Áurea',
+    'Doble S',
+    'Cadena de volutas',
+    'Clotoide',
+  ])
+    for (const sentido of ['horario', 'antihorario', 'alternado']) {
+      const path = geometry(
+        7,
+        {
+          tipo,
+          vueltas: 3,
+          radioInicio: 15,
+          radioFin: 450,
+          sentido,
+          segmentosCadena: 3,
+        },
+        500,
+        500,
+      );
+      assert.ok(path.length > 0, tipo + '/' + sentido);
+      for (const q of path.paths[0].points) assert.ok(Number.isFinite(q));
+    }
+});
+test('geometry spline con rama (id 6)', () => {
+  const path = geometry(
+    6,
+    {
+      puntosControl: [
+        [0, 0.1],
+        [0.5, 0.5],
+        [1, 0.2],
+      ],
+      rama: [
+        [0.5, 0.5],
+        [0.9, 0.9],
+      ],
+      cerrada: false,
+      suavizado: 0.8,
+      tensión: 0.5,
+      subdivisiones: 32,
+    },
+    500,
+    500,
+  );
+  assert.equal(path.paths.length, 2);
+  assert.ok(path.paths[0].totalLen > 0);
+  assert.ok(path.paths[1].totalLen > 0);
+});
+test('PathSet.sampleAt extremos, clamp y tangente', () => {
+  const ps = new PathSet().add([
+    [0, 0],
+    [10, 0],
+    [10, 10],
+  ]);
+  const a = ps.sampleAt(0, 0),
+    b = ps.sampleAt(0, ps.paths[0].totalLen),
+    out = ps.sampleAt(0, -5),
+    mid = ps.sampleAt(0, 10);
+  assert.equal(a.x, 0);
+  assert.equal(a.y, 0);
+  assert.equal(b.x, 10);
+  assert.equal(b.y, 10);
+  assert.equal(out.x, 0);
+  assert.equal(out.y, 0);
+  assert.equal(mid.x, 10);
+  assert.ok(Math.abs(Math.hypot(mid.tx, mid.ty) - 1) < 1e-6);
+  assert.ok(Number.isFinite(a.curvature));
+});
+test('contours isolíneas: varios niveles', () => {
+  const f = new Field2D(64, 64);
+  for (let y = 0; y < 64; y++)
+    for (let x = 0; x < 64; x++) {
+      const dx = (x - 32) / 32,
+        dy = (y - 32) / 32;
+      f.data[y * 64 + x] = 1 - (dx * dx + dy * dy);
+    }
+  const res = contours(
+    f,
+    {
+      modo: 'Isolíneas',
+      niveles: 3,
+      umbral: 0.5,
+      simplificación: 2,
+      iteracionesSuavizado: 1,
+      longitudMínima: 10,
+    },
+    200,
+    200,
+  );
+  assert.ok(res.paths.length >= 2);
+  for (const p of res.paths) assert.ok(p.totalLen >= 10);
 });
