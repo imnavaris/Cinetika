@@ -58,7 +58,8 @@ const $ = (s) => document.querySelector(s),
   show = (s, v) => $(s).classList.toggle('hide', !v),
   uid = () => `n${Date.now()}_${++serial}`;
 let serial = 0,
-  timer;
+  timer,
+  stageTimer;
 function msg(s) {
   $('#toast').hidden = false;
   $('#toast').textContent = s;
@@ -1106,7 +1107,7 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
         else if (p.operación === 'Inversión de orden')
           g.charCodes[i] = src.charCodes[n - i - 1];
         else if (p.operación === 'Desplazamiento César')
-          g.charCodes[i] += round(26 * q);
+          g.charCodes[i] = mod(g.charCodes[i] + round(26 * q), 0x110000);
         else if (pr() < q) {
           if (p.operación === 'Permutación por semilla') {
             let k = floor(n * pr());
@@ -2338,7 +2339,7 @@ function catalog() {
   );
 }
 function control(k, v, i, schema = schemas[i]?.[k]) {
-  let attr = `data-key="${k}" aria-label="${label(k)}"`,
+  let attr = `data-key="${esc(k)}" aria-label="${label(k)}"`,
     field = '',
     l = label(k),
     special =
@@ -2788,7 +2789,7 @@ function graph() {
                   `<button title="${o ? 'Salida' : 'Entrada'}: ${ptype[k]}" aria-label="${o ? 'Salida' : 'Entrada'} ${ptype[k]}" class="port ${k} ${s.length > 1 ? 'multi' : ''} ${j === 1 ? 'second' : j === 2 ? 'third' : ''}" data-${o ? 'out' : 'in'}="${j}" data-kind="${k}" style="--p:${colors[pc[k]]};${o ? 'right' : 'left'}:-7px;top:${py(s, j) - 7}px"></button>`,
               )
               .join('');
-        return `<div class="node ${selected === n.id ? 'sel' : ''} ${n.bypass ? 'bypass' : ''}" data-node="${n.id}" style="--c:${i === 35 ? n.params.colorBorde : color(i)};left:${n.x}px;top:${n.y}px" title="${signature(n)}"><div class="nh">${ic(symbols[i])}<span class="cut">${i === 35 ? esc(n.params.título) : names[i]}</span><small class="end"></small></div><div class="meta cut" style="max-width:${i === 35 ? 177 : 102}px">${i === 35 ? esc(n.params.cuerpo) : [...(out || inp)].map((k) => ptype[k]).join(' · ')}</div>${i === 35 ? '' : '<canvas width="130" height="88"></canvas>'}<div class="flags">${['B', 'L', 'D'].map((v, j) => btn(['bypass', 'lock', 'display'][j] + ':' + n.id, '', ['Omitir', 'Bloquear', 'Visualizar aquí'][j], [n.bypass, n.locked, project.graph.displayNodeId === n.id][j] ? 'on' : '', v)).join('')}</div>${ports(inp, false)}${ports(out, true)}</div>`;
+        return `<div class="node ${selected === n.id ? 'sel' : ''} ${n.bypass ? 'bypass' : ''}" data-node="${n.id}" style="--c:${i === 35 ? esc(n.params.colorBorde) : color(i)};left:${n.x}px;top:${n.y}px" title="${signature(n)}"><div class="nh">${ic(symbols[i])}<span class="cut">${i === 35 ? esc(n.params.título) : names[i]}</span><small class="end"></small></div><div class="meta cut" style="max-width:${i === 35 ? 177 : 102}px">${i === 35 ? esc(n.params.cuerpo) : [...(out || inp)].map((k) => ptype[k]).join(' · ')}</div>${i === 35 ? '' : '<canvas width="130" height="88"></canvas>'}<div class="flags">${['B', 'L', 'D'].map((v, j) => btn(['bypass', 'lock', 'display'][j] + ':' + n.id, '', ['Omitir', 'Bloquear', 'Visualizar aquí'][j], [n.bypass, n.locked, project.graph.displayNodeId === n.id][j] ? 'on' : '', v)).join('')}</div>${ports(inp, false)}${ports(out, true)}</div>`;
       })
       .join(''),
   );
@@ -3089,7 +3090,7 @@ function overlay() {
   over.style.width = w + 'px';
   over.style.height = h + 'px';
   let q = ctx(over);
-  q.scale(dpr, dpr);
+  q.setTransform(dpr, 0, 0, dpr, 0, 0);
   q.translate(ox, oy);
   q.scale(scale, scale);
   q.strokeStyle = cssv('--mint');
@@ -3776,7 +3777,7 @@ async function library(preset = false) {
     .filter((p) => !preset || p.nodeType === sel()?.type)
     .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   modal(
-    preset ? 'Presets · ' + def(sel()).name : 'Biblioteca',
+    preset ? 'Presets · ' + (def(sel())?.name ?? 'Nodo') : 'Biblioteca',
     `<div class="row"><input class="grow" id="libq" placeholder="Buscar por nombre o etiqueta" aria-label="Buscar">${preset ? btn('newPreset', 'plus', 'Guardar preset', 'primary', 'Guardar preset') : btn('new', 'plus', 'Nueva composición', 'border', 'Nueva') + btn('import', '', 'Importar JSON', 'border') + btn('saveNow', '', 'Guardar', 'primary')}</div><div class="${preset ? 'col' : 'grid'}" id="records"></div>`,
     preset ? 510 : 900,
   );
@@ -3965,7 +3966,15 @@ function validProject(p) {
         t.keys.every((k) => Number.isFinite(k.t) && Number.isFinite(k.v)),
     ) &&
     !!p.charOverrides &&
-    Array.isArray(p.projection?.corners)
+    Object.keys(p.charOverrides).every((k) => /^[\w-]+$/.test(k)) &&
+    Array.isArray(p.projection?.corners) &&
+    p.projection.corners.every(
+      (a) => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite),
+    ) &&
+    (p.projection.fadeSec === undefined || Number.isFinite(p.projection.fadeSec)) &&
+    p.graph.nodes.every(
+      (n) => !n.params?.colorBorde || /^#[a-f0-9]{6}$/i.test(n.params.colorBorde),
+    )
   );
 }
 async function asset(file) {
@@ -4133,7 +4142,7 @@ function timeline() {
     '#timeline',
     `<div class="col"><div class="row">Duración (s)<input id="duration" style="width:75px" type="number" min="1" max="600" value="${c.loopDuration}"> BPM <input id="bpm" type="number" style="width:70px" value="${c.bpm}"><select id="trackParam" style="width:165px">${opts(
       Object.keys(sel()?.params || {})
-        .filter((k) => typeof sel().params[k] === 'number')
+        .filter((k) => typeof sel()?.params?.[k] === 'number')
         .map(label),
     )}</select>${btn('addkey', 'plus', 'Cuadro clave', 'border', 'Cuadro clave')}</div><div class="row">0 s<input type="range" id="seek" min="0" max="${c.loopDuration}" step="${1 / c.fps}" value="${time()}" style="--fill:0%">${c.loopDuration} s</div>${project.timeline.tracks.map((tr, i) => `<div class="row"><button data-act="sel:${tr.nodeId}">${def(node(tr.nodeId))?.name} · ${label(tr.key)}</button><select data-curve="${i}" style="width:125px">${opts(curves, tr.curve)}</select><div class="track grow">${tr.keys.map((k, j) => `<button class="key" title="${k.t.toFixed(2)} s · ${k.v}" style="left:${(k.t / c.loopDuration) * 100}%" data-act="editKey:${i}:${j}"></button>`).join('')}</div>${btn('delTrack:' + i, 'trash', 'Eliminar pista')}</div>`).join('')}</div>`,
   );
@@ -4203,9 +4212,6 @@ async function initAudio() {
       );
       if (!r.ok) return;
       raw = btoa(String.fromCharCode(...new Uint8Array(await r.arrayBuffer())));
-      try {
-        pref('sample', raw);
-      } catch {}
     }
     sample = await ac.decodeAudioData(
       Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)).buffer,
@@ -4242,13 +4248,22 @@ function audioUpdate() {
   if (master) master.gain.value = muted ? 0 : volume;
   html('[data-act=audio]', ic(muted ? 'mute' : 'audio'));
 }
+let micStream = null;
 async function microphone() {
+  if (micStream) {
+    micStream.getTracks().forEach((t) => t.stop());
+    micStream = null;
+    analyser = null;
+    msg('Micrófono apagado');
+    return;
+  }
   try {
     initGesture();
     let stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     analyser = ac.createAnalyser();
     analyser.fftSize = 2048;
     ac.createMediaStreamSource(stream).connect(analyser);
+    micStream = stream;
     msg('Micrófono activo');
   } catch {
     msg('Acceso al micrófono restringido');
@@ -4270,7 +4285,7 @@ function fft(s) {
       round((l * 2048) / ac.sampleRate),
       round((h * 2048) / ac.sampleRate),
     );
-  return b.reduce((s, x) => s + x, 0) / b.length / 255;
+  return b.length ? b.reduce((s, x) => s + x, 0) / b.length / 255 : 0;
 }
 async function midiStart() {
   try {
@@ -4279,7 +4294,7 @@ async function midiStart() {
       for (let input of midi.inputs.values())
         input.onmidimessage = ({ data: [status, id, value] }) => {
           if ((status & 240) !== 176) return;
-          cc[id] = value / 127;
+          cc[id] = Number.isFinite(value) ? value / 127 : 0;
           let ch = status & 15;
           if (learn) {
             let [min, max] = range(learn.key, idx(node(learn.nodeId))),
@@ -4715,7 +4730,7 @@ function projection() {
             `<label class="field">${l}<input type="checkbox" data-flag="${k}" ${p[k] ? 'checked' : ''}></label>`,
         )
         .join('') +
-      `<label class="field">Fundido (s)<input type="number" id="fade" min="0" max="3" step="0.1" value="${p.fadeSec}"></label>` +
+      `<label class="field">Fundido (s)<input type="number" id="fade" min="0" max="3" step="0.1" value="${Number.isFinite(p.fadeSec) ? p.fadeSec : 0}"></label>` +
       btn('resetCorners', '', 'Restablecer esquinas', 'border'),
   );
   let update = () => {
@@ -5077,7 +5092,7 @@ function stepInfo() {
   if (!n) return;
   let p = n.params,
     j = selection[0] ?? 0,
-    o = (project.charOverrides[j] ??= {}),
+    o = project.charOverrides[j] ?? {},
     ring = p.anillos?.at(-1),
     a = node(s.a[v]),
     b = node(s.out),
@@ -5265,7 +5280,6 @@ function removeSelected() {
       (t) => t.nodeId !== n.id,
     );
     cache.delete(n.id);
-    project.charOverrides = {};
     if (project.graph.displayNodeId === n.id)
       project.graph.displayNodeId = find(33)?.id || nodes().at(-1)?.id;
     selected = prev?.id || nodes()[0]?.id;
@@ -5628,6 +5642,10 @@ async function act(a, b, c) {
       break;
     }
     case 'addkey': {
+      if (!p) {
+        msg('Seleccioná un nodo primero');
+        break;
+      }
       let k = Object.keys(p).filter((k) => typeof p[k] === 'number')[
         $('#trackParam').selectedIndex
       ];
@@ -6036,8 +6054,8 @@ if (stage) {
     document.documentElement.requestFullscreen?.();
   document.body.onmousemove = () => {
     document.body.style.cursor = 'auto';
-    clearTimeout(timer);
-    timer = setTimeout(() => (document.body.style.cursor = 'none'), 2000);
+    clearTimeout(stageTimer);
+    stageTimer = setTimeout(() => (document.body.style.cursor = 'none'), 2000);
   };
   window.onresize = stageStyle;
 } else {
@@ -6056,7 +6074,7 @@ if (stage) {
 channelInit();
 fontLoad();
 if ('serviceWorker' in navigator)
-  navigator.serviceWorker.register('./pwa/sw.js');
+  navigator.serviceWorker.register('./pwa/sw.js', { scope: '/' });
 for (let i of [2, 3])
   store(i)
     .then((list) => Promise.all(list.map((r) => register(r, i))))
