@@ -1947,7 +1947,36 @@ function example(j) {
   return p;
 }
 const undo = [],
-  redo = [];
+  redo = [],
+  historiaT = [];
+function historial() {
+  modal(
+    'Historia',
+    `<div class="col" style="gap:4px;max-height:60vh;overflow:auto">${undo
+      .map(
+        (_, i) =>
+          `<button class="border" data-act="saltar:${i}" style="text-align:left">${i + 1}. ${new Date(historiaT[i] || Date.now()).toLocaleTimeString()} · volver a este punto</button>`,
+      )
+      .join('')}<button class="primary" data-act="saltar:${undo.length}">Actual</button></div>`,
+    420,
+  );
+}
+function saltarHistoria(k) {
+  if (k >= undo.length) return close();
+  project = copy(undo[k]);
+  undo.length = k;
+  historiaT.length = k;
+  redo.length = 0;
+  if (!sel()) selected = nodes()[0]?.id;
+  selection = [];
+  wire = null;
+  cache.clear();
+  close();
+  refresh();
+  changed();
+  lastKey = null;
+  lastEdit = 0;
+}
 let portapapeles = null;
 function copiarSeleccion() {
   if (!selection.length) return msg('Seleccioná nodos primero');
@@ -2020,7 +2049,11 @@ let lastEdit = 0,
 function push(key) {
   if (!key || lastKey !== key || now() - lastEdit > 500) {
     undo.push(copy(project));
-    if (undo.length > 100) undo.shift();
+    historiaT.push(now());
+    if (undo.length > 100) {
+      undo.shift();
+      historiaT.shift();
+    }
     redo.length = 0;
   }
   lastKey = key;
@@ -2067,6 +2100,8 @@ function history(back) {
     b = back ? redo : undo;
   if (!a.length) return;
   b.push(copy(project));
+  if (back) historiaT.pop();
+  else historiaT.push(now());
   project = a.pop();
   if (!sel()) selected = nodes()[0]?.id;
   selection = [];
@@ -2109,7 +2144,7 @@ function load(p) {
   playing = false;
   frame = 0;
   cache.clear();
-  undo.length = redo.length = 0;
+  undo.length = redo.length = historiaT.length = 0;
   selection = [];
   wire = null;
   selected = nodes()[0]?.id;
@@ -2175,7 +2210,8 @@ function head() {
   html(
     '#history',
     btn('undo', 'undo', 'Deshacer · Ctrl+Z') +
-      btn('redo', 'redo', 'Rehacer · Ctrl+Shift+Z'),
+      btn('redo', 'redo', 'Rehacer · Ctrl+Shift+Z') +
+      btn('historial', 'data', 'Historia de cambios'),
   );
   html(
     '#filter',
@@ -5503,6 +5539,12 @@ async function act(a, b, c) {
       break;
     case 'undo':
       history(true);
+      break;
+    case 'historial':
+      historial();
+      break;
+    case 'saltar':
+      saltarHistoria(+b);
       break;
     case 'redo':
       history(false);
