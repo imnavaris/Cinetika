@@ -259,7 +259,7 @@ class GlyphSet {
     ink(this, i, p.color);
   }
   char(i) {
-    return String.fromCodePoint(this.charCodes[i]);
+    return i < this.count ? String.fromCodePoint(this.charCodes[i] || 32) : '';
   }
 }
 function ink(g, i, c, s = '') {
@@ -1677,6 +1677,7 @@ function example(j) {
         ...params,
       }),
     path = (a, b, params = {}) => make(8, params, [a, b]);
+  try {
   if (j >= 2 && j <= 4) {
     p.canvas.height = j === 2 ? 1500 : 1400;
     p.canvas.preset = 'Personalizado';
@@ -1925,7 +1926,9 @@ function example(j) {
       a = make(0);
   }
   finish(a, q);
-  project = previous;
+  } finally {
+    project = previous;
+  }
   return p;
 }
 const undo = [],
@@ -1993,9 +1996,12 @@ function syncFullThrottled() {
 }
 function flushSave() {
   if (!tutorial && $('#save')?.title === 'Sin guardar') {
-    if (dirty) render(true);
-    mirror(copy(project));
-    save();
+    try {
+      if (dirty) render(true);
+    } finally {
+      mirror(copy(project));
+      save();
+    }
   }
 }
 window.addEventListener('pagehide', flushSave);
@@ -2011,6 +2017,8 @@ function history(back) {
   cache.clear();
   refresh();
   changed();
+  lastKey = null;
+  lastEdit = 0;
 }
 function load(p) {
   if (p !== project) flushSave();
@@ -2059,6 +2067,8 @@ function load(p) {
   fitGraph();
   render(true);
   sync('FULL_STATE');
+  lastKey = null;
+  lastEdit = 0;
 }
 function head() {
   html(
@@ -3144,7 +3154,7 @@ function render(force) {
   }
   let q = ctx(sheet);
   q.clearRect(0, 0, W, H);
-  if (v instanceof GlyphSet) {
+  if (v instanceof GlyphSet && !transparent) {
     q.fillStyle = '#ffffff';
     q.fillRect(0, 0, W, H);
   }
@@ -3683,12 +3693,15 @@ async function store(i, method = 'getAll', v) {
   if (method === 'delete') m.delete(v);
   if (db)
     try {
-      return await new Promise((ok, fail) => {
+      let r = await new Promise((ok) => {
         let s = db.transaction(name, 'readwrite').objectStore(name),
-          r = method === 'getAll' ? s.getAll() : s[method](v);
-        r.onsuccess = () => ok(method === 'put' ? true : r.result);
-        r.onerror = fail;
+          q = method === 'getAll' ? s.getAll() : s[method](v);
+        q.onsuccess = () => ok({ v: method === 'put' ? true : q.result });
+        q.onerror = () => ok(null);
       });
+      if (r) return r.v;
+      msg('No se pudo acceder al almacenamiento local');
+      if (method === 'put') return false;
     } catch {
       msg('No se pudo acceder al almacenamiento local');
       if (method === 'put') return false;
@@ -3702,7 +3715,7 @@ async function save(explicit = false) {
   let snap = copy(project);
   snap.thumbnailDataUrl = thumb();
   let ok = await store(0, 'put', snap);
-  if (ok) mirror(snap);
+  mirror(snap);
   if ($('#save')) {
     $('#save').title = ok && db ? 'Guardado' : 'Guardado en memoria';
     $('#save').style.color = 'var(--mint)';
@@ -3772,6 +3785,7 @@ async function recordAct(action, j, preset) {
       changed();
     } else {
       delete p.thumbnailDataUrl;
+      if (!validProject(p)) return msg('Composición inválida');
       load(p);
     }
     return;
@@ -4130,7 +4144,8 @@ function pref(k, v) {
   }
 }
 muted = pref('mute') === 'true';
-volume = +(pref('volume') ?? 0.25);
+let vol = +(pref('volume') ?? 0.25);
+volume = Number.isFinite(vol) ? vol : 0.25;
 let audioReady,
   master,
   lastSoundTick = 0,
@@ -4162,7 +4177,9 @@ async function initAudio() {
       );
       if (!r.ok) return;
       raw = btoa(String.fromCharCode(...new Uint8Array(await r.arrayBuffer())));
-      pref('sample', raw);
+      try {
+        pref('sample', raw);
+      } catch {}
     }
     sample = await ac.decodeAudioData(
       Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)).buffer,
@@ -5033,8 +5050,8 @@ function stepInfo() {
     n = node(s.id);
   if (!n) return;
   let p = n.params,
-    o = project.charOverrides[selection[0]] || {},
     j = selection[0] ?? 0,
+    o = (project.charOverrides[j] ??= {}),
     ring = p.anillos?.at(-1),
     a = node(s.a[v]),
     b = node(s.out),
@@ -5700,7 +5717,8 @@ async function act(a, b, c) {
         id = font ? fonts[i] : [...images.keys()][i];
       if (!confirm('¿Eliminar ' + id + '?')) break;
       if (font) {
-        document.fonts.delete(custom.get(id));
+        let f = custom.get(id);
+        if (f) document.fonts.delete(f);
         fonts.splice(i, 1);
         custom.delete(id);
         metrics.clear();
@@ -5864,7 +5882,12 @@ function tick(ts) {
     accum -= frames * step;
     frame += frames;
     let end = round(project.canvas.loopDuration * project.canvas.fps);
-    if (frame >= end && loop) frame %= end;
+    if (frame >= end)
+      if (loop) frame %= end;
+      else {
+        frame = end;
+        play(false);
+      }
     if (ts > lastForce)
       actualFPS = lerp(actualFPS, 1000 / (ts - lastForce), 0.08);
     lastForce = ts;
