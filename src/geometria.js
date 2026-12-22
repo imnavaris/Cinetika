@@ -61,7 +61,7 @@ export class PathSet {
 export function spline(a, p, W, H) {
   let r = [],
     n = a.length - 1 + +p.cerrada;
-  if (n < 1) return r;
+  if (n < 1 || !(p.subdivisiones > 0)) return r;
   let get = (i) => a[p.cerrada ? mod(i, a.length) : clamp(i, 0, n)],
     s = p.suavizado * (1 - p.tensión) * 1.18;
   for (let k = 0; k <= p.subdivisiones; k++) {
@@ -174,6 +174,7 @@ export class Field2D {
 export function contours(f, p, W, H) {
   let res = new PathSet(),
     w = f.width,
+    h = f.height,
     d = f.data;
   for (let k = 0; k < (p.modo === 'Isolíneas' ? p.niveles : 1); k++) {
     let th = p.modo === 'Isolíneas' ? (k + 1) / (p.niveles + 1) : p.umbral,
@@ -189,7 +190,7 @@ export function contours(f, p, W, H) {
         map.get(h).push(e);
       }
     }
-    for (let y = 0; y < w - 1; y++)
+    for (let y = 0; y < h - 1; y++)
       for (let x = 0; x < w - 1; x++) {
         let i = y * w + x,
           v = [d[i], d[i + 1], d[i + w + 1], d[i + w]],
@@ -202,7 +203,7 @@ export function contours(f, p, W, H) {
             let t = (th - v[j]) / (v[l] - v[j]);
             q.push([
               ((x + lerp(X[j], X[l], t)) * W) / (w - 1),
-              ((y + lerp(Y[j], Y[l], t)) * H) / (w - 1),
+              ((y + lerp(Y[j], Y[l], t)) * H) / (h - 1),
             ]);
           }
         }

@@ -13,3 +13,6 @@ test('hex clampa y redondea canales', () => {
   assert.equal(hex({ r: [256], g: [0], b: [0] }, 0), '#ff0000');
   assert.equal(hex({ r: [-5], g: [0], b: [0] }, 0), '#000000');
 });
+test('hex NaN → #000000', () => {
+  assert.equal(hex({ r: [NaN], g: [undefined], b: [NaN] }, 0), '#000000');
+});

@@ -300,3 +300,30 @@ test('contours isolíneas: varios niveles', () => {
   assert.ok(res.paths.length >= 2);
   for (const p of res.paths) assert.ok(p.totalLen >= 10);
 });
+test('contours campo no cuadrado cubre toda la altura', () => {
+  const f = new Field2D(64, 32);
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 64; x++) {
+      const dx = (x - 32) / 32,
+        dy = (y - 16) / 16;
+      f.data[y * 64 + x] = 1 - (dx * dx + dy * dy);
+    }
+  const res = contours(
+    f,
+    {
+      modo: 'Borde exterior',
+      umbral: 0.5,
+      simplificación: 2,
+      iteracionesSuavizado: 1,
+      longitudMínima: 10,
+    },
+    400,
+    200,
+  );
+  assert.ok(res.paths.length >= 1);
+  let maxY = 0;
+  for (const p of res.paths)
+    for (let i = 1; i < p.points.length; i += 2)
+      maxY = Math.max(maxY, p.points[i]);
+  assert.ok(maxY > 150, 'maxY = ' + maxY);
+});

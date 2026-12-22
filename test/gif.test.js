@@ -170,3 +170,10 @@ test('colors=256: extremos del rango', () => {
   const b = g.parts[0];
   assert.equal(b[50 + 3 * 256], 8);
 });
+test('colors no potencia de 2 → bits redondeado, GIF válido', () => {
+  const g = new Gif(W, H, 12, 100);
+  g.frame(fakeCanvas(W, H, pixels(W, H)));
+  const b = g.parts[0];
+  assert.equal(g.colors, 100);
+  assert.equal(b[50 + (1 << 7) * 3], 7);
+});

@@ -5,7 +5,7 @@ export class Gif {
     this.w = w;
     this.h = h;
     this.fps = fps;
-    this.colors = colors;
+    this.colors = Math.min(256, Math.max(2, colors | 0));
     this.dither = dither;
     this.parts = [];
     this.b = [];
@@ -41,7 +41,7 @@ export class Gif {
     }
     let boxes = [Array.from(hist.keys()).filter((i) => hist[i])],
       lut = new Uint8Array(32768),
-      bits = Math.max(2, Math.log2(this.colors));
+      bits = Math.max(2, Math.round(Math.log2(this.colors)));
     while (boxes.length < this.colors) {
       boxes.sort((a, b) => b.length - a.length);
       if (boxes[0].length < 2) break;
@@ -74,7 +74,7 @@ export class Gif {
     this.word(this.h);
     this.b.push(128 | (bits - 1));
     const paletteStart = this.b.length;
-    for (let j = 0; j < this.colors; j++) {
+    for (let j = 0; j < 1 << bits; j++) {
       let r = 0,
         g = 0,
         b = 0,
