@@ -1125,6 +1125,31 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
     g.y[i] += dy;
   }
 }
+const hexCache = new Map(),
+  fontCache = new Map();
+function hexQ(g, i, s = '') {
+  const r = Math.max(0, Math.min(255, Math.round(g[s + 'r'][i]) || 0)),
+    gg = Math.max(0, Math.min(255, Math.round(g[s + 'g'][i]) || 0)),
+    b = Math.max(0, Math.min(255, Math.round(g[s + 'b'][i]) || 0)),
+    key = (s ? 16777216 : 0) | (r << 16) | (gg << 8) | b;
+  let v = hexCache.get(key);
+  if (!v) {
+    if (hexCache.size > 4096) hexCache.clear();
+    v = '#' + ((1 << 24) | (r << 16) | (gg << 8) | b).toString(16).slice(1);
+    hexCache.set(key, v);
+  }
+  return v;
+}
+function fontQ(f, w, sz) {
+  const k = f + '|' + w + '|' + sz;
+  let v = fontCache.get(k);
+  if (!v) {
+    if (fontCache.size > 512) fontCache.clear();
+    v = `${w} ${sz}px "${f}",Arial,sans-serif`;
+    fontCache.set(k, v);
+  }
+  return v;
+}
 function drawGlyphs(q, g, mini = false) {
   q.save();
   q.textAlign = 'center';
@@ -1139,11 +1164,7 @@ function drawGlyphs(q, g, mini = false) {
       !g.scaleY[i]
     )
       continue;
-    let font = fontStr(
-      fonts[g.fontIdx[i]],
-      g.weight[i],
-      Math.max(0.1, g.size[i]),
-    );
+    let font = fontQ(fonts[g.fontIdx[i]], g.weight[i], Math.max(0.1, g.size[i]));
     if (last !== font) {
       last = font;
       q.font = font;
@@ -1153,12 +1174,12 @@ function drawGlyphs(q, g, mini = false) {
     q.rotate(g.rot[i]);
     q.transform(g.scaleX[i], g.skewY[i], g.skewX[i], g.scaleY[i], 0, 0);
     q.globalAlpha *= clamp(g.alpha[i]);
-    q.fillStyle = mini ? '#d9e0ec' : hex(g, i);
+    q.fillStyle = mini ? '#d9e0ec' : hexQ(g, i);
     let a = g.char(i);
     if (!g.outline[i]) q.fillText(a, 0, 0);
     if (g.strokeWidth[i]) {
       q.lineWidth = g.strokeWidth[i];
-      q.strokeStyle = hex(g, i, 's');
+      q.strokeStyle = hexQ(g, i, 's');
       q.strokeText(a, 0, 0);
     }
     q.restore();
@@ -1433,8 +1454,11 @@ function evaluate(n, c, p, A, t, W, H) {
         v = img.data,
         k =
           round(p.aberraciónCromática * cos(p.ángulo * R)) +
-          W * round(p.aberraciónCromática * sin(p.ángulo * R)),
-        orig = v.slice();
+          W * round(p.aberraciónCromática * sin(p.ángulo * R));
+      if (!scratch32 || scratch32.length < v.length)
+        scratch32 = new Uint8ClampedArray(v.length);
+      let orig = scratch32;
+      orig.set(v);
       for (let i = 0; i < W * H; i++) {
         v[i * 4] = orig[4 * clamp(i + k, 0, W * H - 1)];
         v[i * 4 + 2] = orig[4 * clamp(i - k, 0, W * H - 1) + 2];
@@ -2698,7 +2722,8 @@ function stackMove(n, dest) {
   fitGraph();
   changed();
 }
-let nodeHeight = 108;
+let nodeHeight = 108,
+  scratch32 = null;
 const py = (s, i) => nodeHeight / 2 + (s.length > 1 ? -11 + 24 * i : 0),
   signature = (n) =>
     [def(n).inputs, def(n).outputs]
