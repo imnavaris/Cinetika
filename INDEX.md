@@ -22,3 +22,4 @@
 | `old/index.html` | Versión anterior en un solo archivo. |
 | `docs/` | Documentos de diseño. |
 | `README.md` | Qué es y cómo correrlo. |
+| `DESIGN.md` | Dirección visual: colores, tipografía, layout, componentes. |
