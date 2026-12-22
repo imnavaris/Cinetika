@@ -96,7 +96,7 @@ ninguna regla. Hoy el valor en código es menta.
 oscuro; el modo claro existe en el CSS pero no es la dirección. No se
 diseña nada nuevo sobre él.## Typography
 
-Fuente base: Inter, 12px, `tabular-nums` global (`font-variant-numeric` en
+Fuente base: Archivo, 12px, `tabular-nums` global (`font-variant-numeric` en
 `*`). Sin monoespaciación en toda la app (decisión del operator).
 
 Escala real (del CSS):
@@ -166,20 +166,20 @@ describe los reales, no una escala ficticia.
 
 ## Shapes
 
-Radios reales del CSS:
+Mundo cuadrado: 0px en todo contenedor y control.
 
 | Elemento | Radio |
 |---|---|
-| Botones, inputs, textarea, select | 5px |
-| `.tile`, `.float`, `#toast`, `#tutorial` | 8px |
-| `.node` | 9px |
-| `dialog` | 11px |
-| `.badge` | 6px |
-| `.node .nh` (header) | 8px 8px 0 0 |
-| `.node canvas` (preview) | 4px |
-| `.flags button` | 4px |
+| Botones, inputs, textarea, select | 0 |
+| `.tile`, `.float`, `#toast`, `#tutorial` | 0 |
+| `.node` | 0 |
+| `dialog` | 0 |
+| `.badge` | 0 |
+| `.node .nh` (header) | 0 |
+| `.node canvas` (preview) | 0 |
+| `.flags button` | 0 |
 
-Puertos por tipo (forma real, no inventada):
+Puertos por tipo (vocabulario de forma, no redondez):
 
 | Tipo | Forma |
 |---|---|
@@ -189,8 +189,7 @@ Puertos por tipo (forma real, no inventada):
 | `I` | hexágono (`clip-path`) |
 | `S` | triángulo (`clip-path`) |
 
-Checkbox: pill real (`border-radius:15px`, 28×16, thumb 12px círculo). Es la
-única pill de la app; el resto es duro.
+Checkbox: track cuadrado (28×16, radio 0), thumb cuadrado.
 
 ## Elevation & Depth
 

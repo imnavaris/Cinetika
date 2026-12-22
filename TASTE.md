@@ -30,7 +30,7 @@ monochrome, and one in the middle of a set glows".*
 sombras ni radios grandes. Si algo tiene que ceder, se saca contenido, no
 la grilla.
 
-- Base 12px Inter, `tabular-nums`.
+- Base 12px Archivo, `tabular-nums`.
 - Celdas iguales, alineación exacta.
 
 *Evidencia — Ableton: "density is a feature… remove content, not the grid".*
@@ -73,7 +73,7 @@ lleno = conectado.
 Sin glass, glow, badges, gradient, emoji. Hairline frames, superficies
 planas, depth por luz de superficie.
 
-- Radios duros: botón 5px, nodo 9px, dialog 11px.
+- Esquinas duras: 0px en contenedores y controles; los puertos guardan su forma.
 - Sombras solo donde algo flota (lienzo, dialog, toast, float).
 - Sin pulse infinito, sin breathing glow.
 
@@ -91,7 +91,7 @@ detrás de la acción.
 
 ### 8. La palabra display no es chrome
 
-El chrome es Inter. La palabra del lienzo es contenido: usa una fuente con
+El chrome es Archivo. La palabra del lienzo es contenido: usa una fuente con
 carácter de las 13 familias locales (Bebas Neue, Archivo Black, Syne). Una
 palabra display en Inter con tracking negativo se rompe: la "I" se pega a
 las vecinas. Tracking positivo, fuente display, y la palabra respira.
