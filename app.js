@@ -2735,6 +2735,38 @@ function wires(tmp = '') {
       .join('') + tmp,
   );
 }
+let wtmpEl = null;
+function tmpWire(on, d) {
+  if (on && !wtmpEl) {
+    wtmpEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    wtmpEl.setAttribute('stroke', 'var(--mint)');
+    wtmpEl.style.pointerEvents = 'none';
+    $('#wires').appendChild(wtmpEl);
+  } else if (!on && wtmpEl) {
+    wtmpEl.remove();
+    wtmpEl = null;
+  }
+  if (wtmpEl && d) wtmpEl.setAttribute('d', d);
+}
+function wiresMove(n) {
+  for (let e of edges()) {
+    if (e.fromNode !== n.id && e.toNode !== n.id) continue;
+    let el = document.querySelector(`#wires path[data-edge="${e.id}"]`);
+    if (!el) continue;
+    let a = node(e.fromNode),
+      b = node(e.toNode),
+      k = outType(a, e);
+    el.setAttribute(
+      'd',
+      bez(
+        a.x + 200,
+        a.y + py(def(a).outputs, def(a).outputs.indexOf(k)),
+        b.x,
+        b.y + py(def(b).inputs, inputIndex(b, e)),
+      ),
+    );
+  }
+}
 function gTransform() {
   if ($('#gz')) $('#gz').textContent = round(gz * 100) + '%';
   $('#world').style.transform = `translate(${gx}px,${gy}px) scale(${gz})`;
@@ -3135,6 +3167,7 @@ graphEl.onpointerdown = (e) => {
     n = node(card?.dataset.node);
   if (edge) {
     let a = edges().find((x) => x.id === edge);
+    if (!a) return;
     selectNode(a.fromNode, true);
     wire = edge;
     wires();
@@ -3142,6 +3175,7 @@ graphEl.onpointerdown = (e) => {
     return;
   }
   if (port) {
+    if (!n) return;
     e.preventDefault();
     let o = port.dataset.out != null,
       j = +(port.dataset.out ?? port.dataset.in),
@@ -3158,11 +3192,10 @@ graphEl.onpointerdown = (e) => {
       e,
       (_, __, ev) => {
         let [a, b] = worldPos(ev);
-        wires(
-          `<path d="${o ? bez(x, y, a, b) : bez(a, b, x, y)}" stroke="${colors[pc[k]]}" style="pointer-events:none"/>`,
-        );
+        tmpWire(true, o ? bez(x, y, a, b) : bez(a, b, x, y));
       },
       (ev) => {
+        tmpWire(false);
         let q = ev.target.closest('.port.valid'),
           m = node(q?.closest('.node')?.dataset.node);
         if (q) {
@@ -3217,7 +3250,7 @@ graphEl.onpointerdown = (e) => {
       n.y = b + y / gz;
       card.style.left = n.x + 'px';
       card.style.top = n.y + 'px';
-      wires();
+      wiresMove(n);
     },
     (ev) => {
       if (!moved) return;
