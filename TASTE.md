@@ -89,6 +89,25 @@ detrás de la acción.
 
 *Evidencia — Ableton: "toollessness", direct manipulation.*
 
+### 8. La palabra display no es chrome
+
+El chrome es Inter. La palabra del lienzo es contenido: usa una fuente con
+carácter de las 13 familias locales (Bebas Neue, Archivo Black, Syne). Una
+palabra display en Inter con tracking negativo se rompe: la "I" se pega a
+las vecinas. Tracking positivo, fuente display, y la palabra respira.
+
+### 9. Identidad: la C de nodos
+
+El logo es una "C" construida con nodos: puntos sobre un arco, dos en
+acento. Es el motivo de identidad: aparece en el header, en el stage y en
+el about. Nada más genera identidad; la C la hace.
+
+### 10. Menos contenedores
+
+Herramientas sin caja: botones planos como el header de la app, hover con
+tinte, activo con acento. Una superficie por zona, no cajas dentro de
+cajas. Si un borde no marca selección o límite real, sobra.
+
 ## Lo que NO es
 
 - No es una app consumer: sin onboarding con ilustraciones, sin cards
