@@ -429,6 +429,19 @@ export const label = (k) =>
     scaleY: 'Escala Y',
     variableEje: 'Variable de eje',
     ditheringBayer: 'Tramado Bayer',
+    amortiguación: 'Respiración',
+    rigidezResortes: 'Lazo entre letras',
+    restitución: 'Salto',
+    turbulencia: 'Ráfaga',
+    amplitud: 'Alcance',
+    frecuencia: 'Ritmo',
+    fase: 'Retardo',
+    velocidad: 'Prisa',
+    separador: 'Silaba',
+    granularidad: 'Granularidad',
+    peso: 'Peso',
+    brillo: 'Luz',
+    desenfoque: 'Velo',
   })[k] ||
   (k[0] ? k[0].toUpperCase() : '') +
     k
