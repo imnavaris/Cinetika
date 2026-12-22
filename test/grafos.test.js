@@ -88,8 +88,6 @@ test('colors/fam', () => {
 test('zip types/names/ports/schemas alineados', () => {
   for (let i = 0; i < 36; i++) {
     assert.ok(types[i] && names[i] && ports[i] && schemas[i], 'índice ' + i);
-    // ports: cada puerto citado existe en portNames
-    // formato "entradas:salidas", cada carácter un tipo de portNames
     for (let [a, b] of [ports[i].split(':')]) {
       for (let ch of (a || '') + (b || '')) assert.ok(portNames[ch], ports[i]);
     }
