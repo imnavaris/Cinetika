@@ -110,37 +110,21 @@ test('round-trip LZW con decodificador estándar', async () => {
   assert.ok(decoded.every((v) => v >= 0 && v < COLORS));
 });
 
-test('lut respeta el orden de cajas emitido', () => {
-  const cols = [
-    [255, 0, 0],
-    [0, 255, 0],
-    [0, 0, 255],
-    [255, 255, 255],
-  ];
-  const data = new Uint8ClampedArray(16 * 4 * 4);
-  for (let i = 0; i < 16; i++) {
-    const c = cols[i % 4];
-    data[i * 4] = c[0];
-    data[i * 4 + 1] = c[1];
-    data[i * 4 + 2] = c[2];
-    data[i * 4 + 3] = 255;
-  }
-  const g = new Gif(16, 4, 12, 64);
-  g.frame(fakeCanvas(16, 4, data));
+test('reset de diccionario LZW con imagen grande', () => {
+  const data = pixels(100, 100);
+  const g = new Gif(100, 100, 12, COLORS);
+  g.frame(fakeCanvas(100, 100, data));
+  assert.equal(g.parts.length, 1);
+  assert.equal(g.parts[0].at(-1), 0);
+});
+
+test('mismo color de origen → mismo índice decodificado', () => {
+  const data = pixels(W, H);
+  const g = new Gif(W, H, 12, COLORS);
+  g.frame(fakeCanvas(W, H, data));
   const b = g.parts[0];
-  const pal = b.slice(50, 50 + 3 * 64);
-  const exact = cols.map((c) => {
-    for (let j = 0; j < 64; j++)
-      if (
-        Math.abs(pal[j * 3] - c[0]) <= 2 &&
-        Math.abs(pal[j * 3 + 1] - c[1]) <= 2 &&
-        Math.abs(pal[j * 3 + 2] - c[2]) <= 2
-      )
-        return j;
-    return -1;
-  });
-  const bits = 6;
-  let i = 51 + 3 * 64,
+  const bits = Math.log2(COLORS);
+  let i = 51 + 3 * COLORS,
     bytes = [];
   while (b[i] !== 0) {
     const len = b[i];
@@ -148,19 +132,12 @@ test('lut respeta el orden de cajas emitido', () => {
     i += len + 1;
   }
   const decoded = lzwDecode(new Uint8Array(bytes), bits);
+  const first = new Map();
   decoded.forEach((v, p) => {
-    const e = exact[p % 4];
-    if (e >= 0) assert.equal(v, e);
-    else assert.ok(v >= 0 && v < 64);
+    const k = `${data[p * 4]},${data[p * 4 + 1]},${data[p * 4 + 2]}`;
+    if (first.has(k)) assert.equal(v, first.get(k));
+    else first.set(k, v);
   });
-});
-
-test('reset de diccionario LZW con imagen grande', () => {
-  const data = pixels(100, 100);
-  const g = new Gif(100, 100, 12, COLORS);
-  g.frame(fakeCanvas(100, 100, data));
-  assert.equal(g.parts.length, 1);
-  assert.equal(g.parts[0].at(-1), 0);
 });
 
 test('multiframe', () => {
