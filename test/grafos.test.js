@@ -85,3 +85,20 @@ test('colors/fam', () => {
   assert.equal(colors[0], 'var(--fam-gen)');
   assert.deepEqual(fam, ['GEN', 'GEO', 'MOD', 'COMP', 'EXPR', 'OUT']);
 });
+test('zip types/names/ports/schemas alineados', () => {
+  for (let i = 0; i < 36; i++) {
+    assert.ok(types[i] && names[i] && ports[i] && schemas[i], 'índice ' + i);
+    // ports: cada puerto citado existe en portNames
+    // formato "entradas:salidas", cada carácter un tipo de portNames
+    for (let [a, b] of [ports[i].split(':')]) {
+      for (let ch of (a || '') + (b || '')) assert.ok(portNames[ch], ports[i]);
+    }
+  }
+});
+test('range fallbacks por regex', () => {
+  assert.deepEqual(range('umbral', 0), [0, 1, 0.01]);
+  assert.deepEqual(range('Rot', 0), [-360, 360, 1, '°']);
+});
+test('label vacía no lanza', () => {
+  assert.equal(label(''), '');
+});

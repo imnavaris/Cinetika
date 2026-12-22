@@ -24,8 +24,9 @@ export class Gif {
   }
   frame(c) {
     let d = c.getContext('2d').getImageData(0, 0, this.w, this.h).data,
-      n = d.length / 4,
-      hist = new Uint32Array(32768),
+      n = d.length / 4;
+    if (!n) return;
+    let hist = new Uint32Array(32768),
       pixels = new Uint16Array(n);
     for (let i = 0; i < n; i++) {
       let q = this.dither
@@ -89,8 +90,7 @@ export class Gif {
       }
       for (let x of [r, g, b]) this.b.push(round((x * 255) / (31 * c || 1)));
     }
-    while (this.b.length - paletteStart < (1 << bits) * 3)
-      this.b.push(0, 0, 0);
+    while (this.b.length - paletteStart < (1 << bits) * 3) this.b.push(0, 0, 0);
     this.b.push(bits);
     let clear = 1 << bits,
       stop = clear + 1,

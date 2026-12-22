@@ -70,6 +70,18 @@ test('simplify conserva desvio', () => {
     ],
   );
 });
+test('spline subdivisones 0 no lanza', () => {
+  const pts = spline(
+    [
+      [0, 0],
+      [1, 1],
+    ],
+    { cerrada: false, suavizado: 0.5, tensión: 0.5, subdivisiones: 0 },
+    100,
+    100,
+  );
+  assert.deepEqual(pts, []);
+});
 test('PathSet longitud abierta vs cerrada', () => {
   assert.equal(
     new PathSet().add([
@@ -102,6 +114,9 @@ test('Field2D sampleBilinear', () => {
   f.data[3] = 3;
   assert.equal(f.sampleBilinear(0, 0), 0);
   assert.equal(f.sampleBilinear(1, 1), 3);
+  assert.equal(f.sampleBilinear(0.5, 0.5), 1.5);
+  assert.equal(f.sampleBilinear(1.5, 0.5), 2);
+  assert.equal(f.sampleBilinear(-1, 0.5), 1);
 });
 test('Field2D distance signo', () => {
   const f = new Field2D(8, 8);
@@ -197,7 +212,10 @@ test('geometry todas las primitivas generan puntos finitos', () => {
     'Gato',
     'Serpiente',
   ])
-    for (const p of [{ ...baseGeom, primitiva }, { ...baseGeom, primitiva, lados: 5, paramA: 5, paramB: 2 }]) {
+    for (const p of [
+      { ...baseGeom, primitiva },
+      { ...baseGeom, primitiva, lados: 5, paramA: 5, paramB: 2 },
+    ]) {
       const path = geometry(0, p, 500, 500);
       assert.ok(path.length > 0, primitiva);
       for (const q of path.paths[0].points)

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Editor Tipográfico Nodal</title>
@@ -37,14 +37,24 @@
         <div class="float" id="zoom"></div>
       </main>
       <aside aria-label="Inspector">
-        <div class="tabs" id="rightTabs" role="tablist" aria-label="Inspector"></div>
+        <div
+          class="tabs"
+          id="rightTabs"
+          role="tablist"
+          aria-label="Inspector"
+        ></div>
         <div id="inspector" class="scroll grow"></div>
         <div id="help"></div>
         <div class="split" data-size="r"></div>
       </aside>
       <section id="lower" aria-label="Red de operadores">
         <div class="split" data-size="b"></div>
-        <div class="tabs" id="bottomTabs" role="tablist" aria-label="Red de operadores"></div>
+        <div
+          class="tabs"
+          id="bottomTabs"
+          role="tablist"
+          aria-label="Red de operadores"
+        ></div>
         <div id="graph">
           <div id="world">
             <svg id="wires"></svg>

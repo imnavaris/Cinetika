@@ -24,6 +24,9 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req).catch(() => caches.match('/index.html')));
     return;
   }
+  // Solo assets del shell se cachean en runtime; el resto pasa directo.
+  const path = new URL(req.url).pathname;
+  if (!SHELL.includes(path) && !path.startsWith('/fonts/')) return;
   e.respondWith(fetch(req).then(res => {
     if (res.ok) { const c = res.clone(); caches.open(CACHE).then(x => x.put(req, c)); }
     return res;
