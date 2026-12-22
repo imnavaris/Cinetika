@@ -55,12 +55,12 @@ Fuente de verdad: `app.css`, `:root`. Tokens, no swatches.
 
 | Familia | Token | Valor |
 |---|---|---|
-| Generativa | `--fam-gen` | `#38BDF8` |
-| Geométrica | `--fam-geo` | `#A78BFA` |
-| Modificadora | `--fam-mod` | `#34D399` |
-| Composición | `--fam-comp` | `#F59E0B` |
-| Expresión | `--fam-expr` | `#F472B6` |
-| Salida | `--fam-out` | `#FB7185` |
+| Generativa | `--fam-gen` | `#6FB3D9` |
+| Geométrica | `--fam-geo` | `#9C8CD9` |
+| Modificadora | `--fam-mod` | `#6FC79A` |
+| Composición | `--fam-comp` | `#D9A441` |
+| Expresión | `--fam-expr` | `#D97FA8` |
+| Salida | `--fam-out` | `#E07A6A` |
 
 El color de familia (`--c`) pinta el header del nodo, el ícono del operador
 y el borde de selección. Es información, no adorno: cada nodo se lee por
@@ -76,7 +76,7 @@ Todos con `contrast-check.py` (WCAG):
 | `--fg-2` sobre `--bg-panel` | 6.91:1 | AA |
 | `--fg-2` sobre `--bg-surface` | 6.28:1 | AA |
 | `--mint` sobre `--bg-panel` | 11.52:1 | AAA |
-| texto primario `#0a2420` sobre `#64e3cb` | 10.41:1 | AA |
+| `var(--bg-base)` sobre `var(--mint)` | 12.30:1 | AA |
 | `--focus-ring` sobre `--bg-base` | 9.97:1 | AA |
 | `--fg-3` sobre `--bg-panel` | 3.45:1 | solo disabled/no-texte |
 
@@ -94,7 +94,9 @@ ninguna regla. Hoy el valor en código es menta.
 
 `app.css` define `.light` con su propia paleta. La dirección del producto es
 oscuro; el modo claro existe en el CSS pero no es la dirección. No se
-diseña nada nuevo sobre él.## Typography
+diseña nada nuevo sobre él.
+
+## Typography
 
 Fuente base: Archivo, 12px, `tabular-nums` global (`font-variant-numeric` en
 `*`). Sin monoespaciación en toda la app (decisión del operator).
@@ -110,8 +112,8 @@ Escala real (del CSS):
 | Small | `small, .small` | 11px | 400, `--fg-2` | Hints, contadores, footer |
 
 Reglas reales del CSS:
-- `#clock` y `#views button` a 13px/11px con `letter-spacing:.35px` (único
-  tracking de la app, para el reloj y los botones de vista).
+- `#clock` a 13px con `letter-spacing:.35px` (único tracking de la app,
+  para el reloj).
 - `#content p` (body de modal) 13px, `line-height:1.55`, `--fg-2`.
 - `textarea` 13px, `line-height:1.5`.
 - Números tabulares heredados de `*`: cualquier valor que cambia en vivo
@@ -278,7 +280,7 @@ Real del CSS:
 Real del CSS:
 - `height:3px`, `appearance:none`.
 - Track: `linear-gradient(to right, var(--mint) var(--fill), var(--border-2) var(--fill))`.
-- Thumb: `::-webkit-slider-thumb` 10×10 círculo `var(--mint)`.
+- Thumb: `::-webkit-slider-thumb` 10×10 cuadrado `var(--mint)`.
 - El fill se pinta por la variable `--fill` (porcentaje), seteada desde JS.
 
 ### Tabs

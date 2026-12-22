@@ -5,10 +5,11 @@ Editor tipográfico cinético nodal. App de una sola página.
 ## Correr
 
 ```sh
-python3 servidor.py
+python3 servidor.py        # puerto 8000 por defecto
+python3 servidor.py 8080   # o el puerto que quieras
 ```
 
-Abrí http://localhost:8000/.
+Abrí http://localhost:8000/ (o el puerto que elegiste).
 
 ## Estructura
 

@@ -1,3 +1,11 @@
 {
-  "type": "module"
+  "type": "module",
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 80
+  },
+  "scripts": {
+    "format": "npx -y prettier@3.4.2 --write app.js app.css index.html src test",
+    "check": "npx -y prettier@3.4.2 --check app.js app.css index.html src test && node --check app.js && node --test test/"
+  }
 }

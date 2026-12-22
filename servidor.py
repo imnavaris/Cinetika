@@ -8,4 +8,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 if __name__ == '__main__':
-    http.server.ThreadingHTTPServer(('127.0.0.1', 8000), Handler).serve_forever()
+    import sys
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()

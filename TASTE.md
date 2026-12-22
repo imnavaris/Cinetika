@@ -32,6 +32,8 @@ la grilla.
 
 - Base 12px Archivo, `tabular-nums`.
 - Celdas iguales, alineación exacta.
+- La palabra del lienzo de Ref. 1 usa Archivo Black: decisión del operator,
+  fuera del roster default de IA.
 
 *Evidencia — Ableton: "density is a feature… remove content, not the grid".*
 
