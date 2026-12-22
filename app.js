@@ -1161,11 +1161,40 @@ function fontQ(f, w, sz) {
   }
   return v;
 }
+const glyphBits = new Map();
+function glyphBit(char, font, color, size, strokeW, strokeColor, outline) {
+  let key = char + '|' + font + '|' + color + '|' + size + '|' + strokeW + '|' + strokeColor + '|' + outline;
+  let v = glyphBits.get(key);
+  if (!v) {
+    if (glyphBits.size > 8192) glyphBits.clear();
+    let pad = Math.ceil(size * 0.6) + 8,
+      c = canvas(pad, pad),
+      q = ctx(c);
+    q.textAlign = 'center';
+    q.textBaseline = 'middle';
+    q.font = font;
+    if (!outline) {
+      q.fillStyle = color;
+      q.fillText(char, pad / 2, pad / 2);
+    }
+    if (strokeW) {
+      q.lineWidth = strokeW;
+      q.strokeStyle = strokeColor;
+      q.strokeText(char, pad / 2, pad / 2);
+    }
+    v = { c, pad };
+    glyphBits.set(key, v);
+  }
+  return v;
+}
 function drawGlyphs(q, g, mini = false) {
-  q.save();
   q.textAlign = 'center';
   q.textBaseline = 'middle';
-  let last = '';
+  let last = '',
+    W = q.canvas.width,
+    H = q.canvas.height,
+    base = q.globalAlpha,
+    cos, sin;
   for (let i = 0; i < g.count; i++) {
     if (
       !g.visible[i] ||
@@ -1175,6 +1204,13 @@ function drawGlyphs(q, g, mini = false) {
       !g.scaleY[i]
     )
       continue;
+    let x = g.x[i],
+      y = g.y[i],
+      m = Math.max(
+        g.size[i] * Math.max(Math.abs(g.scaleX[i]), Math.abs(g.scaleY[i])),
+        40,
+      );
+    if (x < -m || x > W + m || y < -m || y > H + m) continue;
     let font = fontQ(
       fonts[g.fontIdx[i]],
       g.weight[i],
@@ -1184,22 +1220,45 @@ function drawGlyphs(q, g, mini = false) {
       last = font;
       q.font = font;
     }
-    q.save();
-    q.translate(g.x[i], g.y[i]);
-    q.rotate(g.rot[i]);
-    q.transform(g.scaleX[i], g.skewY[i], g.skewX[i], g.scaleY[i], 0, 0);
-    q.globalAlpha *= clamp(g.alpha[i]);
+    let rot = g.rot[i];
+    cos = Math.cos(rot);
+    sin = Math.sin(rot);
+    let sx = g.scaleX[i],
+      sy = g.scaleY[i],
+      kx = g.skewX[i],
+      ky = g.skewY[i];
+    q.setTransform(
+      cos * sx - sin * ky,
+      sin * sx + cos * ky,
+      cos * kx - sin * sy,
+      sin * kx + cos * sy,
+      x,
+      y,
+    );
+    q.globalAlpha = mini ? base : base * clamp(g.alpha[i]);
     q.fillStyle = mini ? '#d9e0ec' : hexQ(g, i);
     let a = g.char(i);
-    if (!g.outline[i]) q.fillText(a, 0, 0);
-    if (g.strokeWidth[i]) {
+    if (mini) q.fillText(a, 0, 0);
+    else {
+      let bit = glyphBit(
+        a,
+        font,
+        hexQ(g, i),
+        Math.max(0.1, g.size[i]),
+        g.strokeWidth[i],
+        g.strokeWidth[i] ? hexQ(g, i, 's') : '',
+        g.outline[i],
+      );
+      q.drawImage(bit.c, -bit.pad / 2, -bit.pad / 2);
+    }
+    if (g.strokeWidth[i] && mini) {
       q.lineWidth = g.strokeWidth[i];
       q.strokeStyle = hexQ(g, i, 's');
       q.strokeText(a, 0, 0);
     }
-    q.restore();
   }
-  q.restore();
+  q.globalAlpha = base;
+  q.setTransform(1, 0, 0, 1, 0, 0);
 }
 const tiles = new Map();
 function paper(q, p, W, H, t) {
@@ -6107,6 +6166,27 @@ window.__ETN_DIAG__ = {
         formulas.every(Boolean) &&
         references.every((r) => r.ok),
     };
+  },
+  profile(glyphCount = 3000) {
+    return isolated(example(17), () => {
+      let p = find(1).params;
+      p.texto = 'TIPOGRAFÍA'.repeat(5);
+      p.columnas = 50;
+      p.filas = Math.ceil(glyphCount / 50);
+      p.tamaño = 17;
+      p.interlineado = 21;
+      run(true);
+      let out = [];
+      for (let n of nodes()) {
+        let c = cache.get(n.id);
+        out.push({
+          nombre: names[idx(n)],
+          ms: round(c?.avg ?? 0),
+          glifos: c?.count ?? 0,
+        });
+      }
+      return out.sort((a, b) => b.ms - a.ms).slice(0, 8);
+    });
   },
   benchmark(glyphCount = 3000, frames = 60) {
     return isolated(example(17), () => {
