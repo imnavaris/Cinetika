@@ -11,6 +11,10 @@
 | `src/grafos.js` | Node graph registry, ports, schemas, layout. |
 | `src/color.js` | hex conversion. |
 | `src/exportacion.js` | CSV export. |
+| `fonts/` | Fuentes locales (woff2 + fonts.css), sin CDN. |
+| `icon.svg` | Ícono de la PWA. |
+| `manifest.webmanifest` | Manifest de la PWA. |
+| `sw.js` | Service worker: shell precacheado, runtime cache. |
 | `test/` | node:test suites, one per module. |
 | `old/index.html` | Pre-modularization single-file version. |
 | `docs/` | Design documents. |

@@ -1,0 +1,12 @@
+{
+  "name": "Cinetika — Editor Tipográfico Nodal",
+  "short_name": "Cinetika",
+  "description": "Editor tipográfico nodal: señal, audio y MIDI moviendo tipografía.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101215",
+  "theme_color": "#101215",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

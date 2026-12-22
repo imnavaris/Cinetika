@@ -10,7 +10,8 @@ python3 -m http.server 8000
 ```
 
 Open http://localhost:8000/. The ES modules require a server; `file://` does
-not work.
+not work. Fonts are local (no CDN); the service worker caches the shell for
+offline use.
 
 ## Layout
 
