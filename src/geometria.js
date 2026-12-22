@@ -249,6 +249,76 @@ export function contours(f, p, W, H) {
   }
   return res;
 }
+export function svgPath(d, W, H) {
+  let tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [],
+    i = 0,
+    x = 0,
+    y = 0,
+    sx = 0,
+    sy = 0,
+    res = [],
+    cur = [],
+    closed = [];
+  let num = () => +tokens[i++];
+  let flush = (z) => {
+    if (cur.length > 1) {
+      res.push(cur);
+      closed.push(!!z);
+    }
+    cur = [];
+  };
+  while (i < tokens.length) {
+    let t = tokens[i++];
+    if (/[A-Za-z]/.test(t)) {
+      let rel = t === t.toLowerCase();
+      switch (t.toUpperCase()) {
+        case 'M':
+          flush(false);
+          x = rel ? x + num() : num();
+          y = rel ? y + num() : num();
+          sx = x;
+          sy = y;
+          cur.push([x, y]);
+          break;
+        case 'L':
+          x = rel ? x + num() : num();
+          y = rel ? y + num() : num();
+          cur.push([x, y]);
+          break;
+        case 'H':
+          x = rel ? x + num() : num();
+          cur.push([x, y]);
+          break;
+        case 'V':
+          y = rel ? y + num() : num();
+          cur.push([x, y]);
+          break;
+        case 'C':
+        case 'S':
+        case 'Q':
+        case 'T': {
+          let n = t.toUpperCase() === 'C' || t.toUpperCase() === 'S' ? 6 : 4;
+          for (let j = 0; j < n; j += 2) {
+            x = rel ? x + num() : num();
+            y = rel ? y + num() : num();
+            cur.push([x, y]);
+          }
+          break;
+        }
+        case 'Z':
+          flush(true);
+          x = sx;
+          y = sy;
+          break;
+      }
+    }
+  }
+  flush();
+  let ps = new PathSet();
+  for (let j = 0; j < res.length; j++)
+    ps.add(res[j].map(([a, b]) => [a * W, b * H]), closed[j]);
+  return ps;
+}
 export function geometry(id, p, W, H) {
   let path = new PathSet(),
     a = [],
@@ -289,6 +359,7 @@ export function geometry(id, p, W, H) {
       }
     return path.add(a);
   }
+  if (p.primitiva === 'SVG' && p.trazoD) return svgPath(p.trazoD, W, H);
   let n =
     p.primitiva === 'Polígono'
       ? p.lados

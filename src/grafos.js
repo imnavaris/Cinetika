@@ -139,12 +139,13 @@ export const schemas = [
   },
   {
     primitiva:
-      'Círculo|Polígono|Estrella|Lissajous|Superelipse|Infinito|Ave|Pez|Mariposa|Gato|Serpiente',
+      'Círculo|Polígono|Estrella|Lissajous|Superelipse|Infinito|Ave|Pez|Mariposa|Gato|Serpiente|SVG',
     radio: 300,
     lados: 6,
     paramA: 3,
     paramB: 4,
     resolución: 512,
+    trazoD: '',
   },
   {
     puntosControl: points,

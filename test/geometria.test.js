@@ -345,3 +345,24 @@ test('contours campo no cuadrado cubre toda la altura', () => {
       maxY = Math.max(maxY, p.points[i]);
   assert.ok(maxY > 150, 'maxY = ' + maxY);
 });
+
+import { svgPath } from '../src/geometria.js';
+test('svgPath rectángulo', () => {
+  const ps = svgPath('M0 0 L1 0 L1 1 L0 1 Z', 100, 100);
+  assert.equal(ps.paths.length, 1);
+  assert.equal(ps.paths[0].closed, true);
+  assert.equal(ps.paths[0].totalLen, 400);
+});
+test('svgPath relativo y múltiple', () => {
+  const ps = svgPath('M10 10 l20 0 l0 20 m30 -30 l10 10', 1, 1);
+  assert.equal(ps.paths.length, 2);
+});
+test('svgPath curvas C y Q', () => {
+  const ps = svgPath('M0 0 C10 20 30 20 40 0 Q50 20 60 0', 1, 1);
+  assert.equal(ps.paths.length, 1);
+  assert.ok(ps.paths[0].totalLen > 0);
+});
+test('geometry con primitiva SVG', () => {
+  const ps = geometry(5, { primitiva: 'SVG', trazoD: 'M0 0 L100 0 L100 100 Z' }, 200, 200);
+  assert.ok(ps.length > 0);
+});
