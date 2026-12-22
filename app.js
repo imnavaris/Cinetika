@@ -2535,6 +2535,7 @@ function setParam(k, v, el, skip = false) {
   changed();
 }
 function selectNode(id, data = false) {
+  let prev = selected;
   selected = id;
   selection = [];
   wire = null;
@@ -2543,7 +2544,13 @@ function selectNode(id, data = false) {
   bars();
   catalog();
   inspect();
-  graph();
+  let oldEl = prev && document.querySelector(`.node[data-node="${prev}"]`),
+    newEl = id && document.querySelector(`.node[data-node="${id}"]`);
+  if (oldEl || newEl) {
+    oldEl?.classList.remove('sel');
+    newEl?.classList.add('sel');
+    wires();
+  } else graph();
   overlay();
   if (innerWidth <= 760) $('aside').classList.add('open');
 }
