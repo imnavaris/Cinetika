@@ -572,9 +572,16 @@ function resolve(n, t) {
 }
 function field(p, t, f) {
   let d = f.data;
+  if (!f.uv) {
+    f.uv = new Float32Array(d.length * 2);
+    for (let i = 0; i < d.length; i++) {
+      f.uv[2 * i] = (i % 256) / 255;
+      f.uv[2 * i + 1] = floor(i / 256) / 255;
+    }
+  }
   for (let i = 0; i < d.length; i++) {
-    let u = (i % 256) / 255,
-      v = floor(i / 256) / 255,
+    let u = f.uv[2 * i],
+      v = f.uv[2 * i + 1],
       x = u * p.escalaX,
       y = v * p.escalaY,
       z = t * p.velocidad + p.semilla,
@@ -625,7 +632,7 @@ function field(p, t, f) {
     d[i] = clamp((a - 0.5) * p.contraste + 0.5);
   }
   f.sdf = null;
-  f.pic = null;
+  f.picDirty = true;
   return f;
 }
 function override(g, amount = 1) {
@@ -1267,14 +1274,20 @@ function paint(q, value, W, H, mini = false) {
     q.stroke();
   } else if (value instanceof Field2D) {
     if (!value.pic) {
-      let c = (value.pic = canvas(256, 256)),
-        d = ctx(c).createImageData(256, 256);
-      value.data.forEach((v, i) => {
-        let j = 4 * i;
-        d.data[j] = d.data[j + 1] = d.data[j + 2] = 255 * v;
+      value.pic = canvas(256, 256);
+      value.picData = ctx(value.pic).createImageData(256, 256);
+      value.picDirty = true;
+    }
+    if (value.picDirty) {
+      let d = value.picData;
+      for (let i = 0; i < value.data.length; i++) {
+        let j = 4 * i,
+          v = 255 * value.data[i];
+        d.data[j] = d.data[j + 1] = d.data[j + 2] = v;
         d.data[j + 3] = 255;
-      });
-      ctx(c).putImageData(d, 0, 0);
+      }
+      ctx(value.pic).putImageData(d, 0, 0);
+      value.picDirty = false;
     }
     q.drawImage(value.pic, 0, 0, W, H);
   } else if (value?.width) q.drawImage(value, 0, 0, W, H);
@@ -1356,7 +1369,8 @@ function evaluate(n, c, p, A, t, W, H) {
         ][schemas[id].operación.split('|').indexOf(p.operación)];
       F.data[i] = p.recortar01 ? clamp(z) : z;
     }
-    F.pic = F.sdf = null;
+    F.sdf = null;
+    F.picDirty = true;
     return { F };
   }
   if (id >= 27 && id <= 29) {
