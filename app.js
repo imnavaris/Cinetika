@@ -4455,6 +4455,34 @@ const exportFormats = [
   'CSV',
   'JSON',
 ];
+function editorCurva(i, c) {
+  let t = project.timeline.tracks[i],
+    k = t.keys[c],
+    a = t.keys[c - 1],
+    b = t.keys[c + 1],
+    min = Math.min(k.v, a?.v ?? k.v, b?.v ?? k.v),
+    max = Math.max(k.v, a?.v ?? k.v, b?.v ?? k.v),
+    span = max - min || 1,
+    Y = (v) => 60 - ((v - min) / span) * 50,
+    curva = (fn, x0, x1) => {
+      let d = '';
+      for (let s = 0; s <= 40; s++) {
+        let u = s / 40,
+          x = x0 + (x1 - x0) * u,
+          y = Y(lerp(a?.v ?? k.v, k.v, fn(u)));
+        d += (s ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+      }
+      return d;
+    },
+    path =
+      (a ? curva(ease, 10, 110) : '') +
+      (b ? curva(ease, 110, 210) : '');
+  modal(
+    'Cuadro clave · ' + t.key + ' · ' + k.t.toFixed(2) + ' s',
+    `<svg viewBox="0 0 220 70" style="width:100%;height:90px;background:var(--bg);border:1px solid var(--line)"><path d="${path}" fill="none" stroke="var(--mint)" stroke-width="1.5"/><circle cx="110" cy="${Y(k.v)}" r="3" fill="var(--mint)"/></svg><div class="row"><label class="field grow"><span>Valor</span><input id="keyval" type="number" step="any" value="${k.v}"></label>${btn('guardarKey:' + i + ':' + c, '', 'Guardar', 'primary')}${btn('borrarKey:' + i + ':' + c, 'trash', 'Borrar')}</div>`,
+    420,
+  );
+}
 function exportMenu() {
   modal(
     'Exportar composición',
@@ -4551,6 +4579,7 @@ async function doExport() {
         rec,
         enc,
         done,
+        pista,
         chunks = [];
       progress.hidden = false;
       project.canvas.fps = fps;
@@ -4571,7 +4600,8 @@ async function doExport() {
         ).find((v) => window.MediaRecorder && MediaRecorder.isTypeSupported(v));
         if (!mime)
           throw Error('Códec no disponible. Pruebe otro formato de vídeo.');
-        stream = c.captureStream(fps);
+        stream = c.captureStream(0);
+        pista = stream.getVideoTracks()[0];
         rec = new MediaRecorder(stream, {
           mimeType: mime,
           videoBitsPerSecond: clamp(+$('#mbps').value, 4, 24) * 1e6,
@@ -4589,6 +4619,7 @@ async function doExport() {
         render(i === 0);
         ctx(c).drawImage(sheet, 0, 0, c.width, c.height);
         if (gif) enc.frame(c);
+        else pista?.requestFrame();
         progress.value = (i + 1) / frames;
         $('#exportInfo').textContent = `Cuadro ${i + 1} de ${frames}`;
         await wait(
@@ -5741,18 +5772,28 @@ async function act(a, b, c) {
       push();
       keyframe(b);
       break;
-    case 'editKey': {
+    case 'editKey':
+      editorCurva(i, c);
+      break;
+    case 'guardarKey': {
       let t = project.timeline.tracks[i],
-        k = t.keys[c];
-      seek(round(k.t * project.canvas.fps));
-      let v = prompt('Valor del cuadro clave (vacío para eliminar)', k.v);
-      if (v !== null && isFinite(+v)) {
-        push();
-        if (v === '') t.keys.splice(c, 1);
-        else k.v = +v;
-        timeline();
-        changed();
-      }
+        k = t.keys[c],
+        v = +$('#keyval').value;
+      if (!Number.isFinite(v)) return msg('Valor inválido');
+      push();
+      k.v = v;
+      timeline();
+      changed();
+      editorCurva(i, c);
+      break;
+    }
+    case 'borrarKey': {
+      let t = project.timeline.tracks[i];
+      push();
+      t.keys.splice(c, 1);
+      close();
+      timeline();
+      changed();
       break;
     }
     case 'delTrack':
