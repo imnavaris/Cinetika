@@ -23,3 +23,6 @@
 | `docs/` | Documentos de diseño. |
 | `README.md` | Qué es y cómo correrlo. |
 | `DESIGN.md` | Dirección visual: colores, tipografía, layout, componentes. |
+| `TASTE.md` | Dirección "instrumento de estudio" con evidencia de peers. |
+| `PRODUCT.md` | Verdad del producto: usuarios, propósito, constraints. |
+| `HANDOFF.md` | Contexto para retomar el trabajo en una sesión nueva. |
