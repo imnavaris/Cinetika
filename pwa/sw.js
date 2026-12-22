@@ -5,6 +5,7 @@ const SHELL = [
   '/src/primitivas.js', '/src/ruido.js', '/src/expresiones.js',
   '/src/geometria.js', '/src/gif.js', '/src/grafos.js',
   '/src/color.js', '/src/exportacion.js',
+  '/assets/ui_click.ogg',
 ];
 
 self.addEventListener('install', e => {

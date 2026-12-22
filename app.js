@@ -4206,10 +4206,7 @@ async function initAudio() {
     master.gain.value = muted ? 0 : volume;
     let raw = pref('sample');
     if (!raw) {
-      let r = await fetch(
-        'https://raw.githubusercontent.com/sigco3111/assets-audio/main/previews/interfacesounds_click_002.ogg',
-        { signal: AbortSignal.timeout(1500) },
-      );
+      let r = await fetch('assets/ui_click.ogg', { signal: AbortSignal.timeout(1500) });
       if (!r.ok) return;
       raw = btoa(String.fromCharCode(...new Uint8Array(await r.arrayBuffer())));
     }
