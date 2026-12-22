@@ -633,6 +633,7 @@ main {
   width: 6px;
   height: 100%;
   cursor: ew-resize;
+  touch-action: none;
   right: -3px;
 }
 .split:hover {

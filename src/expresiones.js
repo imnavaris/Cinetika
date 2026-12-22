@@ -6,10 +6,10 @@ export const funcs = {
   lerp,
   mod,
   fract: (x) => mod(x, 1),
-  invLerp: (a, b, x) => (x - a) / (b - a),
-  map: (x, a, b, c, d) => lerp(c, d, (x - a) / (b - a)),
+  invLerp: (a, b, x) => (x - a) / (b - a || 1),
+  map: (x, a, b, c, d) => lerp(c, d, (x - a) / (b - a || 1)),
   smoothstep: (a, b, x) => {
-    let u = clamp((x - a) / (b - a));
+    let u = clamp((x - a) / (b - a || 1));
     return u * u * (3 - 2 * u);
   },
   step: (a, x) => +(x >= a),
@@ -27,8 +27,8 @@ for (let f of 'sin cos tan asin acos atan atan2 sinh cosh tanh sqrt pow exp log 
 ))
   funcs[f] = Math[f];
 export const ops = {
-  '||': (a, b) => a || b,
-  '&&': (a, b) => a && b,
+  '||': (a, b) => +(a || b),
+  '&&': (a, b) => +(a && b),
   '==': (a, b) => +(a === b),
   '!=': (a, b) => +(a !== b),
   '<': (a, b) => +(a < b),
@@ -82,7 +82,8 @@ export function compile(src) {
       l = () => ({ PI, TAU: T, E: Math.E, PHI: 1.61803398875 })[k];
     else if (Object.hasOwn(funcs, k)) {
       eat('(');
-      let args = [parse()];
+      let args = [];
+      if (tok() !== ')') args.push(parse());
       while (tok() === ',') {
         j++;
         args.push(parse());

@@ -2134,6 +2134,8 @@ function bars() {
     F: 'crosshair',
     H: 'grab',
   }[tool];
+  for (let b of all('#tools button,#guides button'))
+    b.setAttribute('aria-pressed', String(b.classList.contains('on')));
   let tabs = (a, arr, v) =>
     arr.map((s) => btn(a + ':' + s, '', s, v === s ? 'selected' : '')).join('');
   html(
@@ -2428,6 +2430,14 @@ function inspect() {
       }),
   );
 }
+function refocus(f) {
+  let s = f?.dataset?.key
+    ? `#inspector [data-key="${f.dataset.key}"]`
+    : f?.dataset?.act
+      ? `[data-act="${f.dataset.act}"]`
+      : null;
+  if (s) $(s)?.focus();
+}
 function setParam(k, v, el, skip = false) {
   let n = sel(),
     i = idx(n);
@@ -2468,7 +2478,11 @@ function setParam(k, v, el, skip = false) {
       height: p.alto,
       preset: p.formato,
     });
-    if (k === 'formato') inspect();
+    if (k === 'formato') {
+      let f = document.activeElement;
+      inspect();
+      refocus(f);
+    }
     position();
   }
   if (i === 34) {
@@ -3053,10 +3067,12 @@ function gesture(e, move, end) {
     drag = false;
     window.removeEventListener('pointermove', m);
     window.removeEventListener('pointerup', u);
+    window.removeEventListener('pointercancel', u);
     end?.(a);
   }
   window.addEventListener('pointermove', m);
   window.addEventListener('pointerup', u);
+  window.addEventListener('pointercancel', u);
 }
 const local = (e, el) => [
     e.clientX - el.getBoundingClientRect().left,
@@ -5382,6 +5398,7 @@ async function act(a, b, c) {
     case 'glyph':
       selection = [i];
       overlay();
+      inspect();
       break;
     case 'deselect':
       selection = [];
@@ -5451,7 +5468,7 @@ async function act(a, b, c) {
       if (k) {
         push();
         keyframe(k);
-      }
+      } else msg('El nodo no tiene parámetros numéricos');
       break;
     }
     case 'key':
@@ -5632,6 +5649,7 @@ window.onkeydown = (e) => {
   } else if (e.shiftKey && e.code === 'Digit1') action = 'fit';
   else if (e.shiftKey && k === 'a') action = 'quick';
   else if (k === ' ') {
+    if (e.target.closest('button')) return;
     e.preventDefault();
     if (!space) {
       space = true;
@@ -5643,25 +5661,35 @@ window.onkeydown = (e) => {
       }
     }
     return;
-  } else if (
-    k === 'tab' &&
-    !e.shiftKey &&
-    (document.body.classList.contains('clean') ||
-      !e.target.closest('button,[tabindex]'))
-  ) {
-    e.preventDefault();
-    document.body.classList.toggle('clean');
-    position();
+  } else if (k === 'tab' && !e.shiftKey) {
+    if (document.body.classList.contains('clean')) {
+      e.preventDefault();
+      document.body.classList.remove('clean');
+      position();
+    } else if (
+      document.activeElement !== document.body &&
+      !e.target.closest('button,[tabindex]')
+    ) {
+      e.preventDefault();
+      document.body.classList.add('clean');
+      position();
+    }
     return;
   } else if (k === 'escape') {
+    let f = document.activeElement;
     selection = [];
     wire = null;
     setTool('V');
     inspect();
+    refocus(f);
     $('nav').classList.remove('open');
     $('aside').classList.remove('open');
     return;
-  } else if (selection.length && k.length === 1) {
+  } else if (
+    selection.length &&
+    k.length === 1 &&
+    !'mvptfhbldg,.'.includes(k)
+  ) {
     setParam('char', e.key);
     inspect();
     return;

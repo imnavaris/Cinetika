@@ -1,6 +1,7 @@
 import { T, clamp } from './primitivas.js';
 const { floor, cos, sin } = Math;
 export function rng(s) {
+  s = Number.isFinite(s) ? s : 0;
   return () => {
     let a = (s += 0x6d2b79f5);
     a = Math.imul(a ^ (a >>> 15), a | 1);
