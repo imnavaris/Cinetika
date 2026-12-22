@@ -1,24 +1,24 @@
-# Index
+# Índice
 
-| Path | What it is |
+| Path | Qué es |
 |---|---|
-| `index.html` | Markup: solo estructura, sin CSS ni JS inline. |
-| `app.css` | Estilos de la app. |
-| `app.js` | La app: UI, render, audio, grafo. Importa `src/`. |
+| `index.html` | Estructura. |
+| `app.css` | Estilos. |
+| `app.js` | La app: UI, render, audio, grafo. |
 | `src/primitivas.js` | clamp, lerp, mod, T, R, bayer. |
 | `src/ruido.js` | rng, hash, noise, fbm. |
-| `src/expresiones.js` | Expression parser: compile, funcs, ops. |
+| `src/expresiones.js` | Parser de expresiones: compile, funcs, ops. |
 | `src/geometria.js` | spline, PathSet, Field2D, contours, geometry, wave, ease. |
-| `src/gif.js` | GIF encoder with median-cut quantizer and LZW. |
-| `src/grafos.js` | Node graph registry, ports, schemas, layout. |
-| `src/color.js` | hex conversion. |
-| `src/exportacion.js` | CSV export. |
-| `fonts/` | Fuentes locales (woff2 + fonts.css), sin CDN. |
+| `src/gif.js` | Codificador GIF con cuantizador median-cut y LZW. |
+| `src/grafos.js` | Registro del grafo nodal, puertos, esquemas, layout. |
+| `src/color.js` | Conversión a hex. |
+| `src/exportacion.js` | Exportación CSV. |
+| `fonts/` | Fuentes locales (woff2 + fonts.css). |
 | `icon.svg` | Ícono de la PWA. |
 | `manifest.webmanifest` | Manifest de la PWA. |
-| `pwa/sw.js` | Service worker: shell precacheado, runtime cache. |
-| `servidor.py` | Server local con `Service-Worker-Allowed` (offline). |
-| `test/` | node:test suites, one per module. |
-| `old/index.html` | Pre-modularization single-file version. |
-| `docs/` | Design documents. |
-| `README.md` | What this is and how to run it. |
+| `pwa/sw.js` | Service worker. |
+| `servidor.py` | Servidor local. |
+| `test/` | Suites node:test, una por módulo. |
+| `old/index.html` | Versión anterior en un solo archivo. |
+| `docs/` | Documentos de diseño. |
+| `README.md` | Qué es y cómo correrlo. |

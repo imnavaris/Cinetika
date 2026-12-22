@@ -1,4 +1,4 @@
-# Modularización del Editor Tipográfico Nodal — design
+# Modularización del Editor Tipográfico Nodal — diseño
 
 Fecha: 2026-12-21
 Estado: aprobado e implementado — 2026-12-21. Tests en verde (46/46), smoke verificado con loader ESM real.
@@ -11,14 +11,14 @@ grafo) es testeable pero hoy no lo es: no se puede verificar sin browser. Se ext
 módulos ES bajo `src/`, se testean con `node:test`, y el HTML los importa. Motivo del
 operator: preparar la app para ser una web app eventually.
 
-## Goals
+## Objetivos
 
 - `src/` con los módulos puros como fuente canónica.
 - Tests en `test/` con `node:test`, cero dependencias npm.
 - El HTML importa los módulos; la app corre servida (`python3 -m http.server`).
 - Los módulos corren en Node sin DOM (tests sin browser).
 
-## Non-goals
+## Fuera de alcance
 
 - NO aplicar hallazgos del audit (explícito del operator).
 - NO extraer lógica impura: `generate`, `modify`, `physics`, `onPath`, `evaluate`,
@@ -26,7 +26,7 @@ operator: preparar la app para ser una web app eventually.
 - NO bundler ni build step.
 - NO packaging de web app (eso es el futuro).
 
-## Constraints
+## Restricciones
 
 - Cero dependencias npm. Test runner: `node --test`.
 - Nombres en español (idioma de la app y del operator).
