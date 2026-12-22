@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cinetika — taste</title>
+<title>Cinetika</title>
 <link rel="stylesheet" href="../../fonts/fonts.css">
 <style>
 :root{
@@ -11,32 +11,34 @@
   --border:#262A32; --border2:#3A404D; --fg:#F0F1F2; --fg2:#9AA1AD; --fg3:#666D7A;
   --mint:#60e4cc; --dots:#25282e;
 }
+*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-header{display:flex;align-items:center;gap:10px;padding:14px 20px}
-header b{font-weight:600;font-size:13px}
-header span{color:var(--fg3);font-size:11px}
-main{display:grid;grid-template-columns:1fr;gap:14px;padding:0 20px 20px}
-.work{position:relative;border:1px solid var(--border);border-radius:9px;overflow:hidden;
-  background:var(--bg);background-image:radial-gradient(var(--dots) .8px,transparent 1px);background-size:21px 21px;
-  min-height:52vh;display:grid;place-items:center}
-.word{font-family:'Bebas Neue',sans-serif;font-size:clamp(3rem,11vw,9rem);line-height:.92;letter-spacing:.045em;font-weight:400}
-.word em{font-style:normal;color:var(--mint)}
-.tag{position:absolute;top:12px;left:14px;font-size:10px;color:var(--fg3);letter-spacing:.06em}
-.sig{position:absolute;left:0;right:0;bottom:0;height:44px}
-.sig svg{width:100%;height:100%}
-.tools{display:flex;gap:4px;flex-wrap:wrap}
-.tool{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:none;background:none;
-  color:var(--fg2);font:inherit;font-size:12px;cursor:pointer;border-radius:5px}
+::selection{background:var(--mint);color:#0a2420}
+header{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--border)}
+header b{font-weight:600;font-size:13px;letter-spacing:.01em}
+main{display:grid;grid-template-rows:auto 1fr auto;gap:14px;padding:16px 20px 20px;min-height:calc(100vh - 49px)}
+.tools{display:flex;gap:2px;flex-wrap:wrap}
+.tool{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid transparent;background:none;
+  color:var(--fg2);font:inherit;font-size:12px;cursor:pointer}
 .tool svg{width:15px;height:15px}
 .tool:hover{color:var(--fg);background:var(--surface)}
 .tool.on{color:var(--mint);background:color-mix(in srgb,var(--mint) 12%,transparent)}
-.hint{color:var(--fg3);font-size:11px}
-kbd{border:1px solid var(--border2);border-radius:3px;padding:0 5px;font-size:10px;color:var(--fg2)}
+.tool:focus-visible{outline:1px solid var(--mint);outline-offset:1px}
+.work{position:relative;border:1px solid var(--border);background:var(--bg);
+  background-image:radial-gradient(var(--dots) .8px,transparent 1px);background-size:21px 21px;
+  display:grid;place-items:center;overflow:hidden;padding:28px}
+.word{font-family:'Bebas Neue',sans-serif;font-size:clamp(3rem,9vw,6rem);line-height:.92;letter-spacing:.05em;font-weight:400}
+.word em{font-style:normal;color:var(--mint)}
+.tag{position:absolute;top:12px;left:14px;font-size:11px;color:var(--fg2);letter-spacing:.08em}
+.sig{position:absolute;left:0;right:0;bottom:0;height:44px}
+.sig svg{width:100%;height:100%}
+footer{display:flex;gap:14px;align-items:center;color:var(--fg2);font-size:11px}
+kbd{border:1px solid var(--border2);padding:1px 6px;font-size:11px;color:var(--fg2)}
 </style>
 </head>
 <body>
 <header>
-  <svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-label="Cinetika">
+  <svg width="28" height="28" viewBox="0 0 48 48" fill="none" aria-label="Cinetika">
     <path d="M34.3 11.7 A 16 16 0 1 0 37.8 32" stroke="#3A404D" stroke-width="1.5"/>
     <circle cx="34.3" cy="11.7" r="2.6" fill="#60e4cc"/>
     <circle cx="24" cy="8" r="2.6" fill="#666D7A"/>
@@ -47,7 +49,7 @@ kbd{border:1px solid var(--border2);border-radius:3px;padding:0 5px;font-size:10
     <circle cx="29.5" cy="39" r="2.6" fill="#666D7A"/>
     <circle cx="37.8" cy="32" r="2.6" fill="#60e4cc"/>
   </svg>
-  <b>Cinetika</b><span>editor tipográfico cinético</span>
+  <b>Cinetika</b>
 </header>
 <main>
   <div class="tools">
@@ -61,7 +63,7 @@ kbd{border:1px solid var(--border2);border-radius:3px;padding:0 5px;font-size:10
     <span class="word">TIPO<em>GRAFÍA</em></span>
     <div class="sig"><svg viewBox="0 0 200 44" preserveAspectRatio="none"><path d="M0 22 Q 12 4 25 22 T 50 22 T 75 22 T 100 22 T 125 22 T 150 22 T 175 22 T 200 22" fill="none" stroke="#60e4cc" stroke-width="1.5"/></svg></div>
   </div>
-  <div class="hint"><kbd>Space</kbd> play · <kbd>Tab</kbd> limpio · <kbd>←/→</kbd> cuadro</div>
+  <footer><span><kbd>Space</kbd> play</span><span><kbd>Tab</kbd> limpio</span><span><kbd>←/→</kbd> cuadro</span></footer>
 </main>
 </body>
 </html>
