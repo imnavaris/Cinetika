@@ -429,7 +429,7 @@ export const label = (k) =>
     variableEje: 'Variable de eje',
     ditheringBayer: 'Tramado Bayer',
   })[k] ||
-  k[0].toUpperCase() +
+  (k[0] ? k[0].toUpperCase() : '') +
     k
       .slice(1)
       .replace(/([A-ZÁÉÍÓÚ])/g, ' $1')

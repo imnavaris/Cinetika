@@ -65,6 +65,10 @@ function msg(s) {
   clearTimeout(timer);
   timer = setTimeout(() => ($('#toast').hidden = true), 2600);
 }
+const setText = (s, v) => {
+  let el = $(s);
+  if (el && el.textContent !== v) el.textContent = v;
+};
 const icons = {
   logo: 'M16.5 5.5A8 8 0 1 0 16.5 18.5 M14.9 5.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0 M14.9 18.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0',
   lib: 'M3 5v14M7 4v15M11 5v14M15 5l5 14',
@@ -1931,8 +1935,22 @@ function changed() {
     $('#save').style.color = 'var(--fam-comp)';
     auto = setTimeout(() => save(), 1500);
   }
-  sync('FULL_STATE');
+  syncFullThrottled();
   checkTutorial();
+}
+let syncAt = 0,
+  syncTimer = 0;
+function syncFullThrottled() {
+  clearTimeout(syncTimer);
+  let n = Date.now();
+  if (n - syncAt >= 50) {
+    syncAt = n;
+    sync('FULL_STATE');
+  } else
+    syncTimer = setTimeout(() => {
+      syncAt = Date.now();
+      sync('FULL_STATE');
+    }, 50);
 }
 function flushSave() {
   if (!tutorial && $('#save')?.title === 'Sin guardar') {
@@ -2079,9 +2097,11 @@ function head() {
 function updateTime() {
   let t = time(),
     pad = (n) => String(floor(n)).padStart(2, '0');
-  $('#clock').textContent =
-    pad(t / 60) + ':' + pad(t % 60) + '.' + pad((t * 100) % 100);
-  $('#frame').textContent = 'F ' + String(frame).padStart(4, '0');
+  setText(
+    '#clock',
+    pad(t / 60) + ':' + pad(t % 60) + '.' + pad((t * 100) % 100),
+  );
+  setText('#frame', 'F ' + String(frame).padStart(4, '0'));
   if ($('#seek')) $('#seek').value = t;
 }
 function bars() {
@@ -2864,19 +2884,25 @@ function dataPanel() {
       row('Estado', v.paths[0]?.closed ? 'Cerrada' : 'Abierta') +
       btn('normals', '', 'Trazo y normales', normals ? 'on' : 'border');
   } else if (v instanceof Field2D) {
-    let d = v.data;
+    let d = v.data,
+      mn = Infinity,
+      mx = -Infinity,
+      sm = 0,
+      over = 0,
+      th = n.params.umbral ?? 0.5;
+    for (let i = 0; i < d.length; i++) {
+      let x = d[i];
+      if (x < mn) mn = x;
+      if (x > mx) mx = x;
+      sm += x;
+      if (x > th) over++;
+    }
     stats +=
       row('Resolución', v.width + ' × ' + v.height) +
-      row('Mínimo', Math.min(...d).toFixed(3)) +
-      row('Máximo', Math.max(...d).toFixed(3)) +
-      row('Media', (d.reduce((a, b) => a + b, 0) / d.length).toFixed(3)) +
-      row(
-        'Sobre umbral',
-        (
-          (100 * d.filter((x) => x > (n.params.umbral ?? 0.5)).length) /
-          d.length
-        ).toFixed(1) + ' %',
-      ) +
+      row('Mínimo', mn.toFixed(3)) +
+      row('Máximo', mx.toFixed(3)) +
+      row('Media', (sm / d.length).toFixed(3)) +
+      row('Sobre umbral', ((100 * over) / d.length).toFixed(1) + ' %') +
       '<canvas id="fieldPic" width="160" height="160"></canvas><canvas id="hist" width="160" height="64"></canvas>' +
       btn('heat', '', 'Mapa de calor', heat ? 'on' : 'border');
   } else if (c.S != null)
@@ -3052,9 +3078,9 @@ function render(force) {
   overlay();
   minis(force);
   lastMs = now() - start;
-  $('#num').textContent = finalG.count + ' glifos';
-  $('#dims').textContent = W + ' × ' + H + ' px';
-  if ($('#error')) $('#error').textContent = cache.get(selected)?.error || '';
+  setText('#num', finalG.count + ' glifos');
+  setText('#dims', W + ' × ' + H + ' px');
+  setText('#error', cache.get(selected)?.error || '');
   if (force || now() - lastData > 220) {
     lastData = now();
     if (right === 'Datos') dataPanel();

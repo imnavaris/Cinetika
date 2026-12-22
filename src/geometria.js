@@ -115,6 +115,7 @@ export class Field2D {
     this.data = new Float32Array(width * height);
   }
   sampleBilinear(x, y, d = this.data) {
+    if (this.width < 2 || this.height < 2) return 0;
     let w = this.width,
       h = this.height;
     x = clamp(x) * (w - 1);
