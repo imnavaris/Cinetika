@@ -2,11 +2,16 @@
 import http.server
 
 HOSTS_VALIDOS = ('localhost', '127.0.0.1', '[::1]')
+BLOQUEADOS = ('node_modules', '__pycache__', 'old')
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def send_head(self):
         host = self.headers.get('Host', '').rsplit(':', 1)[0]
         if host not in HOSTS_VALIDOS:
+            self.send_error(403)
+            return None
+        partes = [p for p in self.path.split('?')[0].split('/') if p]
+        if any(p.startswith('.') or p in BLOQUEADOS for p in partes):
             self.send_error(403)
             return None
         return super().send_head()
