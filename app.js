@@ -485,6 +485,7 @@ let project,
   sample,
   analyser,
   midi,
+  midiPush = 0,
   learn,
   cc = {},
   tutorial,
@@ -634,7 +635,10 @@ function override(g, amount = 1) {
     g.scaleY[i] *= lerp(1, v.dScaleY ?? 1, amount);
     if (v.color) ink(g, i, v.color);
     if (v.trazoColor) ink(g, i, v.trazoColor, 's');
-    if (v.fuente) g.fontIdx[i] = fonts.indexOf(v.fuente);
+    if (v.fuente) {
+      let fi = fonts.indexOf(v.fuente);
+      if (fi >= 0) g.fontIdx[i] = fi;
+    }
     if (v.char) g.charCodes[i] = v.char.codePointAt(0);
     for (let a of ['size', 'alpha', 'pinned', 'strokeWidth'])
       if (v[a] != null) g[a][i] = v[a];
@@ -1931,6 +1935,7 @@ function changed() {
 function flushSave() {
   if (!tutorial && $('#save')?.title === 'Sin guardar') {
     if (dirty) render(true);
+    mirror(copy(project));
     save();
   }
 }
@@ -1957,7 +1962,10 @@ function load(p) {
     .map((e) => {
       const a = node(e.fromNode),
         b = node(e.toNode);
-      if (!a || !b) return e;
+      if (!a || !b) {
+        fixed++;
+        return null;
+      }
       let k = outType(a, e);
       if (!k) {
         const j = def(b).inputs.findIndex((x) => portNames[x] === e.toPort);
@@ -1973,6 +1981,7 @@ function load(p) {
     })
     .filter(Boolean);
   if (fixed) msg(fixed + ' conexiones obsoletas reparadas');
+  if (!order()) msg('El grafo cargado es cíclico o está incompleto');
   playing = false;
   frame = 0;
   cache.clear();
@@ -2423,7 +2432,20 @@ function setParam(k, v, el, skip = false) {
   if (!skip) push(n.id + k);
   if (selection.length) {
     for (let j of selection) (project.charOverrides[j] ??= {})[k] = v;
-  } else n.params[k] = v;
+  } else {
+    n.params[k] = v;
+    if (
+      [
+        'texto',
+        'copias',
+        'separador',
+        'mayúsculas',
+        'filas',
+        'columnas',
+      ].includes(k)
+    )
+      project.charOverrides = {};
+  }
   all(`#inspector [data-key="${k}"]`).forEach((a) => {
     if (a !== el) {
       if (a.type === 'checkbox') a.checked = v;
@@ -3525,11 +3547,12 @@ async function store(i, method = 'getAll', v) {
       return await new Promise((ok, fail) => {
         let s = db.transaction(name, 'readwrite').objectStore(name),
           r = method === 'getAll' ? s.getAll() : s[method](v);
-        r.onsuccess = () => ok(r.result);
+        r.onsuccess = () => ok(method === 'put' ? true : r.result);
         r.onerror = fail;
       });
     } catch {
       msg('No se pudo acceder al almacenamiento local');
+      if (method === 'put') return false;
     }
   return method === 'getAll' ? [...m.values()] : m.get(v);
 }
@@ -3539,19 +3562,35 @@ async function save(explicit = false) {
   project.updatedAt = new Date().toISOString();
   let snap = copy(project);
   snap.thumbnailDataUrl = thumb();
-  await store(0, 'put', snap);
+  let ok = await store(0, 'put', snap);
+  if (ok) mirror(snap);
   if ($('#save')) {
-    $('#save').title = db ? 'Guardado' : 'Guardado en memoria';
+    $('#save').title = ok && db ? 'Guardado' : 'Guardado en memoria';
     $('#save').style.color = 'var(--mint)';
   }
   if (explicit) {
     sound('save_ok');
     msg(
-      db
+      ok && db
         ? 'Composición guardada'
         : 'Almacenamiento restringido: solo en memoria',
     );
   }
+  sync('PROJECT_SAVED', { id: project.id, snap });
+}
+const MIRROR = 'cinetika:last';
+function mirror(s) {
+  try {
+    localStorage.setItem(MIRROR, JSON.stringify(s));
+  } catch {}
+}
+function restoreMirror() {
+  try {
+    let s = localStorage.getItem(MIRROR),
+      p = s && JSON.parse(s);
+    if (p?.graph?.nodes && p?.canvas) return p;
+  } catch {}
+  return null;
 }
 let records = [];
 async function library(preset = false) {
@@ -3616,9 +3655,11 @@ async function recordAct(action, j, preset) {
           prompt('Etiquetas separadas por comas', p.tags?.join(',') || '') || ''
         ).split(',');
       if (p.id === project.id) {
+        push('rename');
         project.title = s;
         project.tags = p.tags;
         $('#title').value = s;
+        changed();
       }
     }
     if (action === 'duplicate') {
@@ -3707,29 +3748,50 @@ async function register(r, i) {
   }
   dirty = true;
 }
+function validProject(p) {
+  return (
+    !!p &&
+    !!p.schemaVersion &&
+    Number.isInteger(p.canvas?.width) &&
+    Number.isInteger(p.canvas.height) &&
+    Math.min(p.canvas.width, p.canvas.height) >= 1 &&
+    Math.max(p.canvas.width, p.canvas.height) <= 5000 &&
+    Array.isArray(p.graph?.nodes) &&
+    Array.isArray(p.graph?.connections) &&
+    p.graph.nodes.every(
+      (n) =>
+        idx(n) >= 0 &&
+        /^[\w-]+$/.test(n.id) &&
+        Number.isFinite(n.x) &&
+        Number.isFinite(n.y),
+    ) &&
+    p.graph.connections.every(
+      (e) =>
+        p.graph.nodes.some((n) => n.id === e.fromNode) &&
+        p.graph.nodes.some((n) => n.id === e.toNode),
+    ) &&
+    p.graph.nodes.every((n) =>
+      Object.values(n.links || {}).every((id) =>
+        p.graph.nodes.some((v) => v.id === id),
+      ),
+    ) &&
+    Array.isArray(p.timeline?.tracks) &&
+    p.timeline.tracks.every(
+      (t) =>
+        Array.isArray(t.keys) &&
+        t.keys.every((k) => Number.isFinite(k.t) && Number.isFinite(k.v)),
+    ) &&
+    !!p.charOverrides &&
+    Array.isArray(p.projection?.corners)
+  );
+}
 async function asset(file) {
   let id = file.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\d _-]/gu, ''),
     ext = file.name.split('.').at(-1).toLowerCase();
   try {
     if (ext === 'json') {
       let p = JSON.parse(await file.text());
-      if (
-        !p.schemaVersion ||
-        !Number.isInteger(p.canvas?.width) ||
-        !Number.isInteger(p.canvas.height) ||
-        Math.min(p.canvas.width, p.canvas.height) < 1 ||
-        Math.max(p.canvas.width, p.canvas.height) > 5000 ||
-        !Array.isArray(p.graph?.nodes) ||
-        !Array.isArray(p.graph.connections) ||
-        p.graph.nodes.some(
-          (n) =>
-            idx(n) < 0 ||
-            !/^[\w-]+$/.test(n.id) ||
-            !Number.isFinite(n.x) ||
-            !Number.isFinite(n.y),
-        )
-      )
-        throw 1;
+      if (!p.schemaVersion) throw 1;
       let base = blank(p.title);
       p = {
         ...base,
@@ -3760,6 +3822,7 @@ async function asset(file) {
       } finally {
         project = old;
       }
+      if (!validProject(p)) throw 1;
       for (let i of [2, 3])
         for (let item of (i === 2 ? p.embeddedFonts : p.embeddedImages) || []) {
           let raw = Uint8Array.from(atob(item.data), (c) => c.charCodeAt(0)),
@@ -3894,7 +3957,10 @@ function timeline() {
   $('#seek').oninput = (e) => seek(round(+e.target.value * c.fps));
   $('#duration').onchange = (e) => {
     push();
-    c.loopDuration = clamp(+e.target.value, 1, 600);
+    let v = +e.target.value;
+    c.loopDuration = Number.isFinite(v) ? clamp(v, 1, 600) : c.loopDuration;
+    for (let tr of project.timeline.tracks)
+      for (let k of tr.keys) k.t = Math.min(k.t, c.loopDuration);
     timeline();
     changed();
   };
@@ -4041,8 +4107,10 @@ async function midiStart() {
             learn = null;
             msg('Control MIDI asignado');
           }
+          let hit = false;
           for (let m of project.midiBindings)
             if (m.cc === id && ch === m.channel && node(m.nodeId)) {
+              hit = true;
               let n = node(m.nodeId);
               n.params[m.key] = lerp(m.min, m.max, cc[id]);
               sync('PARAM_PATCH', {
@@ -4052,6 +4120,13 @@ async function midiStart() {
               });
               if (n === sel()) inspect();
             }
+          if (hit) {
+            if (now() - midiPush > 1000) {
+              push('midi');
+              midiPush = now();
+            }
+            changed();
+          }
           dirty = true;
         };
     };
@@ -4371,6 +4446,17 @@ function channelInit() {
     channel = new BroadcastChannel('etn_projection_v1');
     channel.onmessage = ({ data: { type, payload: d } }) => {
       if (!stage) {
+        if (type === 'PROJECT_SAVED') {
+          if (d.id !== project.id) return;
+          if (dirty)
+            return msg(
+              'Otra pestaña guardó esta composición; tus cambios no guardados quedan solo aquí',
+            );
+          project = d.snap;
+          cache.clear();
+          refresh();
+          return;
+        }
         if (type === 'STAGE_READY') sync('FULL_STATE');
         if (type === 'HEARTBEAT' || type === 'STAGE_READY')
           connected = Date.now();
@@ -4991,6 +5077,7 @@ function removeSelected() {
       (t) => t.nodeId !== n.id,
     );
     cache.delete(n.id);
+    project.charOverrides = {};
     if (project.graph.displayNodeId === n.id)
       project.graph.displayNodeId = find(33)?.id || nodes().at(-1)?.id;
     selected = prev?.id || nodes()[0]?.id;
@@ -5521,8 +5608,9 @@ window.onkeydown = (e) => {
     }[k];
   else if (e.altKey && +k) {
     store(0, 'get', pref('slot' + k)).then((p) => {
-      if (p) load(p);
-      else msg('Ranura sin composición asignada');
+      if (!p) return msg('Ranura sin composición asignada');
+      if (!validProject(p)) return msg('Ranura con datos inválidos');
+      load(p);
     });
     e.preventDefault();
     return;
@@ -5733,7 +5821,7 @@ window.__ETN_DIAG__ = {
     };
   },
 };
-project = example(0);
+project = restoreMirror() ?? example(0);
 if (stage) {
   document.body.replaceChildren(sheet);
   document.body.style.background = '#000';
@@ -5746,7 +5834,12 @@ if (stage) {
   };
   window.onresize = stageStyle;
 } else {
-  load(project);
+  try {
+    load(project);
+  } catch {
+    project = example(0);
+    load(project);
+  }
   new ResizeObserver(position).observe(main);
   window.onresize = () => {
     position();
