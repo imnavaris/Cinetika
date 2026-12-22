@@ -6133,6 +6133,53 @@ window.__ETN_DIAG__ = {
     };
   },
 };
+window.grafo = {
+  listar() {
+    return nodes().map((v) => ({
+      id: v.id,
+      tipo: v.type,
+      nombre: def(v)?.name,
+      x: v.x,
+      y: v.y,
+    }));
+  },
+  crear(nombre, params = {}) {
+    let i = types.indexOf(nombre);
+    if (i < 0) return msg('Tipo desconocido: ' + nombre);
+    let v = make(i, params);
+    v.x = 60 + nodes().length * 12;
+    v.y = 60;
+    selected = v.id;
+    selection = [v.id];
+    refresh();
+    changed();
+    return v.id;
+  },
+  conectar(de, a) {
+    let x = node(de),
+      y = node(a);
+    if (!x || !y) return msg('Nodo inexistente');
+    return connect(x, y) ? 'conectado' : 'tipos incompatibles';
+  },
+  borrar(id) {
+    selected = id;
+    selection = [id];
+    removeSelected();
+    return 'borrado';
+  },
+  seleccionar(id) {
+    if (!node(id)) return msg('Nodo inexistente');
+    selected = id;
+    selection = [id];
+    refresh();
+  },
+  params(id) {
+    return node(id)?.params;
+  },
+  proyecto() {
+    return copy(project);
+  },
+};
 project = ((p) => (p && validProject(p) ? p : example(0)))(restoreMirror());
 if (stage) {
   document.body.replaceChildren(sheet);
