@@ -94,4 +94,5 @@
   <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></symbol>
   <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol>
   <symbol id="dots" viewBox="0 0 24 24"><path d="M4 4h.1M12 4h.1M20 4h.1M4 12h.1M12 12h.1M20 12h.1M4 20h.1M12 20h.1M20 20h.1"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5"/></symbol>
 </svg>

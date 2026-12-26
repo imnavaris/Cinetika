@@ -124,8 +124,7 @@ async function grabarMediaRecorder(
       if (e.data?.size) chunks.push(e.data);
     };
     rec.start();
-    let start = now(),
-      stopped = false;
+    let start = now();
     for (let i = 0; i < frames; i++) {
       await preparar(i);
       pista.requestFrame();
@@ -133,11 +132,10 @@ async function grabarMediaRecorder(
       await wait(Math.max(0, start + ((i + 1) * 1000) / fps - now()));
     }
     rec.stop();
-    stopped = true;
     return await done;
   } finally {
     stream.getTracks().forEach((t) => t.stop());
-    if (!stopped && rec.state !== 'inactive') {
+    if (rec.state !== 'inactive') {
       try {
         rec.stop();
       } catch {}

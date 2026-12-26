@@ -94,8 +94,6 @@ function example(j) {
     q = {},
     a,
     b,
-    c,
-    d,
     txt = (texto = 'TIPOGRAFÍA · ', tamaño = 21, params = {}) =>
       make(0, { texto, tamaño, repetir: true, copias: 60, ...params }),
     grid = (texto = 'FORMA Y ESPACIO ', params = {}) =>

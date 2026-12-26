@@ -1,4 +1,4 @@
-const CACHE = 'cinetika-studio-v1';
+const CACHE = 'cinetika-studio-v2';
 const SHELL = [
   '/',
   '/index.html',

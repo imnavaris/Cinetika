@@ -228,7 +228,6 @@ export function construirMp4({
     new Uint8Array(str('isomiso2avc1mp41')),
   );
   const sizes = list.map((s) => s.data.length);
-  const payload = sizes.reduce((a, b) => a + b, 0);
   let zeroOffsets = new Array(list.length).fill(0);
   let probe = moov({
     width,

@@ -33,6 +33,16 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
     popup.replaceChildren();
     origin?.focus?.({ preventScroll: true });
   }
+  const shortcuts = {
+    save: 'Ctrl S',
+    undo: 'Ctrl Z',
+    redo: 'Ctrl Y',
+    copy: 'Ctrl D',
+    delete: 'Supr',
+    display: 'D',
+    lock: 'L',
+    export: 'Ctrl E',
+  };
   function open(items, x, y, search = false) {
     if (!popup.hidden) hide();
     origin = document.activeElement;
@@ -60,6 +70,13 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
         button.type = 'button';
         button.innerHTML = ic(key);
         button.append(label);
+        const verb = action.split(':')[0];
+        button.dataset.command = verb;
+        if (Object.hasOwn(shortcuts, verb)) {
+          const hint = document.createElement('kbd');
+          hint.textContent = shortcuts[verb];
+          button.append(hint);
+        }
         button.onclick = (e) => {
           e.stopPropagation();
           hide();

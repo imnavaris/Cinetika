@@ -155,11 +155,9 @@ body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
   }
   body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] {
     --right: min(max(360px, var(--r)), 42vw);
-    grid-template-rows: var(--toolbar) minmax(0, 1fr) clamp(
-        160px,
-        var(--b),
-        58vh
-      ) var(--transport-h);
+    grid-template-rows:
+      var(--toolbar) minmax(0, 1fr) clamp(160px, var(--b), 58vh)
+      var(--transport-h);
   }
   body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] > main {
     grid-area: 2/3/3/4;

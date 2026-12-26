@@ -248,10 +248,8 @@ footer svg,
 @media (min-height: 840px) and (min-width: 961px) {
   body:not(.clean, .full-graph, .full-comp)
     #app.tracksOpen:not([data-layout='patch']):has(.bezier) {
-    grid-template-rows: var(--toolbar) minmax(0, 1fr) clamp(
-        420px,
-        var(--b),
-        56vh
-      ) var(--transport-h);
+    grid-template-rows:
+      var(--toolbar) minmax(0, 1fr) clamp(420px, var(--b), 56vh)
+      var(--transport-h);
   }
 }

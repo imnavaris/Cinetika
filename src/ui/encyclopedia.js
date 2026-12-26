@@ -154,7 +154,7 @@ function doc(i) {
       v,
     )
       .map(([k, x]) => {
-        let [a, b, s, u] = range(k, i);
+        let [a, b, , u] = range(k, i);
         return `<tr><td><strong>${label(k)}</strong><div>${esc(describeParameter(i, k))}</div></td><td>${typeof x === 'boolean' ? 'Lógico' : typeof x === 'number' ? `${a} … ${b} ${u || ''}` : Array.isArray(x) ? 'Lista' : String(schemas[i][k]).includes('|') ? esc(schemas[i][k].replaceAll('|', ' · ')) : i === 26 ? 'Expresión' : 'Texto'}</td><td>${Array.isArray(x) ? x.length : typeof x === 'boolean' ? (x ? 'Sí' : 'No') : esc(x)}</td></tr>`;
       })
       .join('')}</table>`,

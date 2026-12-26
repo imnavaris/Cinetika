@@ -206,3 +206,29 @@ dialog.encyclopedia tr:hover {
     animation: none !important;
   }
 }
+.choices kbd {
+  margin-left: auto;
+  font: 500 13px var(--face);
+  letter-spacing: 0.03em;
+  color: var(--dim);
+}
+.context
+  .choices
+  :is(
+    [data-command='delete'],
+    [data-command='borrarKey'],
+    [data-command='disconnect']
+  ) {
+  color: var(--fam-mod, #ff829a);
+}
+.context
+  .choices
+  :is([data-command='delete'], [data-command='doc']):not(:first-child) {
+  border-top: var(--line);
+  border-radius: 0;
+  margin-top: 4px;
+}
+.choices button:hover svg,
+.choices button:focus-visible svg {
+  color: currentColor;
+}

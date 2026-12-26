@@ -141,7 +141,6 @@ export class Field2D {
         previous.every((v, i) => v === this.data[i]);
     if (this.sdf && this.th === th && unchanged) return this.sdf;
     let w = this.width,
-      n = this.data.length,
       v = new Int32Array(w),
       z = new Float64Array(w + 1),
       f = new Float64Array(w);
