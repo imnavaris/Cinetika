@@ -180,7 +180,7 @@ For projects with no visual system yet, produce a user-chosen directional scaffo
 
 1. Ensure `PRODUCT.md` exists (complete [init.md](init.md) first if missing). Load [new-work.md](new-work.md), use the user's named first surface (or ask what they want to build first), and run **Create or replace the visual world** and **Commit the world** (skip asking again if `new-work` already completed the workshop this session; structured simulated users receive the same choice). Stop before implementation.
 2. Write minimal frontmatter (`name` and `description` only; skip `.impeccable/design.json`) and lead the body with:
-   `<!-- SEED: established with the user before implementation; re-run /impeccable document once there's code to capture the actual tokens and components. -->`
+   ` `
 3. Use canonical sections: put the visual world thesis, material character, imagery stance, and motion grammar in **Overview** (keep first-surface composition in its surface brief); mark unresolved colors and fonts `[to be resolved during implementation]`; state **Layout**, **Elevation & Depth**, and **Shapes** as directional invariants; omit **Components**; record confirmed durable guardrails in **Do's and Don'ts**.
 4. Show the seed `DESIGN.md`, note it is a seed, and advise rerunning `/impeccable document` once code exists.
 

@@ -258,7 +258,6 @@ t('items', { count }) // Handles complex plural rules
 
 **Constraint handling**:
 ```html
-<!-- Set clear constraints -->
 <input 
   type="text"
   maxlength="100"

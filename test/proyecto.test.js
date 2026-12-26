@@ -1,14 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { validProject } from '../src/proyecto.js';
-const idx = (n) => (n?.type === 'gen_text' ? 0 : n?.type === 'geo_spiral' ? 7 : -1);
+const idx = (n) =>
+  n?.type === 'gen_text' ? 0 : n?.type === 'geo_spiral' ? 7 : -1;
 const base = () => ({
   schemaVersion: 1,
   canvas: { width: 1080, height: 1080, fps: 30, loopDuration: 5 },
-  graph: { nodes: [{ id: 'n1', type: 'gen_text', x: 0, y: 0 }], connections: [] },
+  graph: {
+    nodes: [{ id: 'n1', type: 'gen_text', x: 0, y: 0 }],
+    connections: [],
+  },
   timeline: { tracks: [] },
   charOverrides: {},
-  projection: { corners: [[0, 0], [1, 0], [1, 1], [0, 1]] },
+  projection: {
+    corners: [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+  },
 });
 test('validProject acepta proyecto base', () => {
   assert.ok(validProject(base(), idx));
@@ -42,4 +53,86 @@ test('validProject usa idx para tipos', () => {
   let p = base();
   p.graph.nodes[0].type = 'noexiste';
   assert.ok(!validProject(p, () => -1));
+});
+
+test('validProject acepta por defecto un proyecto válido', () => {
+  assert.ok(validProject(base()));
+});
+
+test('validProject rechaza nodos nulos sin lanzar', () => {
+  const p = base();
+  p.graph.nodes = [null];
+  assert.equal(validProject(p), false);
+});
+
+test('validProject rechaza IDs duplicados', () => {
+  const p = base();
+  p.graph.nodes.push({ ...p.graph.nodes[0] });
+  assert.equal(validProject(p, idx), false);
+});
+
+test('validProject rechaza ciclos', async () => {
+  const { types } = await import('../src/grafos.js');
+  const realIdx = (n) => types.indexOf(n?.type);
+  const p = base();
+  p.graph.nodes = [
+    { id: 'a', type: 'geo_text_on_path', x: 0, y: 0 },
+    { id: 'b', type: 'mod_transform', x: 1, y: 1 },
+  ];
+  p.graph.connections = [
+    { fromNode: 'a', toNode: 'b', fromPort: 'glyphs', toPort: 'glyphs' },
+    { fromNode: 'b', toNode: 'a', fromPort: 'glyphs', toPort: 'glyphs' },
+  ];
+  assert.equal(validProject(p, realIdx), false);
+});
+
+test('validProject rechaza conexiones de tipos incompatibles', async () => {
+  const { types } = await import('../src/grafos.js');
+  const realIdx = (n) => types.indexOf(n?.type);
+  const p = base();
+  p.graph.nodes = [
+    { id: 'a', type: 'geo_freehand', x: 0, y: 0 },
+    { id: 'b', type: 'mod_transform', x: 1, y: 1 },
+  ];
+  p.graph.connections = [
+    { fromNode: 'a', toNode: 'b', fromPort: 'path', toPort: 'glyphs' },
+  ];
+  assert.equal(validProject(p, realIdx), false);
+});
+
+test('validProject acepta varias entradas con índices numéricos', async () => {
+  const { types } = await import('../src/grafos.js');
+  const p = base();
+  p.graph.nodes = [
+    { id: 'a', type: 'gen_text', x: 0, y: 0 },
+    { id: 'b', type: 'gen_text', x: 0, y: 1 },
+    { id: 'c', type: 'mod_transform', x: 1, y: 0 },
+  ];
+  p.graph.connections = ['a', 'b'].map((fromNode) => ({
+    fromNode,
+    fromPort: 'glyphs',
+    fromIndex: 0,
+    toNode: 'c',
+    toPort: 'glyphs',
+    toIndex: 0,
+  }));
+  assert.ok(validProject(p, (n) => types.indexOf(n?.type)));
+});
+
+test('validProject rechaza un índice de entrada fuera de rango', async () => {
+  const { types } = await import('../src/grafos.js');
+  const p = base();
+  p.graph.nodes.push({ id: 'n2', type: 'mod_transform', x: 1, y: 1 });
+  p.graph.connections.push({
+    fromNode: 'n1',
+    fromPort: 'glyphs',
+    fromIndex: 0,
+    toNode: 'n2',
+    toPort: 'glyphs',
+    toIndex: 4,
+  });
+  assert.equal(
+    validProject(p, (n) => types.indexOf(n?.type)),
+    false,
+  );
 });

@@ -21,6 +21,7 @@ import {
   idx,
   portId,
   inputIndex,
+  outIndex,
   outType,
   fits,
   ordenar,
@@ -38,6 +39,7 @@ import {
   blends,
 } from './src/grafos.js';
 import { hex } from './src/color.js';
+import { safeMeasure } from './src/medidas.js';
 import { csv as csvBase } from './src/exportacion.js';
 import { validProject as validProjectBase } from './src/proyecto.js';
 const validProject = (p) => validProjectBase(p, idx);
@@ -197,7 +199,9 @@ function width(c, p) {
     if (metrics.size >= 8192) metrics.delete(metrics.keys().next().value);
     metrics.set(
       id,
-      p.fuente === 'Space Mono' ? p.tamaño * 0.6 : measure.measureText(c).width,
+      p.fuente === 'Space Mono'
+        ? p.tamaño * 0.6
+        : safeMeasure(measure, c, p.tamaño),
     );
   }
   return metrics.get(id);
@@ -291,27 +295,26 @@ function analyze(c, p) {
         (p.brillo || 0),
     );
   }
-  let a = f.data;
+  let a = f.data,
+    at = (x, y) => a[clamp(y, 0, 255) * 256 + clamp(x, 0, 255)];
   f.gradX = new Float32Array(a.length);
   f.gradY = new Float32Array(a.length);
   f.edgeMap = new Float32Array(a.length);
-  for (let i = 257; i < a.length - 257; i++) {
-    f.gradX[i] =
-      a[i - 255] +
-      2 * a[i + 1] +
-      a[i + 257] -
-      a[i - 257] -
-      2 * a[i - 1] -
-      a[i + 255];
-    f.gradY[i] =
-      a[i + 255] +
-      2 * a[i + 256] +
-      a[i + 257] -
-      a[i - 257] -
-      2 * a[i - 256] -
-      a[i - 255];
-    f.edgeMap[i] = hypot(f.gradX[i], f.gradY[i]);
-  }
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++) {
+      const i = y * 256 + x,
+        tl = at(x - 1, y - 1),
+        t = at(x, y - 1),
+        tr = at(x + 1, y - 1),
+        l = at(x - 1, y),
+        r = at(x + 1, y),
+        bl = at(x - 1, y + 1),
+        b = at(x, y + 1),
+        br = at(x + 1, y + 1);
+      f.gradX[i] = tr + 2 * r + br - tl - 2 * l - bl;
+      f.gradY[i] = bl + 2 * b + br - tl - 2 * t - tr;
+      f.edgeMap[i] = hypot(f.gradX[i], f.gradY[i]);
+    }
   return f;
 }
 function trace(c, path) {
@@ -498,7 +501,8 @@ let project,
   cc = {},
   tutorial,
   preview = false,
-  transparent = false;
+  transparent = false,
+  multiEntradas = true;
 const nodes = () => project.graph.nodes,
   edges = () => project.graph.connections,
   node = (id) => nodes().find((n) => n.id === id),
@@ -508,23 +512,43 @@ const nodes = () => project.graph.nodes,
 function order() {
   return ordenar(nodes(), edges());
 }
-function connect(a, b, i = 0, type, silent = false) {
+function connect(a, b, i = 0, type, silent = false, multiple = false) {
   if (!a || !b || a === b) return false;
   let input = def(b).inputs,
-    op = type || [...def(a).outputs].find((x) => fits(x, input[i]));
-  if (!op || !fits(op, input[i]) || !def(a).outputs.includes(op)) return false;
-  let toPort = portId(input, i),
-    old = edges();
-  project.graph.connections = old.filter(
-    (e) => e.toNode !== b.id || e.toPort !== toPort,
-  );
-  edges().push({
-    id: uid(),
-    fromNode: a.id,
-    fromPort: portNames[op],
-    toNode: b.id,
-    toPort,
-  });
+    outputs = [...def(a).outputs],
+    fromIndex =
+      typeof type === 'number'
+        ? type
+        : type
+          ? outputs.indexOf(type)
+          : outputs.findIndex((x) => fits(x, input[i]));
+  if (
+    i < 0 ||
+    i >= input.length ||
+    fromIndex < 0 ||
+    fromIndex >= outputs.length ||
+    !fits(outputs[fromIndex], input[i])
+  )
+    return false;
+  let old = edges(),
+    edge = {
+      id: uid(),
+      fromNode: a.id,
+      fromPort: portId(outputs, fromIndex),
+      fromIndex,
+      toNode: b.id,
+      toPort: portId(input, i),
+      toIndex: i,
+    };
+  project.graph.connections = [
+    ...old.filter((e) => {
+      if (e.toNode !== b.id || inputIndex(b, e) !== i) return true;
+      return multiple
+        ? e.fromNode !== a.id || outIndex(node(e.fromNode), e) !== fromIndex
+        : false;
+    }),
+    edge,
+  ];
   if (!order()) {
     project.graph.connections = old;
     return false;
@@ -858,7 +882,11 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
       sig: s || 0,
     },
     group,
-    luma = 0;
+    luma = 0,
+    wrappedSdf =
+      id === 11 && p.modo === 'Envolver alrededor' && f
+        ? f.distance(p.umbral)
+        : null;
   for (let i = 0; i < g.count; i++) {
     let x = g.x[i],
       y = g.y[i],
@@ -894,8 +922,8 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
           g.alpha[i] *= luma;
           g.weight[i] = round(200 + 700 * luma);
         } else if (p.modo === 'Envolver alrededor' && f) {
-          let sdf = f.distance(p.umbral),
-            D = (x, y) => (f.sampleBilinear(x / W, y / H, sdf) * W) / 256,
+          let D = (x, y) =>
+              (f.sampleBilinear(x / W, y / H, wrappedSdf) * W) / 256,
             k = p.margenEnvoltura - D(x, y);
           if (k > 0) {
             let l = D(x + 3, y) - D(x - 3, y),
@@ -1163,13 +1191,30 @@ function fontQ(f, w, sz) {
 }
 const glyphBits = new Map();
 function glyphBit(char, font, color, size, strokeW, strokeColor, outline) {
-  let key = char + '|' + font + '|' + color + '|' + size + '|' + strokeW + '|' + strokeColor + '|' + outline;
+  let key =
+    char +
+    '|' +
+    font +
+    '|' +
+    color +
+    '|' +
+    size +
+    '|' +
+    strokeW +
+    '|' +
+    strokeColor +
+    '|' +
+    outline;
   let v = glyphBits.get(key);
   if (!v) {
     if (glyphBits.size > 8192) glyphBits.clear();
-    let pad = Math.ceil(size * 0.6) + 8,
-      c = canvas(pad, pad),
+    let c = canvas(1, 1),
       q = ctx(c);
+    q.font = font;
+    const pad = Math.ceil(
+      Math.max(size * 1.25, safeMeasure(q, char, size) + 16),
+    );
+    c.width = c.height = pad;
     q.textAlign = 'center';
     q.textBaseline = 'middle';
     q.font = font;
@@ -1194,7 +1239,8 @@ function drawGlyphs(q, g, mini = false) {
     W = q.canvas.width,
     H = q.canvas.height,
     base = q.globalAlpha,
-    cos, sin;
+    cos,
+    sin;
   for (let i = 0; i < g.count; i++) {
     if (
       !g.visible[i] ||
@@ -1226,15 +1272,12 @@ function drawGlyphs(q, g, mini = false) {
     let sx = g.scaleX[i],
       sy = g.scaleY[i],
       kx = g.skewX[i],
-      ky = g.skewY[i];
-    q.setTransform(
-      cos * sx - sin * ky,
-      sin * sx + cos * ky,
-      cos * kx - sin * sy,
-      sin * kx + cos * sy,
-      x,
-      y,
-    );
+      ky = g.skewY[i],
+      transformA = cos * sx - sin * ky,
+      transformB = sin * sx + cos * ky,
+      transformC = cos * kx - sin * sy,
+      transformD = sin * kx + cos * sy;
+    q.setTransform(transformA, transformB, transformC, transformD, x, y);
     q.globalAlpha = mini ? base : base * clamp(g.alpha[i]);
     q.fillStyle = mini ? '#d9e0ec' : hexQ(g, i);
     let a = g.char(i);
@@ -1249,7 +1292,15 @@ function drawGlyphs(q, g, mini = false) {
         g.strokeWidth[i] ? hexQ(g, i, 's') : '',
         g.outline[i],
       );
-      q.drawImage(bit.c, -bit.pad / 2, -bit.pad / 2);
+      q.setTransform(
+        transformA,
+        transformB,
+        transformC,
+        transformD,
+        x - ((transformA + transformC) * bit.pad) / 2,
+        y - ((transformB + transformD) * bit.pad) / 2,
+      );
+      q.drawImage(bit.c, 0, 0);
     }
     if (g.strokeWidth[i] && mini) {
       q.lineWidth = g.strokeWidth[i];
@@ -1533,33 +1584,90 @@ function evaluate(n, c, p, A, t, W, H) {
     if (p.aberraciónCromática || p.umbralBinario || p.ditheringBayer) {
       let img = q.getImageData(0, 0, W, H),
         v = img.data,
-        k =
-          round(p.aberraciónCromática * cos(p.ángulo * R)) +
-          W * round(p.aberraciónCromática * sin(p.ángulo * R));
+        xOffset = round(p.aberraciónCromática * cos(p.ángulo * R)),
+        yOffset = round(p.aberraciónCromática * sin(p.ángulo * R));
       if (!scratch32 || scratch32.length < v.length)
         scratch32 = new Uint8ClampedArray(v.length);
       let orig = scratch32;
       orig.set(v);
-      for (let i = 0; i < W * H; i++) {
-        v[i * 4] = orig[4 * clamp(i + k, 0, W * H - 1)];
-        v[i * 4 + 2] = orig[4 * clamp(i - k, 0, W * H - 1) + 2];
-        if (p.umbralBinario || p.ditheringBayer) {
-          let z = (v[4 * i] + v[4 * i + 1] + v[4 * i + 2]) / 765;
-          v[i * 4] =
-            v[i * 4 + 1] =
-            v[i * 4 + 2] =
-              z >
-              (p.ditheringBayer
-                ? bayer[(i % 4) + 4 * (floor(i / W) % 4)] / 16
-                : p.nivel)
-                ? 255
-                : 0;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x,
+            redX = clamp(x + xOffset, 0, W - 1),
+            redY = clamp(y + yOffset, 0, H - 1),
+            blueX = clamp(x - xOffset, 0, W - 1),
+            blueY = clamp(y - yOffset, 0, H - 1),
+            redIndex = 4 * (redY * W + redX),
+            blueIndex = 4 * (blueY * W + blueX);
+          v[i * 4] = orig[redIndex];
+          v[i * 4 + 2] = orig[blueIndex + 2];
+          if (p.umbralBinario || p.ditheringBayer) {
+            let z = (v[4 * i] + v[4 * i + 1] + v[4 * i + 2]) / 765;
+            v[i * 4] =
+              v[i * 4 + 1] =
+              v[i * 4 + 2] =
+                z >
+                (p.ditheringBayer
+                  ? bayer[(i % 4) + 4 * (floor(i / W) % 4)] / 16
+                  : p.nivel)
+                  ? 255
+                  : 0;
+          }
         }
-      }
       q.putImageData(img, 0, 0);
     }
   }
   return { I: q.canvas };
+}
+function combinarValores(valores, tipo, W, H) {
+  let list = valores.filter((v) => v != null);
+  if (list.length < 2) return list[0];
+  if (tipo === 'G' && list.every((v) => v instanceof GlyphSet)) {
+    let g = new GlyphSet();
+    for (let v of list) g.append(v);
+    return g;
+  }
+  if (tipo === 'P' && list.every((v) => v instanceof PathSet)) {
+    let p = new PathSet();
+    for (let v of list)
+      for (let path of v.paths) {
+        p.paths.push(path);
+        p.length += path.totalLen;
+      }
+    return p;
+  }
+  if (tipo === 'F' && list.every((v) => v instanceof Field2D)) {
+    let f = new Field2D(list[0].width, list[0].height);
+    for (let i = 0; i < f.data.length; i++) {
+      let sum = 0;
+      for (let v of list) {
+        if (v.width === f.width && v.height === f.height) sum += v.data[i];
+        else
+          sum += v.sampleBilinear(
+            (i % f.width) / Math.max(1, f.width - 1),
+            floor(i / f.width) / Math.max(1, f.height - 1),
+          );
+      }
+      f.data[i] = sum / list.length;
+    }
+    return f;
+  }
+  if (
+    (tipo === 'I' || tipo === 'A') &&
+    list.every(
+      (v) => v instanceof GlyphSet || typeof v?.getContext === 'function',
+    )
+  ) {
+    let c = canvas(W, H),
+      q = ctx(c);
+    for (let v of list) {
+      if (v instanceof GlyphSet) paint(q, v, W, H);
+      else q.drawImage(v, 0, 0, W, H);
+    }
+    return c;
+  }
+  if (tipo === 'S') return list.reduce((a, v) => a + (+v || 0), 0);
+  return list.at(-1);
 }
 function run(force = false) {
   let { width: W, height: H, loopDuration } = project.canvas,
@@ -1587,25 +1695,21 @@ function run(force = false) {
       continue;
     let st = now(),
       A = [],
-      source;
+      source,
+      entradas = new Map();
     for (let e of ins) {
       let h = cache.get(e.fromNode),
         k = inputIndex(n, e);
-      A[k] = h?.[outType(node(e.fromNode), e)];
-      if (!k) source = h?.glyphs;
+      if (k < 0) continue;
+      if (!entradas.has(k)) entradas.set(k, []);
+      entradas.get(k).push(h?.[outType(node(e.fromNode), e)]);
+      if (k === 0 && !source) source = h?.glyphs;
     }
+    for (let [k, valores] of entradas)
+      A[k] = combinarValores(valores, def(n).inputs[k], W, H);
     try {
       let result = evaluate(n, c, p, A, t, W, H);
-      if (
-        result.G &&
-        Object.keys(project.charOverrides).length &&
-        (i === 20 ||
-          (i !== 20 &&
-            !edges().some(
-              (e) => e.fromNode === n.id && def(node(e.toNode)).outputs === 'G',
-            ) &&
-            !find(20)))
-      )
+      if (result.G && i === 20 && Object.keys(project.charOverrides).length)
         override(result.G, p.factorGlobal);
       Object.assign(c, { G: null, I: null, F: null, P: null, S: null }, result);
       c.glyphs = result.G || source;
@@ -1626,6 +1730,8 @@ function run(force = false) {
     cache.get(list.at(-1)?.id) ||
     {};
   finalG = r.glyphs || new GlyphSet();
+  if (!find(20) && Object.keys(project.charOverrides).length)
+    override(finalG, 1);
   output = r.I || r.G || r.P || r.F || r.S;
   if (r.S != null) {
     let q = layer(r, W, H, 'signalPreview');
@@ -2018,7 +2124,9 @@ function historial() {
         (_, i) =>
           `<button class="border" data-act="saltar:${i}" style="text-align:left">${i + 1}. ${new Date(historiaT[i] || Date.now()).toLocaleTimeString()} · volver a este punto</button>`,
       )
-      .join('')}<button class="primary" data-act="saltar:${undo.length}">Actual</button></div>`,
+      .join(
+        '',
+      )}<button class="primary" data-act="saltar:${undo.length}">Actual</button></div>`,
     420,
   );
 }
@@ -2050,8 +2158,10 @@ function copiarSeleccion() {
       .map((e) => ({
         fromNode: e.fromNode,
         fromPort: e.fromPort,
+        fromIndex: e.fromIndex,
         toNode: e.toNode,
         toPort: e.toPort,
+        toIndex: e.toIndex,
       })),
   };
   msg(selection.length + ' nodos copiados');
@@ -2068,12 +2178,19 @@ function pegar() {
     mapa[v.id] = n.id;
     nuevos.push(n);
   }
-  for (let e of portapapeles.aristas)
+  for (let e of portapapeles.aristas) {
+    let original = node(e.fromNode),
+      destino = node(mapa[e.toNode]);
+    if (!original || !destino) continue;
     connect(
       node(mapa[e.fromNode]),
-      node(mapa[e.toNode]),
-      inputIndex(node(mapa[e.toNode]), e),
+      destino,
+      inputIndex(destino, e),
+      outType(original, e),
+      true,
+      true,
     );
+  }
   selected = nuevos[0].id;
   selection = nuevos.map((n) => n.id);
   sound('node_add');
@@ -2180,24 +2297,47 @@ function load(p) {
   let fixed = 0;
   project.graph.connections = project.graph.connections
     .map((e) => {
-      const a = node(e.fromNode),
-        b = node(e.toNode);
-      if (!a || !b) {
+      if (!e || typeof e !== 'object') {
         fixed++;
         return null;
       }
-      let k = outType(a, e);
-      if (!k) {
-        const j = def(b).inputs.findIndex((x) => portNames[x] === e.toPort);
-        k =
-          j >= 0
-            ? [...def(a).outputs].find((t) => fits(t, def(b).inputs[j]))
-            : null;
-        if (!k) return null;
+      const a = node(e.fromNode),
+        b = node(e.toNode);
+      if (!a || !b || !def(a) || !def(b)) {
         fixed++;
-        return { ...e, fromPort: portNames[k] };
+        return null;
       }
-      return e;
+      let j = inputIndex(b, e),
+        fromIndex = outIndex(a, e),
+        repaired = false;
+      if (j < 0) {
+        j = def(b).inputs.findIndex(
+          (x, i) =>
+            portNames[x] === e.toPort || portId(def(b).inputs, i) === e.toPort,
+        );
+        repaired = true;
+      }
+      let k = fromIndex >= 0 ? def(a).outputs[fromIndex] : null;
+      if (j < 0 || !k || !fits(k, def(b).inputs[j])) {
+        fromIndex =
+          j >= 0
+            ? def(a).outputs.findIndex((t) => fits(t, def(b).inputs[j]))
+            : -1;
+        k = fromIndex >= 0 ? def(a).outputs[fromIndex] : null;
+        repaired = true;
+      }
+      if (j < 0 || fromIndex < 0 || !k) {
+        fixed++;
+        return null;
+      }
+      if (repaired) fixed++;
+      return {
+        ...e,
+        fromIndex,
+        fromPort: portId(def(a).outputs, fromIndex),
+        toIndex: j,
+        toPort: portId(def(b).inputs, j),
+      };
     })
     .filter(Boolean);
   if (fixed) msg(fixed + ' conexiones obsoletas reparadas');
@@ -2415,6 +2555,13 @@ function bars() {
           btn('gfit', 'fit', 'Encuadrar grafo') +
           sep +
           btn(
+            'multiEntradas',
+            'nodes',
+            'Acumular conexiones en una entrada · Mayús al soltar',
+            multiEntradas ? 'on' : '',
+            'Múltiples',
+          ) +
+          btn(
             'quick',
             'plus',
             'Añadir operador (Mayús+A)',
@@ -2507,6 +2654,30 @@ function control(k, v, i, schema = schemas[i]?.[k]) {
 }
 const section = (title, body) =>
   `<div class="section">${title ? `<h3>${ic('down')}${title}</h3>` : ''}${body}</div>`;
+function connectionPanel(n) {
+  let inputs = def(n).inputs;
+  if (!inputs.length) return '';
+  return section(
+    'Entradas',
+    [...inputs]
+      .map((k, j) => {
+        let list = edges().filter(
+          (e) => e.toNode === n.id && inputIndex(n, e) === j,
+        );
+        return `<div class="field"><span>${ptype[k]}${inputs.length > 1 ? ' ' + (j + 1) : ''}</span><div class="row grow">${
+          list.length
+            ? list
+                .map((e) => {
+                  let a = node(e.fromNode);
+                  return `<button data-act="sel:${e.fromNode}" title="Seleccionar ${esc(def(a)?.name || 'origen')}">${esc(def(a)?.name || 'Origen')}</button><button class="ico" data-act="disconnect:${e.id}" aria-label="Quitar conexión" title="Quitar conexión">×</button>`;
+                })
+                .join('')
+            : '<small>Sin conexión</small>'
+        }<button class="ico" data-act="connectInput:${n.id}:${j}" aria-label="Añadir entrada ${j + 1}" title="Añadir entrada compatible">+</button></div></div>`;
+      })
+      .join(''),
+  );
+}
 function inspect() {
   let n = sel();
   if (!n) {
@@ -2564,6 +2735,7 @@ function inspect() {
               : 'Configuración',
           renderKeys(keys),
         );
+  if (!chars) body += connectionPanel(n);
   if (i === 29)
     body += section(
       '',
@@ -2753,11 +2925,12 @@ function selectNode(id, data = false) {
   inspect();
   let oldEl = prev && document.querySelector(`.node[data-node="${prev}"]`),
     newEl = id && document.querySelector(`.node[data-node="${id}"]`);
-  if (oldEl || newEl) {
+  if (!newEl) graph();
+  else {
     oldEl?.classList.remove('sel');
-    newEl?.classList.add('sel');
+    newEl.classList.add('sel');
     wires();
-  } else graph();
+  }
   overlay();
   if (innerWidth <= 760) $('aside').classList.add('open');
 }
@@ -2925,7 +3098,7 @@ function graph() {
             [...s]
               .map(
                 (k, j) =>
-                  `<button title="${o ? 'Salida' : 'Entrada'}: ${ptype[k]}" aria-label="${o ? 'Salida' : 'Entrada'} ${ptype[k]}" class="port ${k} ${s.length > 1 ? 'multi' : ''} ${j === 1 ? 'second' : j === 2 ? 'third' : ''}" data-${o ? 'out' : 'in'}="${j}" data-kind="${k}" style="--p:${colors[pc[k]]};${o ? 'right' : 'left'}:-7px;top:${py(s, j) - 7}px"></button>`,
+                  `<button title="${o ? 'Salida' : 'Entrada'}: ${ptype[k]}${s.length > 1 ? ' ' + (j + 1) : ''}" aria-label="${o ? 'Salida' : 'Entrada'} ${ptype[k]} ${j + 1}" class="port ${k} ${s.length > 1 ? 'multi' : ''} ${j === 1 ? 'second' : j === 2 ? 'third' : ''}" data-${o ? 'out' : 'in'}="${j}" data-index="${j}" data-port="${portId(s, j)}" data-kind="${k}" style="--p:${colors[pc[k]]};${o ? 'right' : 'left'}:-7px;top:${py(s, j) - 7}px"></button>`,
               )
               .join('');
         return `<div class="node ${selected === n.id ? 'sel' : ''} ${n.bypass ? 'bypass' : ''}" data-node="${n.id}" style="--c:${i === 35 ? esc(n.params.colorBorde) : color(i)};left:${n.x}px;top:${n.y}px" title="${signature(n)}"><div class="nh">${ic(symbols[i])}<span class="cut">${i === 35 ? esc(n.params.título) : names[i]}</span><small class="end"></small></div><div class="meta cut" style="max-width:${i === 35 ? 177 : 102}px">${i === 35 ? esc(n.params.cuerpo) : [...(out || inp)].map((k) => ptype[k]).join(' · ')}</div>${i === 35 ? '' : '<canvas width="130" height="88"></canvas>'}<div class="flags">${['B', 'L', 'D'].map((v, j) => btn(['bypass', 'lock', 'display'][j] + ':' + n.id, '', ['Omitir', 'Bloquear', 'Visualizar aquí'][j], [n.bypass, n.locked, project.graph.displayNodeId === n.id][j] ? 'on' : '', v)).join('')}</div>${ports(inp, false)}${ports(out, true)}</div>`;
@@ -2945,7 +3118,7 @@ function wires(tmp = '') {
         let a = node(e.fromNode),
           b = node(e.toNode),
           k = outType(a, e);
-        return `<path data-edge="${e.id}" stroke="${wire === e.id ? 'var(--mint)' : colors[pc[k]] || color(idx(a))}" d="${bez(a.x + 200, a.y + py(def(a).outputs, def(a).outputs.indexOf(k)), b.x, b.y + py(def(b).inputs, inputIndex(b, e)))}"/>`;
+        return `<path data-edge="${e.id}" stroke="${wire === e.id ? 'var(--mint)' : colors[pc[k]] || color(idx(a))}" d="${bez(a.x + 200, a.y + py(def(a).outputs, outIndex(a, e)), b.x, b.y + py(def(b).inputs, inputIndex(b, e)))}"/>`;
       })
       .join('') + tmp,
   );
@@ -2975,7 +3148,7 @@ function wiresMove(n) {
       'd',
       bez(
         a.x + 200,
-        a.y + py(def(a).outputs, def(a).outputs.indexOf(k)),
+        a.y + py(def(a).outputs, outIndex(a, e)),
         b.x,
         b.y + py(def(b).inputs, inputIndex(b, e)),
       ),
@@ -3229,6 +3402,8 @@ function overlay() {
   over.style.width = w + 'px';
   over.style.height = h + 'px';
   let q = ctx(over);
+  q.setTransform(1, 0, 0, 1, 0, 0);
+  q.clearRect(0, 0, over.width, over.height);
   q.setTransform(dpr, 0, 0, dpr, 0, 0);
   q.translate(ox, oy);
   q.scale(scale, scale);
@@ -3313,8 +3488,12 @@ function render(force) {
   let q = ctx(sheet);
   q.clearRect(0, 0, W, H);
   if (v instanceof GlyphSet && !transparent) {
-    q.fillStyle = '#ffffff';
-    q.fillRect(0, 0, W, H);
+    const paperNode = find(31);
+    if (paperNode) paper(q, paperNode.params, W, H, time());
+    else {
+      q.fillStyle = '#ffffff';
+      q.fillRect(0, 0, W, H);
+    }
   }
   paint(q, v, W, H);
   if (stage) {
@@ -3417,8 +3596,22 @@ graphEl.onpointerdown = (e) => {
           push();
           if (
             o
-              ? connect(n, m, +q.dataset.in, k)
-              : connect(m, n, j, q.dataset.kind)
+              ? connect(
+                  n,
+                  m,
+                  +q.dataset.in,
+                  k,
+                  false,
+                  multiEntradas || ev.shiftKey,
+                )
+              : connect(
+                  m,
+                  n,
+                  j,
+                  q.dataset.kind,
+                  false,
+                  multiEntradas || ev.shiftKey,
+                )
           )
             changed();
           else msg('Conexión cíclica o incompatible');
@@ -3607,6 +3800,7 @@ over.onpointerdown = (e) => {
     }
   }
   if (handle) hit = j;
+  box = null;
   let original = selection.slice(),
     moved = false;
   if (hit !== -1) {
@@ -3627,7 +3821,10 @@ over.onpointerdown = (e) => {
       );
     } else if (!selection.includes(hit)) selection = [hit];
     sound('canvas_select');
-  } else if (!e.shiftKey) selection = [];
+  } else if (!e.shiftKey) {
+    selection = [];
+    box = null;
+  }
   right = 'Parámetros';
   bars();
   inspect();
@@ -3745,6 +3942,7 @@ function modal(title, body, w = 480) {
   dialog.scrollTop = 0;
 }
 function close() {
+  galleryToken++;
   dialog.close();
 }
 dialog.onclick = (e) => {
@@ -3805,29 +4003,91 @@ function isolated(p, fn) {
     [project, frame, cache, finalG, output, preview] = old;
   }
 }
-const thumbs = [];
+const galleryFrames = new Map(),
+  PREVIEW_W = 120,
+  PREVIEW_H = 150,
+  PREVIEW_FRAMES = 3;
+let galleryToken = 0;
+function drawPreviewTile(tile, frame) {
+  if (!tile || !frame?.width || !frame?.height) return;
+  if (tile.width !== frame.width || tile.height !== frame.height) {
+    tile.width = frame.width;
+    tile.height = frame.height;
+  }
+  let z = Math.min(180 / frame.width, 154 / frame.height);
+  tile.style.width = frame.width * z + 'px';
+  tile.style.height = frame.height * z + 'px';
+  tile.style.aspectRatio = `${frame.width} / ${frame.height}`;
+  ctx(tile).drawImage(frame, 0, 0);
+}
+async function previewFrames(
+  j,
+  count = PREVIEW_FRAMES,
+  token = galleryToken,
+  onFrame,
+) {
+  let p = example(j),
+    W = p.canvas.width,
+    H = p.canvas.height,
+    frames = [];
+  for (let f = 0; f < count; f++) {
+    let c = isolated(p, () => {
+      frame = floor((f / count) * p.canvas.loopDuration * p.canvas.fps);
+      let v = run(true),
+        source = canvas(W, H),
+        q = ctx(source),
+        paperNode = find(31);
+      if (paperNode) paper(q, paperNode.params, W, H, time());
+      else {
+        q.fillStyle = '#ffffff';
+        q.fillRect(0, 0, W, H);
+      }
+      paint(q, v, W, H);
+      return source;
+    });
+    frames.push(c);
+    onFrame?.(c, f);
+    await wait(0);
+    if (token !== galleryToken || !dialog.open || !$('#ex0')) break;
+  }
+  return frames;
+}
 async function gallery() {
   modal(
-    'Galería de composiciones',
+    'Galería animada · 18 composiciones',
     '<div class="grid">' +
       titles
         .map(
           (s, j) =>
-            `<button class="col tile" data-act="example:${j}"><img id="ex${j}" alt="${s}" ${thumbs[j] ? 'src="' + thumbs[j] + '"' : ''}><span>${s}</span></button>`,
+            `<button class="col tile" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${s}"></canvas><span>${s}</span></button>`,
         )
         .join('') +
       '</div>',
     1080,
   );
-  for (let j = 0; j < 18 && dialog.open; j++) {
-    if (!thumbs[j]) {
-      await wait(8);
-      thumbs[j] = isolated(example(j), () => {
-        let v = run(true);
-        return thumb(v);
-      });
+  let token = ++galleryToken,
+    f = 0;
+  const animate = async () => {
+    while (token === galleryToken && dialog.open && $('#ex0')) {
+      for (let j = 0; j < titles.length; j++) {
+        let frames = galleryFrames.get(j);
+        if (frames?.length)
+          drawPreviewTile($('#ex' + j), frames[f % frames.length]);
+      }
+      f++;
+      await wait(250);
     }
-    if ($('#ex' + j)) $('#ex' + j).src = thumbs[j];
+  };
+  animate();
+  for (let j = 0; j < titles.length && token === galleryToken; j++) {
+    if (galleryFrames.has(j)) continue;
+    await wait(0);
+    if (token !== galleryToken || !dialog.open || !$('#ex0')) return;
+    let frames = await previewFrames(j, PREVIEW_FRAMES, token, (c) =>
+      drawPreviewTile($('#ex' + j), c),
+    );
+    if (token !== galleryToken || !dialog.open || !$('#ex0')) return;
+    galleryFrames.set(j, frames);
   }
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -4054,6 +4314,7 @@ async function register(r, i) {
     if (!fonts.includes(r.id)) fonts.push(r.id);
     custom.set(r.id, face);
     metrics.clear();
+    glyphBits.clear();
   } else {
     let img = new Image(),
       url = URL.createObjectURL(r.dataBlob);
@@ -4078,7 +4339,7 @@ async function asset(file) {
       push();
       n.params.texto = texto;
       selected = n.id;
-      selection = [n.id];
+      selection = [];
       inspect();
       refresh();
       changed();
@@ -4324,7 +4585,9 @@ async function initAudio() {
     master.gain.value = muted ? 0 : volume;
     let raw = pref('sample');
     if (!raw) {
-      let r = await fetch('assets/ui_click.ogg', { signal: AbortSignal.timeout(1500) });
+      let r = await fetch('assets/ui_click.ogg', {
+        signal: AbortSignal.timeout(1500),
+      });
       if (!r.ok) return;
       raw = btoa(String.fromCharCode(...new Uint8Array(await r.arrayBuffer())));
     }
@@ -4514,9 +4777,7 @@ function editorCurva(i, c) {
       }
       return d;
     },
-    path =
-      (a ? curva(ease, 10, 110) : '') +
-      (b ? curva(ease, 110, 210) : '');
+    path = (a ? curva(ease, 10, 110) : '') + (b ? curva(ease, 110, 210) : '');
   modal(
     'Cuadro clave · ' + t.key + ' · ' + k.t.toFixed(2) + ' s',
     `<svg viewBox="0 0 220 70" style="width:100%;height:90px;background:var(--bg);border:1px solid var(--line)"><path d="${path}" fill="none" stroke="var(--mint)" stroke-width="1.5"/><circle cx="110" cy="${Y(k.v)}" r="3" fill="var(--mint)"/></svg><div class="row"><label class="field grow"><span>Valor</span><input id="keyval" type="number" step="any" value="${k.v}"></label>${btn('guardarKey:' + i + ':' + c, '', 'Guardar', 'primary')}${btn('borrarKey:' + i + ':' + c, 'trash', 'Borrar')}</div>`,
@@ -4980,7 +5241,15 @@ const examplesExpr = [
 function reference() {
   modal(
     'Referencia y tutoriales',
-    '<input id="refq" aria-label="Buscar en la referencia" placeholder="Buscar operador, parámetro o función…"><div id="refList" class="list"></div>',
+    '<input id="refq" aria-label="Buscar en la referencia" placeholder="Buscar operador, parámetro o función…">' +
+      btn(
+        'gallery',
+        'play',
+        'Abrir galería animada',
+        'primary',
+        'Galería animada',
+      ) +
+      '<div id="refList" class="list"></div>',
     660,
   );
   let input = $('#refq'),
@@ -5062,7 +5331,7 @@ function doc(i) {
 }
 function manual(i) {
   let text = [
-    'Los nodos forman un grafo dirigido sin ciclos. Arrastre desde una salida derecha hasta una entrada izquierda. Círculo: glifos; rombo: trazo; cuadrado: campo; triángulo: señal; hexágono: imagen. B omite el operador, D visualiza la salida y L congela su cálculo. El panel Datos muestra el resultado del nodo o cable seleccionado.',
+    'Los nodos forman un grafo dirigido sin ciclos. Arrastre desde una salida derecha hasta una entrada izquierda o use el botón + del inspector para elegir un origen compatible. La opción Múltiples acumula varias conexiones en una entrada; Mayús al soltar también la acumula. Glifos se concatenan, trazos se unen, campos se promedian, imágenes se componen y señales se suman. Círculo: glifos; rombo: trazo; cuadrado: campo; triángulo: señal; hexágono: imagen. B omite el operador, D visualiza la salida y L congela su cálculo. El inspector enumera cada entrada y permite quitar una conexión individual. El panel Datos muestra el resultado del nodo o cable seleccionado.',
     `Precedencia creciente: condicional ?:, ||, &&, igualdad, comparaciones, + −, * / %, potencia ^, operadores unarios y paréntesis. Constantes: PI, TAU, E, PHI.<br>Variables: ${vars.join(', ')}.<br>Funciones: ${Object.keys(funcs).join(', ')}.<br>u = i / max(1, n − 1). t se mide en segundos, rot en radianes. beat = t × BPM / 60.`,
     blends
       .split('|')
@@ -5070,7 +5339,7 @@ function manual(i) {
       .join('<br>') +
       '<br>AND exige ambas condiciones. NOT invierte la condición. XOR exige una sola condición verdadera.',
     'Abra Proyección y arrastre las cuatro esquinas. Haga doble clic en la ventana secundaria para entrar en pantalla completa. Use el menú contextual de un número para aprender un controlador MIDI. En Entrada Audio / MIDI active el micrófono y seleccione graves, medios, agudos o RMS. El navegador debe permitir el dispositivo. Exporte el proyecto como JSON para mantener nodos y pistas.',
-    'Espacio: reproducir o pausar. Mayús+Espacio: reiniciar. Coma y punto: cuadro anterior y siguiente. V: carácter. P: pluma. T: texto. F: fuerza. H: paneo. G: guías. Mayús+1: encuadrar. Tab: ocultar paneles. Mayús+A: añadir operador. Ctrl+S: guardar. Ctrl+E: exportar. Ctrl+D: duplicar. Ctrl+C/V: copiar y pegar nodos. Ctrl+Z: deshacer. Ctrl+Mayús+Z: rehacer. M: silencio. Mayús+B/F/I: apagón, congelación e inversión. Alt+1–9: escenas rápidas.',
+    'Espacio: reproducir o pausar. Mayús+Espacio: reiniciar. Coma y punto: cuadro anterior y siguiente. V: carácter. P: pluma. T: texto. F: fuerza. H: paneo. G: guías. Mayús+1: encuadrar. Tab: ocultar paneles. Mayús+A: añadir operador. Ctrl+S: guardar. Ctrl+E: exportar. Ctrl+D: duplicar. Ctrl+C/V: copiar y pegar nodos. Ctrl+Z: deshacer. Ctrl+Mayús+Z: rehacer. M: silencio. Mayús+B/F/I: apagón, congelación e inversión. Alt+1–9: escenas rápidas. Mayús al soltar una conexión: acumular entrada.',
   ][i];
   modal(
     'Referencia técnica',
@@ -5228,6 +5497,7 @@ function lab(i) {
   };
   load(labProject);
   selectNode(n.id);
+  play(true);
   showStep();
 }
 function stepInfo() {
@@ -5351,7 +5621,7 @@ function showStep() {
   show('#tutorial', true);
   html(
     '#tutorial',
-    `<h2>${names[s.i]}</h2><small>${info ? 'Paso ' + (s.step + 1) + ' de ' + s.steps.length : 'Tutorial completado'}</small><p>${esc(info?.[0] || 'Se verificaron todos los pasos.')}</p><div class="row">${info ? btn('step', '', 'Ejecutar paso', 'primary') : ''}${btn('return', '', 'Volver al proyecto', 'border')}</div>`,
+    `<h2>${names[s.i]}</h2><small>${info ? 'Paso ' + (s.step + 1) + ' de ' + s.steps.length : 'Tutorial completado'}</small><p>${esc(info?.[0] || 'Se verificaron todos los pasos.')}</p><div class="row">${info ? btn('step', '', 'Ejecutar paso', 'primary') : ''}${btn('tutorialPlay', playing ? 'pause' : 'play', playing ? 'Pausar ejemplo' : 'Reproducir ejemplo', 'border')}${btn('return', '', 'Volver al proyecto', 'border')}</div>`,
   );
   all('.target').forEach((el) => el.classList.remove('target'));
   if (info) {
@@ -5445,7 +5715,7 @@ function clearOverrides() {
     changed();
   }
 }
-async function act(a, b, c) {
+async function act(a, b, c, d) {
   let i = +b,
     n = sel(),
     p = n?.params;
@@ -5524,6 +5794,10 @@ async function act(a, b, c) {
       break;
     case 'lab':
       lab(i);
+      break;
+    case 'tutorialPlay':
+      play();
+      showStep();
       break;
     case 'step': {
       let s = tutorial.step;
@@ -5684,6 +5958,15 @@ async function act(a, b, c) {
     case 'quick':
       quick();
       break;
+    case 'multiEntradas':
+      multiEntradas = !multiEntradas;
+      bars();
+      msg(
+        multiEntradas
+          ? 'Entradas múltiples activadas'
+          : 'Cada conexión reemplaza la anterior',
+      );
+      break;
     case 'add':
       close();
       add(i);
@@ -5691,6 +5974,54 @@ async function act(a, b, c) {
     case 'sel':
       selectNode(b);
       break;
+    case 'disconnect':
+      push();
+      project.graph.connections = edges().filter((e) => e.id !== b);
+      if (wire === b) wire = null;
+      refresh();
+      changed();
+      close();
+      break;
+    case 'connectInput': {
+      let target = node(b),
+        j = +c;
+      if (!target || j < 0 || j >= def(target).inputs.length) break;
+      let options = nodes().filter(
+        (v) =>
+          v.id !== target.id &&
+          [...def(v).outputs].some((t) => fits(t, def(target).inputs[j])),
+      );
+      modal(
+        'Conectar · ' + def(target).name + ' · entrada ' + (j + 1),
+        options.length
+          ? options
+              .map((v) =>
+                btn(
+                  'connectNodes:' + v.id + ':' + target.id + ':' + j,
+                  symbols[idx(v)],
+                  def(v).name,
+                  'border grow',
+                  def(v).name,
+                ),
+              )
+              .join('')
+          : '<p>No hay orígenes compatibles.</p>',
+      );
+      break;
+    }
+    case 'connectNodes': {
+      let source = node(b),
+        target = node(c),
+        j = +d;
+      if (!source || !target) break;
+      push();
+      if (connect(source, target, j, null, false, true)) {
+        close();
+        refresh();
+        changed();
+      } else msg('Conexión cíclica o incompatible');
+      break;
+    }
     case 'copy':
       close();
       if (n) add(idx(n), null, null, n);
@@ -5734,6 +6065,7 @@ async function act(a, b, c) {
       break;
     case 'deselect':
       selection = [];
+      box = null;
       inspect();
       overlay();
       break;
@@ -5928,6 +6260,7 @@ async function act(a, b, c) {
         fonts.splice(i, 1);
         custom.delete(id);
         metrics.clear();
+        glyphBits.clear();
       } else images.delete(id);
       await store(font ? 2 : 3, 'delete', id);
       inspect();
@@ -6033,6 +6366,7 @@ window.onkeydown = (e) => {
     let f = document.activeElement;
     selection = [];
     wire = null;
+    box = null;
     setTool('V');
     inspect();
     refocus(f);
@@ -6121,6 +6455,7 @@ function fontLoad() {
       .load(`500 18px "${f}"`)
       .then(() => {
         metrics.clear();
+        glyphBits.clear();
         dirty = true;
       })
       .catch(() => {});
@@ -6252,27 +6587,29 @@ window.grafo = {
     v.x = 60 + nodes().length * 12;
     v.y = 60;
     selected = v.id;
-    selection = [v.id];
+    selection = [];
     refresh();
     changed();
     return v.id;
   },
-  conectar(de, a) {
+  conectar(de, a, entrada = 0, tipo = null, multiple = true) {
     let x = node(de),
       y = node(a);
     if (!x || !y) return msg('Nodo inexistente');
-    return connect(x, y) ? 'conectado' : 'tipos incompatibles';
+    return connect(x, y, +entrada, tipo, false, multiple)
+      ? 'conectado'
+      : 'tipos incompatibles';
   },
   borrar(id) {
     selected = id;
-    selection = [id];
+    selection = [];
     removeSelected();
     return 'borrado';
   },
   seleccionar(id) {
     if (!node(id)) return msg('Nodo inexistente');
     selected = id;
-    selection = [id];
+    selection = [];
     refresh();
   },
   params(id) {
@@ -6310,7 +6647,9 @@ if (stage) {
 channelInit();
 fontLoad();
 if ('serviceWorker' in navigator)
-  navigator.serviceWorker.register('./pwa/sw.js', { scope: '/' });
+  navigator.serviceWorker
+    .register('./pwa/sw.js', { scope: '/' })
+    .catch(() => {});
 for (let i of [2, 3])
   store(i)
     .then((list) => Promise.all(list.map((r) => register(r, i))))

@@ -38,3 +38,16 @@ test('csv quoting', () => {
 test('csv count=0 solo header', () => {
   assert.equal(csv({ ...g, count: 0 }), csv(g).split('\r\n')[0]);
 });
+
+test('csv conserva saltos de línea dentro del campo', () => {
+  const newline = {
+    ...g,
+    count: 1,
+    charCodes: [10],
+    char(i) {
+      return String.fromCodePoint(this.charCodes[i]);
+    },
+  };
+  const row = csv(newline).split('\r\n')[1];
+  assert.equal(row, '0,"\n",0,0,1,3,0,1,1,10,1,#ff0000');
+});

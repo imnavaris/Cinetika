@@ -47,7 +47,6 @@ Write only confirmed facts and explicitly marked open decisions; omit irrelevant
 ```markdown
 # Product
 
-<!-- impeccable:product-schema 1 -->
 
 ## Platform
 
@@ -84,7 +83,7 @@ web
 [Known user needs or required standard. Omit if none established.]
 ```
 
-`## Platform` is the bare value `web`, `ios`, `android`, or `adaptive`. Preserve useful legacy headings. Write new files at `PROJECT_ROOT/PRODUCT.md` (or update the resolved path) before any visual-world work. Copy `<!-- impeccable:product-schema 1 -->` verbatim on writes and updates (only bump it when this template changes it); if boot flags retired sections as deprecated, delete them once the user agrees.
+`## Platform` is the bare value `web`, `ios`, `android`, or `adaptive`. Preserve useful legacy headings. Write new files at `PROJECT_ROOT/PRODUCT.md` (or update the resolved path) before any visual-world work. Copy ` ` verbatim on writes and updates (only bump it when this template changes it); if boot flags retired sections as deprecated, delete them once the user agrees.
 
 When the recorded platform is `ios`, `android`, or `adaptive`, load [ios.md](ios.md), [android.md](android.md), or both before any design work (`impeccable context` could not know the platform before PRODUCT.md existed).
 

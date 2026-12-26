@@ -363,6 +363,71 @@ test('svgPath curvas C y Q', () => {
   assert.ok(ps.paths[0].totalLen > 0);
 });
 test('geometry con primitiva SVG', () => {
-  const ps = geometry(5, { primitiva: 'SVG', trazoD: 'M0 0 L100 0 L100 100 Z' }, 200, 200);
+  const ps = geometry(
+    5,
+    { primitiva: 'SVG', trazoD: 'M0 0 L100 0 L100 100 Z' },
+    200,
+    200,
+  );
   assert.ok(ps.length > 0);
+});
+
+test('svgPath conserva coordenadas implicitas', () => {
+  const ps = svgPath('M0 0 .1 .1 L.2 .2 .3 .3', 100, 100);
+  const points = ps.paths[0].points;
+  assert.equal(points.length, 8);
+  assert.ok(Math.abs(points[2] - 10) < 1e-6);
+  assert.ok(Math.abs(points[4] - 20) < 1e-6);
+  assert.ok(Math.abs(points[6] - 30) < 1e-6);
+});
+
+test('svgPath muestrea curvas en vez de puntos de control', () => {
+  const ps = svgPath('M0 0 C0 1 1 1 1 0', 1, 1);
+  const points = ps.paths[0].points;
+  assert.ok(points.length > 8);
+  const maxY = Math.max(
+    ...Array.from({ length: points.length / 2 }, (_, i) => points[i * 2 + 1]),
+  );
+  assert.ok(maxY < 0.9);
+});
+
+test('svgPath soporta arcos elípticos', () => {
+  const ps = svgPath('M0 0 A.5 .5 0 0 1 1 0', 1, 1);
+  assert.ok(ps.paths.length > 0);
+  assert.ok(ps.length > 0);
+});
+
+test('contours no cierra caminos abiertos', () => {
+  const f = new Field2D(8, 8);
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) f.data[y * 8 + x] = x < 4 ? 1 : 0;
+  const res = contours(
+    f,
+    {
+      modo: 'Todos',
+      umbral: 0.5,
+      simplificación: 0,
+      iteracionesSuavizado: 0,
+      longitudMínima: 0,
+    },
+    80,
+    80,
+  );
+  assert.ok(res.paths.length > 0);
+  assert.ok(res.paths.every((p) => !p.closed));
+});
+
+test('Field2D distance no reutiliza SDF tras mutar data', () => {
+  const f = new Field2D(2, 2);
+  f.data.fill(0);
+  const before = f.distance(0.5);
+  f.data.fill(1);
+  const after = f.distance(0.5);
+  assert.notDeepEqual(after, before);
+  assert.ok(after.every((v) => v < 0));
+});
+
+test('PathSet add devuelve la propia instancia incluso con.paths vacíos', () => {
+  const p = new PathSet();
+  assert.equal(p.add([[0, 0]]), p);
 });

@@ -7,8 +7,12 @@ export class PathSet {
     this.length = 0;
   }
   add(a, closed = false) {
-    if (a.length < 2) return;
-    if (closed && a.length > 1) a = a.concat([a[0]]);
+    if (a.length < 2) return this;
+    if (closed && a.length > 1) {
+      const first = a[0],
+        last = a.at(-1);
+      if (first[0] !== last[0] || first[1] !== last[1]) a = a.concat([first]);
+    }
     let points = new Float32Array(a.flat()),
       cumLen = new Float32Array(a.length);
     for (let i = 1; i < a.length; i++)
@@ -130,7 +134,12 @@ export class Field2D {
     );
   }
   distance(th) {
-    if (this.sdf && this.th === th) return this.sdf;
+    const previous = this._sdfSource,
+      unchanged =
+        previous &&
+        previous.length === this.data.length &&
+        previous.every((v, i) => v === this.data[i]);
+    if (this.sdf && this.th === th && unchanged) return this.sdf;
     let w = this.width,
       n = this.data.length,
       v = new Int32Array(w),
@@ -169,6 +178,7 @@ export class Field2D {
       a = run(true),
       b = run(false);
     this.th = th;
+    this._sdfSource = this.data.slice();
     return (this.sdf = a.map((x, i) => Math.sqrt(x) - Math.sqrt(b[i])));
   }
 }
@@ -229,6 +239,7 @@ export function contours(f, p, W, H) {
           a.push(key(r.a) === h ? r.b : r.a);
         }
       }
+      const closed = key(a[0]) === key(a.at(-1));
       a = simplify(a, p.simplificación);
       for (let j = 0; j < p.iteracionesSuavizado; j++)
         a = a
@@ -237,7 +248,7 @@ export function contours(f, p, W, H) {
             [0.25, 0.75].map((t) => pt.map((x, l) => lerp(a[i][l], x, t))),
           );
       let l = res.paths.length;
-      res.add(a, true);
+      res.add(a, closed);
       if (res.paths.length > l && res.paths.at(-1).totalLen < p.longitudMínima)
         res.length -= res.paths.pop().totalLen;
     }
@@ -249,74 +260,223 @@ export function contours(f, p, W, H) {
   }
   return res;
 }
+function sampleCubic(a, b, c, d, steps = 16) {
+  const out = [];
+  for (let j = 1; j <= steps; j++) {
+    const t = j / steps,
+      u = 1 - t;
+    out.push([
+      u * u * u * a[0] +
+        3 * u * u * t * b[0] +
+        3 * u * t * t * c[0] +
+        t * t * t * d[0],
+      u * u * u * a[1] +
+        3 * u * u * t * b[1] +
+        3 * u * t * t * c[1] +
+        t * t * t * d[1],
+    ]);
+  }
+  return out;
+}
+function sampleQuadratic(a, b, c, steps = 16) {
+  const out = [];
+  for (let j = 1; j <= steps; j++) {
+    const t = j / steps,
+      u = 1 - t;
+    out.push([
+      u * u * a[0] + 2 * u * t * b[0] + t * t * c[0],
+      u * u * a[1] + 2 * u * t * b[1] + t * t * c[1],
+    ]);
+  }
+  return out;
+}
+function sampleArc(a, rx, ry, rotation, largeArc, sweep, b) {
+  rx = abs(rx);
+  ry = abs(ry);
+  if (!rx || !ry) return [b];
+  const phi = rotation * (PI / 180),
+    cosPhi = cos(phi),
+    sinPhi = sin(phi),
+    dx = (a[0] - b[0]) / 2,
+    dy = (a[1] - b[1]) / 2,
+    x1 = cosPhi * dx + sinPhi * dy,
+    y1 = -sinPhi * dx + cosPhi * dy;
+  let lambda = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
+  if (lambda > 1) {
+    const scale = Math.sqrt(lambda);
+    rx *= scale;
+    ry *= scale;
+  }
+  const numerator = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1,
+    denominator = rx * rx * y1 * y1 + ry * ry * x1 * x1,
+    sign = largeArc === sweep ? -1 : 1,
+    coefficient = sign * Math.sqrt(Math.max(0, numerator / denominator)),
+    cx1 = coefficient * ((rx * y1) / ry),
+    cy1 = coefficient * ((-ry * x1) / rx),
+    cx = cosPhi * cx1 - sinPhi * cy1 + (a[0] + b[0]) / 2,
+    cy = sinPhi * cx1 + cosPhi * cy1 + (a[1] + b[1]) / 2,
+    ux = (x1 - cx1) / rx,
+    uy = (y1 - cy1) / ry,
+    vx = (-x1 - cx1) / rx,
+    vy = (-y1 - cy1) / ry,
+    theta = atan2(uy, ux);
+  let delta = atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+  if (!sweep && delta > 0) delta -= T;
+  if (sweep && delta < 0) delta += T;
+  const steps = Math.max(4, Math.ceil(abs(delta) / (PI / 16))),
+    out = [];
+  for (let j = 1; j <= steps; j++) {
+    const angle = theta + (delta * j) / steps;
+    out.push([
+      cx + rx * cosPhi * cos(angle) - ry * sinPhi * sin(angle),
+      cy + rx * sinPhi * cos(angle) + ry * cosPhi * sin(angle),
+    ]);
+  }
+  return out;
+}
 export function svgPath(d, W, H) {
-  let tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [],
-    i = 0,
+  const tokens =
+    String(d).match(
+      /[MmLlHhVvCcSsQqTtAaZz]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,
+    ) || [];
+  let i = 0,
     x = 0,
     y = 0,
     sx = 0,
     sy = 0,
     res = [],
     cur = [],
-    closed = [];
-  let num = () => +tokens[i++];
-  let flush = (z) => {
-    if (cur.length > 1) {
-      res.push(cur);
-      closed.push(!!z);
-    }
-    cur = [];
-  };
-  while (i < tokens.length) {
-    let t = tokens[i++];
-    if (/[A-Za-z]/.test(t)) {
-      let rel = t === t.toLowerCase();
-      switch (t.toUpperCase()) {
-        case 'M':
-          flush(false);
-          x = rel ? x + num() : num();
-          y = rel ? y + num() : num();
-          sx = x;
-          sy = y;
-          cur.push([x, y]);
-          break;
-        case 'L':
-          x = rel ? x + num() : num();
-          y = rel ? y + num() : num();
-          cur.push([x, y]);
-          break;
-        case 'H':
-          x = rel ? x + num() : num();
-          cur.push([x, y]);
-          break;
-        case 'V':
-          y = rel ? y + num() : num();
-          cur.push([x, y]);
-          break;
-        case 'C':
-        case 'S':
-        case 'Q':
-        case 'T': {
-          let n = t.toUpperCase() === 'C' || t.toUpperCase() === 'S' ? 6 : 4;
-          for (let j = 0; j < n; j += 2) {
-            x = rel ? x + num() : num();
-            y = rel ? y + num() : num();
-            cur.push([x, y]);
-          }
-          break;
-        }
-        case 'Z':
-          flush(true);
-          x = sx;
-          y = sy;
-          break;
+    closed = [],
+    previousCommand = '',
+    previousCubic = null,
+    previousQuadratic = null;
+  const num = () => {
+      const value = Number(tokens[i++]);
+      if (!Number.isFinite(value)) throw Error('Parámetro SVG inválido');
+      return value;
+    },
+    flush = (close = false) => {
+      if (cur.length > 1) {
+        res.push(cur);
+        closed.push(close);
       }
+      cur = [];
+    },
+    ensure = () => {
+      if (!cur.length) cur.push([x, y]);
+    },
+    resetControls = () => {
+      previousCubic = null;
+      previousQuadratic = null;
+    };
+  while (i < tokens.length) {
+    const token = tokens[i++];
+    if (!/^[A-Za-z]$/.test(token)) throw Error('Se esperaba un comando SVG');
+    const upper = token.toUpperCase(),
+      relative = token === token.toLowerCase();
+    if (upper === 'Z') {
+      flush(true);
+      x = sx;
+      y = sy;
+      previousCommand = 'Z';
+      resetControls();
+      continue;
     }
+    if (!'MLHVCSQTA'.includes(upper))
+      throw Error('Comando SVG no soportado: ' + token);
+    const readPoint = () => [
+      relative ? x + num() : num(),
+      relative ? y + num() : num(),
+    ];
+    let command = upper,
+      first = true;
+    do {
+      const active = command === 'M' && !first ? 'L' : command;
+      if (active === 'M') {
+        flush(false);
+        const point = readPoint();
+        x = sx = point[0];
+        y = sy = point[1];
+        cur.push([x, y]);
+        resetControls();
+      } else if (active === 'L') {
+        ensure();
+        const point = readPoint();
+        x = point[0];
+        y = point[1];
+        cur.push([x, y]);
+        resetControls();
+      } else if (active === 'H' || active === 'V') {
+        ensure();
+        if (active === 'H') x = relative ? x + num() : num();
+        else y = relative ? y + num() : num();
+        cur.push([x, y]);
+        resetControls();
+      } else if (active === 'C' || active === 'S') {
+        ensure();
+        let control1, control2, end;
+        if (active === 'C') {
+          control1 = readPoint();
+          control2 = readPoint();
+        } else {
+          control1 =
+            (previousCommand === 'C' || previousCommand === 'S') &&
+            previousCubic
+              ? [2 * x - previousCubic[0], 2 * y - previousCubic[1]]
+              : [x, y];
+          control2 = readPoint();
+        }
+        end = readPoint();
+        cur.push(...sampleCubic([x, y], control1, control2, end));
+        previousCubic = control2;
+        previousQuadratic = null;
+        x = end[0];
+        y = end[1];
+      } else if (active === 'Q' || active === 'T') {
+        ensure();
+        let control, end;
+        if (active === 'Q') {
+          control = readPoint();
+        } else {
+          control =
+            (previousCommand === 'Q' || previousCommand === 'T') &&
+            previousQuadratic
+              ? [2 * x - previousQuadratic[0], 2 * y - previousQuadratic[1]]
+              : [x, y];
+        }
+        end = readPoint();
+        cur.push(...sampleQuadratic([x, y], control, end));
+        previousQuadratic = control;
+        previousCubic = null;
+        x = end[0];
+        y = end[1];
+      } else if (active === 'A') {
+        ensure();
+        const rx = num(),
+          ry = num(),
+          rotation = num(),
+          largeArc = !!num(),
+          sweep = !!num(),
+          end = readPoint();
+        if (x !== end[0] || y !== end[1])
+          cur.push(
+            ...sampleArc([x, y], rx, ry, rotation, largeArc, sweep, end),
+          );
+        x = end[0];
+        y = end[1];
+        resetControls();
+      }
+      previousCommand = active;
+      first = false;
+    } while (i < tokens.length && !/^[A-Za-z]$/.test(tokens[i]));
   }
-  flush();
-  let ps = new PathSet();
+  flush(false);
+  const ps = new PathSet();
   for (let j = 0; j < res.length; j++)
-    ps.add(res[j].map(([a, b]) => [a * W, b * H]), closed[j]);
+    ps.add(
+      res[j].map(([a, b]) => [a * W, b * H]),
+      closed[j],
+    );
   return ps;
 }
 export function geometry(id, p, W, H) {

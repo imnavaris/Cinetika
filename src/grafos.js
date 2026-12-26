@@ -398,12 +398,35 @@ export const portNames = {
   F: 'field',
   S: 'signal',
 };
-export const portId = (str, i) =>
-  portNames[str[i]] + (str.indexOf(str[i]) === i ? '' : 'B');
-export const inputIndex = (n, e) =>
-  [...def(n).inputs].findIndex((_, i) => portId(def(n).inputs, i) === e.toPort);
-export const outType = (n, e) =>
-  [...def(n).outputs].find((x) => portNames[x] === e.fromPort);
+export const portId = (str, i) => {
+  const kind = str[i];
+  if (!kind) return '';
+  const occurrence = [...str.slice(0, i)].filter((x) => x === kind).length;
+  return (
+    portNames[kind] + (occurrence ? String.fromCharCode(65 + occurrence) : '')
+  );
+};
+export const inputIndex = (n, e) => {
+  const inputs = def(n).inputs;
+  if (Number.isInteger(e?.toIndex))
+    return e.toIndex >= 0 && e.toIndex < inputs.length ? e.toIndex : -1;
+  return [...inputs].findIndex((_, i) => portId(inputs, i) === e?.toPort);
+};
+export const outIndex = (n, e) => {
+  const outputs = def(n).outputs;
+  if (Number.isInteger(e?.fromIndex))
+    return e.fromIndex >= 0 && e.fromIndex < outputs.length ? e.fromIndex : -1;
+  const exact = [...outputs].findIndex(
+    (_, i) => portId(outputs, i) === e?.fromPort,
+  );
+  return exact >= 0
+    ? exact
+    : [...outputs].findIndex((x) => portNames[x] === e?.fromPort);
+};
+export const outType = (n, e) => {
+  const i = outIndex(n, e);
+  return i < 0 ? undefined : def(n).outputs[i];
+};
 export const fits = (a, b) => a === b || (b === 'A' && ['G', 'I'].includes(a));
 export const label = (k) =>
   ({

@@ -8,12 +8,7 @@ export function csv(g) {
     a.push(
       [
         i,
-        '"' +
-          g
-            .char(i)
-            .replaceAll('"', '""')
-            .replace(/[\r\n]+/g, '\\n') +
-          '"',
+        '"' + g.char(i).replaceAll('"', '""') + '"',
         g.wordIds[i],
         g.lineIds[i],
         g.x[i],

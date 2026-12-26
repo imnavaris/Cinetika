@@ -180,3 +180,52 @@ test('colors no potencia de 2 → bits redondeado, GIF válido', () => {
   assert.equal(g.colors, 100);
   assert.equal(b[50 + (1 << 7) * 3], 7);
 });
+
+test('GIF vacío conserva header y trailer', async () => {
+  const g = new Gif(W, H, 12);
+  const bytes = new Uint8Array(await g.blob().arrayBuffer());
+  assert.equal(String.fromCharCode(...bytes.slice(0, 6)), 'GIF89a');
+  assert.equal(bytes.at(-1), 59);
+});
+
+test('GIF marca el índice de transparencia', () => {
+  const data = pixels(W, H);
+  data[3] = 0;
+  const g = new Gif(W, H, 12, COLORS);
+  g.frame(fakeCanvas(W, H, data));
+  const b = g.parts[0];
+  assert.equal(b[35] & 1, 1);
+  assert.equal(b[38], (1 << Math.log2(COLORS)) - 1);
+});
+
+test('GIF completamente transparente no lanza', () => {
+  const data = new Uint8ClampedArray(W * H * 4);
+  const g = new Gif(W, H, 12, COLORS);
+  g.frame(fakeCanvas(W, H, data));
+  assert.equal(g.parts.length, 1);
+  assert.equal(g.parts[0][35] & 1, 1);
+});
+
+test('GIF no confunde un color opaco con el índice transparente', () => {
+  const data = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) data[i * 4 + 3] = 255;
+  data[0] = 0;
+  data[1] = 8;
+  data[2] = 248;
+  data[4 + 3] = 0;
+  const g = new Gif(W, H, 12, COLORS);
+  g.frame(fakeCanvas(W, H, data));
+  const b = g.parts[0],
+    bits = Math.log2(COLORS);
+  let i = 51 + 3 * COLORS,
+    bytes = [];
+  while (b[i] !== 0) {
+    const len = b[i];
+    for (let j = 1; j <= len; j++) bytes.push(b[i + j]);
+    i += len + 1;
+  }
+  const decoded = lzwDecode(new Uint8Array(bytes), bits),
+    transparent = (1 << bits) - 1;
+  assert.notEqual(decoded[0], transparent);
+  assert.equal(decoded[1], transparent);
+});

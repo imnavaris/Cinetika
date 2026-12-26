@@ -1,20 +1,31 @@
 #!/usr/bin/env python3
 import http.server
+from urllib.parse import unquote, urlsplit
 
-HOSTS_VALIDOS = ('localhost', '127.0.0.1', '[::1]')
+HOSTS_VALIDOS = ('localhost', '127.0.0.1', '::1')
 BLOQUEADOS = ('node_modules', '__pycache__', 'old')
+
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def send_head(self):
-        host = self.headers.get('Host', '').rsplit(':', 1)[0]
+        host = urlsplit('//' + self.headers.get('Host', '')).hostname or ''
         if host not in HOSTS_VALIDOS:
             self.send_error(403)
             return None
-        partes = [p for p in self.path.split('?')[0].split('/') if p]
+        try:
+            ruta = unquote(urlsplit(self.path).path)
+        except ValueError:
+            self.send_error(403)
+            return None
+        partes = [p for p in ruta.split('/') if p]
         if any(p.startswith('.') or p in BLOQUEADOS for p in partes):
             self.send_error(403)
             return None
         return super().send_head()
+
+    def list_directory(self, path):
+        self.send_error(403)
+        return None
 
     def end_headers(self):
         self.send_header('Service-Worker-Allowed', '/')
@@ -23,6 +34,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Content-Security-Policy', "frame-ancestors 'none'")
         super().end_headers()
+
 
 if __name__ == '__main__':
     import sys

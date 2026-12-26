@@ -26,26 +26,36 @@ export class Gif {
     let d = c.getContext('2d').getImageData(0, 0, this.w, this.h).data,
       n = d.length / 4;
     if (!n) return;
-    let hist = new Uint32Array(32768),
-      pixels = new Uint16Array(n);
+    let bits = Math.max(2, Math.round(Math.log2(this.colors))),
+      transparentIndex = (1 << bits) - 1,
+      pixelTransparente = 32768,
+      colorLimit = Math.min(this.colors, transparentIndex),
+      hist = new Uint32Array(32768),
+      pixels = new Uint16Array(n),
+      hasAlpha = false;
     for (let i = 0; i < n; i++) {
       let q = this.dither
           ? bayer[(i % 4) + 4 * (floor(i / this.w) % 4)] - 8
           : 0,
-        j = i * 4,
-        k =
-          ((clamp(d[j] + q, 0, 255) >> 3) << 10) |
-          ((clamp(d[j + 1] + q, 0, 255) >> 3) << 5) |
-          (clamp(d[j + 2] + q, 0, 255) >> 3);
+        j = i * 4;
+      if (d[j + 3] < 128) {
+        hasAlpha = true;
+        pixels[i] = pixelTransparente;
+        continue;
+      }
+      let k =
+        ((clamp(d[j] + q, 0, 255) >> 3) << 10) |
+        ((clamp(d[j + 1] + q, 0, 255) >> 3) << 5) |
+        (clamp(d[j + 2] + q, 0, 255) >> 3);
       hist[k]++;
       pixels[i] = k;
     }
     let boxes = [Array.from(hist.keys()).filter((i) => hist[i])],
-      lut = new Uint8Array(32768),
-      bits = Math.max(2, Math.round(Math.log2(this.colors)));
-    while (boxes.length < this.colors) {
+      lut = new Uint16Array(pixelTransparente + 1),
+      maxColors = hasAlpha ? colorLimit : this.colors;
+    while (boxes.length < maxColors) {
       boxes.sort((a, b) => b.length - a.length);
-      if (boxes[0].length < 2) break;
+      if (!boxes.length || boxes[0].length < 2) break;
       let a = boxes.shift(),
         m = -1,
         axis = 0;
@@ -68,9 +78,9 @@ export class Gif {
       while (j < a.length - 1 && total > 0) total -= 2 * hist[a[j++]];
       boxes.push(a.slice(0, j), a.slice(j));
     }
-    this.b.push(33, 249, 4, 4);
+    this.b.push(33, 249, 4, hasAlpha ? 5 : 4);
     this.word(round(100 / this.fps));
-    this.b.push(0, 0, 44, 0, 0, 0, 0);
+    this.b.push(hasAlpha ? transparentIndex : 0, 0, 44, 0, 0, 0, 0);
     this.word(this.w);
     this.word(this.h);
     this.b.push(128 | (bits - 1));
@@ -90,6 +100,7 @@ export class Gif {
       }
       for (let x of [r, g, b]) this.b.push(round((x * 255) / (31 * c || 1)));
     }
+    if (hasAlpha) lut[pixelTransparente] = transparentIndex;
     while (this.b.length - paletteStart < (1 << bits) * 3) this.b.push(0, 0, 0);
     this.b.push(bits);
     let clear = 1 << bits,
@@ -140,6 +151,10 @@ export class Gif {
     this.b = [];
   }
   blob() {
+    if (this.b.length) {
+      this.parts.push(new Uint8Array(this.b));
+      this.b = [];
+    }
     return new Blob([...this.parts, new Uint8Array([59])], {
       type: 'image/gif',
     });

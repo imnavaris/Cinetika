@@ -100,3 +100,20 @@ test('range fallbacks por regex', () => {
 test('label vacía no lanza', () => {
   assert.equal(label(''), '');
 });
+
+test('portId genera identificadores únicos para cualquier repetición', () => {
+  assert.deepEqual(
+    [0, 1, 2, 3].map((i) => portId('GGGG', i)),
+    ['glyphs', 'glyphsB', 'glyphsC', 'glyphsD'],
+  );
+});
+
+test('inputIndex prioriza el índice numérico de la conexión', () => {
+  const n = { type: 'mod_transform' };
+  assert.equal(inputIndex(n, { toIndex: 0, toPort: 'obsoleto' }), 0);
+});
+
+test('outType prioriza el índice numérico de la conexión', () => {
+  const n = { type: 'gen_image' };
+  assert.equal(outType(n, { fromIndex: 1, fromPort: 'obsoleto' }), 'I');
+});
