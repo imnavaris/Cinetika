@@ -1,5 +1,10 @@
 const u16 = (v) => [(v >>> 8) & 255, v & 255];
-const u32 = (v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+const u32 = (v) => [
+  (v >>> 24) & 255,
+  (v >>> 16) & 255,
+  (v >>> 8) & 255,
+  v & 255,
+];
 const str = (s) => Array.from(s, (c) => c.charCodeAt(0));
 const cat = (...parts) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -15,7 +20,16 @@ const box = (type, ...payload) => {
   return cat(new Uint8Array([...u32(body.length + 8), ...str(type)]), body);
 };
 const fullBox = (type, version, flags, ...payload) =>
-  box(type, new Uint8Array([version, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255]), ...payload);
+  box(
+    type,
+    new Uint8Array([
+      version,
+      (flags >> 16) & 255,
+      (flags >> 8) & 255,
+      flags & 255,
+    ]),
+    ...payload,
+  );
 const zeros = (n) => new Uint8Array(n);
 const matrix = cat(
   new Uint8Array([...u32(0x00010000), ...u32(0), ...u32(0)]),
@@ -56,7 +70,11 @@ function stbl(samples, avcC, width, height, chunkOffsets) {
       'stts',
       0,
       0,
-      new Uint8Array([...u32(1), ...u32(samples.length), ...u32(samples[0].delta)]),
+      new Uint8Array([
+        ...u32(1),
+        ...u32(samples.length),
+        ...u32(samples[0].delta),
+      ]),
     ),
     stss = fullBox(
       'stss',
@@ -74,15 +92,30 @@ function stbl(samples, avcC, width, height, chunkOffsets) {
       'stsz',
       0,
       0,
-      new Uint8Array([...u32(0), ...u32(samples.length), ...sizes.flatMap(u32)]),
+      new Uint8Array([
+        ...u32(0),
+        ...u32(samples.length),
+        ...sizes.flatMap(u32),
+      ]),
     ),
     stco = fullBox(
       'stco',
       0,
       0,
-      new Uint8Array([...u32(chunkOffsets.length), ...chunkOffsets.flatMap(u32)]),
+      new Uint8Array([
+        ...u32(chunkOffsets.length),
+        ...chunkOffsets.flatMap(u32),
+      ]),
     );
-  return box('stbl', stsd, stts, ...(syncs.length ? [stss] : []), stsc, stsz, stco);
+  return box(
+    'stbl',
+    stsd,
+    stts,
+    ...(syncs.length ? [stss] : []),
+    stsc,
+    stsz,
+    stco,
+  );
 }
 
 function moov({ width, height, timescale, samples, avcC, chunkOffsets }) {
@@ -120,7 +153,12 @@ function moov({ width, height, timescale, samples, avcC, chunkOffsets }) {
     0,
     cat(
       zeros(8),
-      new Uint8Array([...u32(timescale), ...u32(duration), ...u16(0x55c4), ...u16(0)]),
+      new Uint8Array([
+        ...u32(timescale),
+        ...u32(duration),
+        ...u16(0x55c4),
+        ...u16(0),
+      ]),
     ),
   );
   const hdlr = fullBox(
@@ -141,13 +179,7 @@ function moov({ width, height, timescale, samples, avcC, chunkOffsets }) {
     new Uint8Array([...u16(0), ...u16(0), ...u16(0), ...u16(0)]),
   );
   const url = fullBox('url ', 0, 1);
-  const dref = fullBox(
-    'dref',
-    0,
-    0,
-    new Uint8Array([...u32(1)]),
-    url,
-  );
+  const dref = fullBox('dref', 0, 0, new Uint8Array([...u32(1)]), url);
   const dinf = box('dinf', dref);
   const minf = box(
     'minf',
@@ -168,13 +200,22 @@ export function construirMp4({
   samples,
   timescale = 90000,
 }) {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1)
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1
+  )
     throw Error('Dimensiones MP4 inválidas');
   if (!avcC || !avcC.length) throw Error('Falta configuración AVC (avcC)');
-  if (!Array.isArray(samples) || !samples.length) throw Error('Sin cuadros para MP4');
+  if (!Array.isArray(samples) || !samples.length)
+    throw Error('Sin cuadros para MP4');
   const rate = Number(fps);
   const ts = Math.max(1, Math.round(timescale));
-  const delta = Math.max(1, Math.round(ts / (Number.isFinite(rate) && rate > 0 ? rate : 30)));
+  const delta = Math.max(
+    1,
+    Math.round(ts / (Number.isFinite(rate) && rate > 0 ? rate : 30)),
+  );
   const list = samples.map((s) => ({
     data: s.data instanceof Uint8Array ? s.data : new Uint8Array(s.data),
     type: s.type === 'key' ? 'key' : 'delta',

@@ -1,0 +1,144 @@
+main,
+#graph {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  background-color: var(--bg-base);
+  background-image: radial-gradient(var(--dots) 0.8px, transparent 1px);
+  background-size: 20px 20px;
+}
+main {
+  background-size: 21px 21px;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--dots) 85%, transparent) 0.8px,
+    transparent 1px
+  );
+}
+#sheet {
+  position: absolute;
+  box-shadow: 0 5px 22px #0004;
+}
+#overlay {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.float {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--panel);
+  border: 1px solid var(--border-1);
+  box-shadow: 0 2px 7px #0002;
+  border-radius: 0;
+  align-items: center;
+  color: var(--dim);
+}
+#views {
+  left: 14px;
+  top: 14px;
+}
+#views button {
+  height: 25px;
+  font-size: 11px;
+}
+#views .active {
+  background: var(--border-1);
+  color: var(--fg-1);
+}
+#tools {
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  padding: 4px;
+  gap: 4px;
+}
+#tools button {
+  width: 32px;
+  height: 32px;
+}
+#tools svg {
+  width: 18px;
+  height: 18px;
+}
+#tools hr {
+  width: 80%;
+  border: 0;
+  border-top: var(--line);
+  margin: 1px;
+}
+#zoom {
+  right: 14px;
+  bottom: 14px;
+}
+#guides {
+  left: 14px;
+  bottom: 14px;
+}
+#history {
+  right: 14px;
+  top: 14px;
+}
+#zl,
+#gz {
+  min-width: 42px;
+  padding: 0 3px;
+  font-size: 11px;
+  color: var(--fg-1);
+}
+.float:not(#tools) .ico {
+  height: 25px;
+  width: 26px;
+}
+.split {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+  right: -3px;
+}
+.split:hover {
+  background: color-mix(in srgb, var(--mint) 33%, transparent);
+}
+aside .split {
+  left: -3px;
+}
+#lower .split {
+  height: 6px;
+  width: 100%;
+  right: auto;
+  left: 0;
+  top: -3px;
+  cursor: ns-resize;
+}
+#lower {
+  border-top: var(--line);
+}
+#lower .tabs {
+  height: 39px;
+  padding: 0 17px;
+  gap: 24px;
+}
+#lower .bar {
+  gap: 2px;
+}
+#lower .border {
+  height: 25px;
+  font-size: 11px;
+  color: var(--fg-1);
+  margin-left: 10px;
+}
+#graph {
+  background-size: 17px 17px;
+  background-image: radial-gradient(var(--dots) 1px, transparent 1px);
+  flex: 1;
+}
+#world {
+  position: absolute;
+  transform-origin: 0 0;
+}

@@ -1,0 +1,512 @@
+:root {
+  --rail: 104px;
+  --l: clamp(264px, 19vw, 344px);
+  --r: clamp(320px, 23vw, 450px);
+  --b: clamp(280px, 38vh, 520px);
+  --toolbar: 56px;
+  --transport-h: 60px;
+  --ease: 120ms cubic-bezier(0.18, 0.73, 0.27, 1);
+}
+:root[data-theme] {
+  --bg-base: #090b24;
+  --bg-panel: #12152e;
+  --mint: #ff977e;
+  --fg-1: #faf8fe;
+  --fg-2: #c1c4d7;
+  --fg-3: #959bb6;
+  --bg-control: color-mix(in srgb, var(--bg-base) 84%, var(--bg-panel));
+  --bg-surface: color-mix(in srgb, var(--bg-panel) 94%, var(--fg-1));
+  --border-1: color-mix(in srgb, var(--bg-panel) 87%, var(--fg-1));
+  --border-2: color-mix(in srgb, var(--bg-panel) 72%, var(--fg-1));
+  --dots: color-mix(in srgb, var(--bg-base) 81%, var(--fg-1));
+  --focus-ring: var(--mint);
+  --fam-gen: #cd98ff;
+  --fam-geo: #59b6ff;
+  --fam-mod: #ff91b6;
+  --fam-comp: #87e2b3;
+  --fam-expr: #ffd272;
+  --fam-out: #5edce9;
+}
+:root[data-theme='Patch'] {
+  --bg-base: #080d12;
+  --bg-panel: #121920;
+  --mint: #37dbec;
+}
+:root[data-theme='Carbon'] {
+  --bg-base: #0c0c0c;
+  --bg-panel: #171717;
+  --mint: #f4f4f4;
+  --fg-2: #cecece;
+  --fg-3: #aaa;
+}
+:root[data-theme='Studio'] {
+  --bg-base: #232527;
+  --bg-panel: #34373a;
+  --mint: #f8db42;
+  --fg-2: #e1e1dc;
+  --fg-3: #c0c1c2;
+}
+:root[data-theme='Swiss'] {
+  --bg-base: #f3efe6;
+  --bg-panel: #fffdf7;
+  --mint: #bc2712;
+  --fg-1: #151618;
+  --fg-2: #424448;
+  --fg-3: #65615c;
+}
+body {
+  font:
+    var(--ui, 15px) / 1.4 var(--face, Archivo),
+    system-ui,
+    sans-serif;
+}
+body:has(#app):not(.full-comp, .full-graph, .clean) {
+  padding-left: var(--rail);
+}
+#rail {
+  display: flex;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  background: #090b10;
+  color: white;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 6px;
+  align-items: stretch;
+  border-right: var(--line);
+  overflow: auto;
+}
+#rail button {
+  display: flex;
+  height: 76px;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 14px;
+  gap: 8px;
+  padding: 0;
+  color: #d0d3df;
+}
+#rail svg {
+  width: 25px;
+  height: 25px;
+}
+#rail button:last-child {
+  margin-top: auto;
+}
+#rail button:hover,
+#rail button:focus-visible,
+body:has(.shelf [data-act='tab:Operadores'].selected) #rail button:first-child,
+body:has(.shelf [data-act='tab:Recursos'].selected) #rail button:nth-child(3) {
+  color: #fff;
+  background: #20232e;
+  box-shadow: inset 3px 0 var(--mint);
+}
+:is(.full-comp, .full-graph, .clean) #rail {
+  display: none;
+}
+body:not(.full-comp, .full-graph, .clean) #app {
+  --left: 0px;
+  --right: min(var(--r), 36vw);
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+  grid-template-rows: var(--toolbar) minmax(0, 1fr) min(var(--b), 56vh) var(
+      --transport-h
+    );
+}
+body:not(.full-comp, .full-graph, .clean) #app.pinned.shelf {
+  --left: min(var(--l), 26vw);
+}
+body:not(.full-comp, .full-graph, .clean) #app > header {
+  grid-area: 1/1/2/-1;
+}
+body:not(.full-comp, .full-graph, .clean) #app > footer {
+  grid-area: 4/1/5/-1;
+}
+body:not(.full-comp, .full-graph, .clean) #app > main {
+  grid-area: 2/2/3/3;
+}
+body:not(.full-comp, .full-graph, .clean) #app > aside {
+  grid-area: 2/3/3/4;
+}
+body:not(.full-comp, .full-graph, .clean) #app > nav {
+  grid-area: 2/1/3/2;
+}
+body:not(.full-comp, .full-graph, .clean) #app > #lower {
+  grid-area: 3/1/4/-1;
+}
+#app:not(.shelf) nav {
+  visibility: hidden;
+}
+body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
+  position: fixed;
+  inset: var(--toolbar) auto var(--transport-h) var(--rail);
+  width: min(var(--l), 72vw);
+  z-index: 8;
+  box-shadow: 14px 0 24px #0003;
+  animation: appear var(--ease);
+}
+@media (min-width: 961px) {
+  body:not(.full-comp, .full-graph, .clean)
+    #app:is([data-layout='patch'], [data-layout='edit'])
+    > nav {
+    grid-row: 2/4;
+  }
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] {
+    --right: min(max(360px, var(--r)), 42vw);
+    grid-template-rows: var(--toolbar) minmax(0, 1fr) clamp(
+        160px,
+        var(--b),
+        58vh
+      ) var(--transport-h);
+  }
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] > main {
+    grid-area: 2/3/3/4;
+  }
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] > aside {
+    grid-area: 3/3/4/4;
+  }
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] > #lower {
+    grid-area: 2/2/4/3;
+    border-right: var(--line);
+  }
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch']
+    #lower
+    .split {
+    display: none;
+  }
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch']
+    aside
+    .split {
+    top: calc(-100dvh + var(--toolbar) + var(--transport-h) + 100%);
+    height: calc(100dvh - var(--toolbar) - var(--transport-h));
+  }
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch']
+    #verticalSplit {
+    display: block;
+    position: absolute;
+    top: -3px;
+    left: 0;
+    right: 0;
+    height: 7px;
+    cursor: ns-resize;
+    z-index: 8;
+  }
+  #verticalSplit:hover {
+    background: var(--mint);
+  }
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='edit'] > aside {
+    grid-row: 2/4;
+  }
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='edit'] > #lower {
+    grid-area: 3/2/4/3;
+  }
+}
+header,
+footer,
+#bottomTabs,
+#leftTabs,
+#rightTabs {
+  white-space: nowrap;
+  overflow: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+header > button,
+footer > button,
+.tabs > button {
+  flex: none;
+}
+header {
+  gap: 8px;
+  padding: 0 16px;
+}
+.wordmark {
+  font-size: clamp(22px, 1.9vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  padding-right: 16px;
+  border-right: var(--line);
+}
+header #title {
+  font-size: var(--ui);
+  margin-left: 8px;
+}
+.layouts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-base);
+  padding: 3px;
+}
+.layouts button {
+  height: 30px;
+  padding: 0 12px;
+  color: var(--dim);
+}
+.layouts [aria-pressed='true'],
+#leftTabs [aria-pressed='true'] {
+  color: var(--mint);
+  background: var(--surface);
+}
+button.primary,
+#play {
+  background: var(--mint);
+  color: var(--bg-base);
+  font-weight: 600;
+}
+button,
+select,
+input,
+textarea,
+.float,
+dialog {
+  border-radius: 4px;
+}
+button {
+  transition:
+    transform var(--ease),
+    opacity var(--ease);
+}
+button:not(.port, .key):active {
+  transform: scale(0.97);
+}
+#tools {
+  top: auto;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  flex-direction: row;
+  align-items: center;
+  max-width: 65%;
+  overflow: auto;
+  scrollbar-width: none;
+  gap: 2px;
+}
+#tools hr {
+  display: none;
+}
+#tools button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+main {
+  background-image: none;
+}
+#sheet {
+  box-shadow: 0 6px 22px #0002;
+}
+#title,
+#catalog .op,
+.field,
+.field span,
+.field input,
+.field select,
+.section textarea,
+.tabs button,
+.sec-title,
+#help button,
+#inspector button,
+dialog input,
+dialog button,
+dialog p,
+dialog td {
+  font-size: var(--ui);
+  line-height: 1.35;
+}
+#catalog .op {
+  min-height: 38px;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  padding: 8px 14px;
+  gap: 12px;
+}
+#catalog .op svg {
+  color: var(--c);
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+#catalog .cat,
+.section summary,
+small,
+.shortcut {
+  font-size: max(13px, calc(var(--ui) - 1px));
+}
+#catalog .cat {
+  min-height: 34px;
+}
+#inspector .section {
+  padding: 12px 16px;
+}
+#inspector .field {
+  min-height: 36px;
+  gap: 8px;
+}
+#inspector .field input[type='number'] {
+  flex: 0 0 70px;
+  width: 70px !important;
+}
+#inspector .field span {
+  white-space: normal;
+}
+#leftTabs,
+#rightTabs,
+#lower .tabs {
+  height: 44px;
+  gap: 12px;
+  padding: 0 12px;
+}
+#inspector .field > span:first-child {
+  min-width: 0;
+}
+#leftTabs button.ico {
+  width: 26px;
+  min-width: 26px;
+}
+#leftTabs {
+  gap: 8px;
+}
+#leftTabs button:not(.ico) {
+  font-size: 14px;
+}
+.float {
+  padding: 4px;
+  background: var(--panel);
+  box-shadow: none;
+}
+#exitFull {
+  font-size: 20px;
+  background: var(--panel);
+  opacity: 0.28;
+  width: 36px;
+  height: 36px;
+}
+#exitFull:hover,
+#exitFull:focus-visible {
+  opacity: 1;
+}
+@media (max-width: 1100px) {
+  #app .shortcut {
+    font-size: 0;
+    gap: 0;
+  }
+  header {
+    gap: 4px;
+  }
+  .layouts button {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 960px) {
+  :root {
+    --rail: 68px;
+    --l: 260px;
+    --r: 290px;
+  }
+  body:not(.full-comp, .full-graph, .clean) #app.pinned.shelf {
+    --left: 0px;
+  }
+  body:not(.full-comp, .full-graph, .clean) #app.shelf > nav {
+    position: fixed;
+    inset: var(--toolbar) auto var(--transport-h) var(--rail);
+    width: min(var(--l), 74vw);
+    z-index: 8;
+  }
+  #rail button {
+    font-size: 12px;
+  }
+  .wordmark {
+    padding-right: 8px;
+  }
+  #tools {
+    bottom: auto;
+    top: 54px;
+    left: 8px;
+    transform: none;
+    flex-direction: column;
+    max-height: 60%;
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --rail: 48px;
+    --toolbar: 46px;
+    --transport-h: 48px;
+    --b: 34vh;
+  }
+  body:not(.full-comp, .full-graph, .clean) #app {
+    --right: 0px;
+  }
+  #rail button {
+    font-size: 0;
+    height: 50px;
+    gap: 0;
+  }
+  #app > aside.open {
+    inset: var(--toolbar) 0 var(--transport-h) auto;
+    width: min(340px, 85vw);
+    z-index: 10;
+  }
+  .layouts button {
+    font-size: 13px;
+  }
+  #app > aside:not(.open) {
+    visibility: hidden;
+  }
+}
+#verticalSplit {
+  display: none;
+}
+@media (min-width: 961px) {
+  #app[data-layout='patch'].patchWide > aside {
+    visibility: hidden;
+  }
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch'].patchWide
+    > main {
+    grid-area: 2/3/4/4;
+  }
+  #app[data-layout='patch'] #bottomTabs [data-act='collapse'] {
+    display: none;
+  }
+}
+#app .split,
+#verticalSplit {
+  touch-action: none;
+}
+#frame {
+  display: inline;
+}
+#app #seekTime {
+  display: none;
+}
+#app.tracksOpen .ruler {
+  visibility: hidden;
+}
+#app.tracksOpen .ruler:before {
+  display: none;
+}
+#app .tabs [aria-pressed='true'] {
+  color: var(--mint);
+}
+main {
+  container-type: inline-size;
+}
+@container (max-width: 580px) {
+  #app #tools {
+    bottom: auto;
+    top: 62px;
+    left: 12px;
+    transform: none;
+    flex-direction: column;
+    max-height: calc(100% - 124px);
+  }
+}

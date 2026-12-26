@@ -7,7 +7,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Editor Tipográfico Nodal</title>
+    <title>Cinetika · Estudio tipográfico</title>
     <link rel="stylesheet" href="fonts/fonts.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#101215" />
@@ -15,6 +15,7 @@
   </head>
   <body>
     <a class="skip" href="#sheet">Saltar al lienzo</a>
+    <div id="rail" role="navigation" aria-label="Estudio"></div>
     <div id="app">
       <header aria-label="Controles de composición"></header>
       <nav aria-label="Operadores">
@@ -37,6 +38,7 @@
         <div class="float" id="zoom"></div>
       </main>
       <aside aria-label="Inspector">
+        <div id="verticalSplit" class="horizontalHandle" data-size="b"></div>
         <div
           class="tabs"
           id="rightTabs"
@@ -65,13 +67,27 @@
       </section>
       <footer></footer>
     </div>
-    <button id="exitFull" class="float" data-act="fullExit" aria-label="Salir de pantalla completa">Salir ✕</button>
+    <button
+      id="exitFull"
+      class="float"
+      data-act="fullExit"
+      aria-label="Salir de pantalla completa"
+    >
+      ×
+    </button>
     <div id="tutorial" class="col hide" aria-live="polite"></div>
     <div id="toast" hidden role="status" aria-live="polite"></div>
     <dialog aria-labelledby="modalTitle">
       <div class="tabs">
         <h2 id="modalTitle"></h2>
-        <button class="ico end" data-act="close" aria-label="Cerrar" title="Cerrar (Esc)">✕</button>
+        <button
+          class="ico end"
+          data-act="close"
+          aria-label="Cerrar"
+          title="Cerrar (Esc)"
+        >
+          ✕
+        </button>
       </div>
       <div id="content" class="col"></div>
     </dialog>

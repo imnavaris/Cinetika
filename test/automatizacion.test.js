@@ -61,7 +61,10 @@ test('normalizarPista ordena, clampea, deduplica y valida la curva', () => {
     { t: 4, v: 3 },
     { t: 10, v: 8 },
   ]);
-  assert.equal(normalizarPista({ nodeId: 'n1', key: 'x', keys: [] }, 10).keys.length, 0);
+  assert.equal(
+    normalizarPista({ nodeId: 'n1', key: 'x', keys: [] }, 10).keys.length,
+    0,
+  );
   assert.equal(normalizarPista({ nodeId: '', key: 'x', keys: [] }, 10), null);
 });
 
@@ -70,7 +73,15 @@ test('normalizarTimeline fusiona pistas duplicadas y descarta vacías', () => {
     {
       tracks: [
         { nodeId: 'n1', key: 'x', curve: 'Lineal', keys: [{ t: 5, v: 2 }] },
-        { nodeId: 'n1', key: 'x', curve: 'Suave', keys: [{ t: 1, v: 1 }, { t: 5, v: 3 }] },
+        {
+          nodeId: 'n1',
+          key: 'x',
+          curve: 'Suave',
+          keys: [
+            { t: 1, v: 1 },
+            { t: 5, v: 3 },
+          ],
+        },
         { nodeId: 'n2', key: 'y', keys: [] },
       ],
     },
@@ -154,7 +165,15 @@ test('evaluarLink suma, reemplaza y respeta enabled', () => {
 test('evaluarParametros aplica pista y luego enlace señal', () => {
   const nodo = { id: 'n1', params: { x: 10, y: 5, texto: 'hola' } },
     tracks = [
-      { nodeId: 'n1', key: 'x', curve: 'Lineal', keys: [{ t: 0, v: 0 }, { t: 10, v: 20 }] },
+      {
+        nodeId: 'n1',
+        key: 'x',
+        curve: 'Lineal',
+        keys: [
+          { t: 0, v: 0 },
+          { t: 10, v: 20 },
+        ],
+      },
       { nodeId: 'n2', key: 'x', curve: 'Lineal', keys: [{ t: 0, v: 99 }] },
     ],
     links = {
@@ -178,7 +197,15 @@ test('evaluarParametros aplica pista y luego enlace señal', () => {
 test('valorBaseEn usa la pista activa o el parámetro base', () => {
   const nodo = { id: 'n1', params: { x: 10 } },
     tracks = [
-      { nodeId: 'n1', key: 'x', curve: 'Lineal', keys: [{ t: 0, v: 0 }, { t: 10, v: 20 }] },
+      {
+        nodeId: 'n1',
+        key: 'x',
+        curve: 'Lineal',
+        keys: [
+          { t: 0, v: 0 },
+          { t: 10, v: 20 },
+        ],
+      },
     ];
   assert.equal(valorBaseEn(nodo, 'x', 5, tracks), 10);
   assert.equal(valorBaseEn(nodo, 'x', 5, []), 10);

@@ -1,8 +1,10 @@
+import { bezierAt, handles } from './engine/bezier.js';
 import { clamp, lerp } from './primitivas.js';
 import { ease } from './geometria.js';
 
 export const CURVAS = [
   'Lineal',
+  'Bézier',
   'Suave',
   'Acelerar',
   'Desacelerar',
@@ -38,6 +40,7 @@ export function normalizarPista(tr, duracion = 10) {
   return {
     ...tr,
     curve: CURVAS.includes(tr.curve) ? tr.curve : 'Lineal',
+    ...(tr.curve === 'Bézier' ? { handles: handles(tr.handles) } : {}),
     keys: dedup,
   };
 }
@@ -81,7 +84,8 @@ export function ponerClave(keys, t, v, duracion = 10) {
 }
 
 export function evaluarPista(track, t, fallback = 0) {
-  if (!track || !Array.isArray(track.keys) || !track.keys.length) return fallback;
+  if (!track || !Array.isArray(track.keys) || !track.keys.length)
+    return fallback;
   const a = track.keys;
   const q = Number.isFinite(t) ? t : 0;
   let lo = 0,
@@ -99,7 +103,13 @@ export function evaluarPista(track, t, fallback = 0) {
     dt = k1.t - k0.t;
   if (dt <= EPS) return k1.v;
   const u = clamp((q - k0.t) / dt, 0, 1);
-  return lerp(k0.v, k1.v, ease(u, track.curve));
+  return lerp(
+    k0.v,
+    k1.v,
+    track.curve === 'Bézier'
+      ? bezierAt(u, track.handles)
+      : ease(u, track.curve),
+  );
 }
 
 export function leerLink(raw) {
@@ -120,6 +130,7 @@ export function leerLink(raw) {
     offset: num(raw.offset, 0),
     mode: raw.mode === 'set' ? 'set' : 'sum',
     enabled: raw.enabled !== false,
+    ...(raw.delayed === true ? { delayed: true } : {}),
   };
 }
 
@@ -157,7 +168,7 @@ export function evaluarParametros(nodo, t, tracks = [], leerSenal = () => 0) {
     if (!Number.isFinite(base) || typeof p[k] !== 'number') continue;
     const l = leerLink(raw);
     if (!l || !l.enabled) continue;
-    const sourceValue = leerSenal(l.source);
+    const sourceValue = leerSenal(l.source, l.delayed);
     if (sourceValue === undefined || sourceValue === null) continue;
     p[k] = evaluarLink(l, sourceValue, base);
   }

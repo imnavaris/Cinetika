@@ -48,6 +48,16 @@ export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
         (typeof n.params !== 'object' || Array.isArray(n.params))
       )
         return false;
+      if (
+        n.width != null &&
+        (!Number.isFinite(n.width) || n.width < 164 || n.width > 560)
+      )
+        return false;
+      if (
+        n.height != null &&
+        (!Number.isFinite(n.height) || n.height < 112 || n.height > 420)
+      )
+        return false;
       if (n.params?.colorBorde && !/^#[a-f0-9]{6}$/i.test(n.params.colorBorde))
         return false;
       if (n.links != null) {
@@ -59,6 +69,8 @@ export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
           for (const f of ['amount', 'offset'])
             if (v[f] !== undefined && !Number.isFinite(v[f])) return false;
           if (v.mode !== undefined && v.mode !== 'sum' && v.mode !== 'set')
+            return false;
+          if (v.delayed !== undefined && typeof v.delayed !== 'boolean')
             return false;
           if (v.enabled !== undefined && typeof v.enabled !== 'boolean')
             return false;
@@ -77,7 +89,13 @@ export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
       if (!a || !b) return false;
       const output = outType(a, e),
         input = inputIndex(b, e);
-      if (!output || input < 0 || !fits(output, def(b).inputs[input]))
+      if (e.delayed !== undefined && typeof e.delayed !== 'boolean')
+        return false;
+      if (
+        !output ||
+        input < 0 ||
+        (!fits(output, def(b).inputs[input]) && e.patch !== true)
+      )
         return false;
     }
     if (!ordenar(nodes, connections)) return false;

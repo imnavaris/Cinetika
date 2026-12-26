@@ -27,13 +27,18 @@ function boxes(u, start = 0, end = u.length) {
   return out;
 }
 const child = (u, parent, type) => {
-  const found = boxes(u, parent.payload, parent.end).find((b) => b.type === type);
+  const found = boxes(u, parent.payload, parent.end).find(
+    (b) => b.type === type,
+  );
   assert.ok(found, `falta caja ${type}`);
   return found;
 };
 
 function fixture(overrides = {}) {
-  const avcC = new Uint8Array([1, 0x42, 0, 0x1f, 0xff, 0xe1, 0, 4, 0x67, 0x42, 0, 0x1f, 1, 0, 4, 0x68, 0xce]);
+  const avcC = new Uint8Array([
+    1, 0x42, 0, 0x1f, 0xff, 0xe1, 0, 4, 0x67, 0x42, 0, 0x1f, 1, 0, 4, 0x68,
+    0xce,
+  ]);
   const samples = [
     { type: 'key', data: new Uint8Array([0, 0, 0, 2, 0x65, 0x88]) },
     { type: 'delta', data: new Uint8Array([0, 0, 0, 1, 0x41, 0x9a]) },
@@ -98,7 +103,10 @@ test('construirMp4 arma ftyp/moov/mdat con offsets reales', () => {
   const avc1 = boxes(u, stsd.payload + 8, stsd.end)[0],
     avcC = boxes(u, avc1.payload + 78, avc1.end).find((b) => b.type === 'avcC');
   assert.ok(avcC, 'falta caja avcC');
-  assert.deepEqual(Array.from(u.subarray(avcC.payload, avcC.end)), Array.from(f.avcC));
+  assert.deepEqual(
+    Array.from(u.subarray(avcC.payload, avcC.end)),
+    Array.from(f.avcC),
+  );
   assert.equal(u16(u, avc1.payload + 24), f.width);
   assert.equal(u16(u, avc1.payload + 26), f.height);
 
@@ -106,9 +114,13 @@ test('construirMp4 arma ftyp/moov/mdat con offsets reales', () => {
   assert.equal(u32(u, stts.payload + 8), f.samples.length);
   assert.equal(u32(u, stts.payload + 12), delta);
   assert.deepEqual(
-    Array.from(u.subarray(stss.payload + 8, stss.end)).map((_, i, a) =>
-      i % 4 === 0 ? ((a[i] << 24) | (a[i + 1] << 16) | (a[i + 2] << 8) | a[i + 3]) >>> 0 : undefined,
-    ).filter((x) => x !== undefined),
+    Array.from(u.subarray(stss.payload + 8, stss.end))
+      .map((_, i, a) =>
+        i % 4 === 0
+          ? ((a[i] << 24) | (a[i + 1] << 16) | (a[i + 2] << 8) | a[i + 3]) >>> 0
+          : undefined,
+      )
+      .filter((x) => x !== undefined),
     [1],
   );
   assert.equal(u32(u, stsc.payload + 4), 1);
@@ -116,11 +128,16 @@ test('construirMp4 arma ftyp/moov/mdat con offsets reales', () => {
   assert.equal(u32(u, stsz.payload + 4), 0);
   assert.equal(u32(u, stsz.payload + 8), f.samples.length);
   const sizes = [];
-  for (let i = 0; i < f.samples.length; i++) sizes.push(u32(u, stsz.payload + 12 + i * 4));
-  assert.deepEqual(sizes, f.samples.map((s) => s.data.length));
+  for (let i = 0; i < f.samples.length; i++)
+    sizes.push(u32(u, stsz.payload + 12 + i * 4));
+  assert.deepEqual(
+    sizes,
+    f.samples.map((s) => s.data.length),
+  );
   assert.equal(u32(u, stco.payload + 4), f.samples.length);
   const offsets = [];
-  for (let i = 0; i < f.samples.length; i++) offsets.push(u32(u, stco.payload + 8 + i * 4));
+  for (let i = 0; i < f.samples.length; i++)
+    offsets.push(u32(u, stco.payload + 8 + i * 4));
   assert.deepEqual(offsets, expected);
 });
 
@@ -128,12 +145,20 @@ test('construirMp4 valida entradas y soporta fps variable', () => {
   assert.throws(() => construirMp4(fixture({ width: 0 })));
   assert.throws(() => construirMp4(fixture({ avcC: new Uint8Array() })));
   assert.throws(() => construirMp4(fixture({ samples: [] })));
-  const u = construirMp4(fixture({ fps: 24, samples: [{ type: 'delta', data: new Uint8Array([1, 2, 3, 4]) }] })),
+  const u = construirMp4(
+      fixture({
+        fps: 24,
+        samples: [{ type: 'delta', data: new Uint8Array([1, 2, 3, 4]) }],
+      }),
+    ),
     top = boxes(u),
     moov = top[1],
     trak = child(u, moov, 'trak'),
     mdia = child(u, trak, 'mdia'),
     minf = child(u, mdia, 'minf'),
     stbl = child(u, minf, 'stbl');
-  assert.equal(boxes(u, stbl.payload, stbl.end).some((b) => b.type === 'stss'), false);
+  assert.equal(
+    boxes(u, stbl.payload, stbl.end).some((b) => b.type === 'stss'),
+    false,
+  );
 });

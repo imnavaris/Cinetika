@@ -41,9 +41,7 @@ export class Gif {
       opaque = new Uint8Array(n),
       hasAlpha = false;
     for (let i = 0; i < n; i++) {
-      let q = this.dither
-          ? bayer[(i % w) + 4 * (floor(i / w) % 4)] - 8
-          : 0,
+      let q = this.dither ? bayer[(i % w) + 4 * (floor(i / w) % 4)] - 8 : 0,
         j = i * 4;
       if (d[j + 3] < 128) {
         hasAlpha = true;

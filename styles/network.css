@@ -1,0 +1,174 @@
+#graph {
+  background-image: radial-gradient(var(--dots) 0.95px, transparent 1px);
+  background-size: 16px 16px;
+  touch-action: none;
+}
+.node {
+  background: var(--panel);
+  border: 1px solid var(--border-2);
+  border-radius: 5px;
+  box-shadow: 0 3px 10px #0002;
+  touch-action: none;
+}
+.node.sel {
+  border-color: var(--c);
+  box-shadow: 0 0 0 2px var(--c);
+}
+.node .nh,
+.node.sel .nh {
+  height: 34px;
+  background: var(--c);
+  color: #0d0e1a;
+  gap: 8px;
+  font-size: 17px;
+  border-radius: 4px 4px 0 0;
+  padding: 0 8px;
+}
+.node .nh svg,
+.node .nh button {
+  color: inherit;
+  flex: none;
+}
+.node .nh button {
+  width: 26px;
+  height: 26px;
+}
+.node .nh button.on {
+  background: #0002;
+}
+.node .nh small {
+  display: none;
+}
+.node canvas {
+  inset: 40px 10px 8px;
+  width: calc(100% - 20px);
+  height: calc(100% - 48px);
+  background: #090c13;
+  object-fit: contain;
+  pointer-events: none;
+}
+.node:has(.nodeInfo) canvas {
+  width: 40%;
+  right: auto;
+}
+.nodeInfo,
+.noteText {
+  position: absolute;
+  inset: 40px 10px 10px 47%;
+  overflow: auto;
+  font-size: 14px;
+  line-height: 1.5;
+  scrollbar-width: thin;
+}
+.noteText {
+  left: 12px;
+  white-space: pre-line;
+}
+.nodeInfo div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.nodeInfo b {
+  font-weight: 500;
+}
+.varying {
+  color: var(--mint);
+}
+.node .grip {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--border-2) 51% 58%,
+    transparent 59% 68%,
+    var(--fg-2) 69% 76%,
+    transparent 77%
+  );
+}
+.node .flags {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  width: max-content;
+  background: var(--panel);
+  opacity: 0;
+  transition: opacity var(--ease);
+}
+.node .flags button {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+.node:hover .flags,
+.node:focus-within .flags {
+  opacity: 1;
+}
+.node .port {
+  width: 15px;
+  height: 15px;
+  touch-action: none;
+}
+.node .port.valid {
+  background: var(--p);
+}
+.node .port:hover {
+  box-shadow: 0 0 0 4px var(--mint);
+}
+#graph[data-detail='small'] .node :is(.flags, .nodeInfo, .nh button, .nh svg),
+#graph[data-detail='medium'] .node .flags {
+  display: none;
+}
+#graph[data-detail='small'] .node canvas {
+  width: calc(100% - 20px);
+}
+#graph[data-detail='small'] .nh {
+  font-size: 23px;
+}
+#graph[data-detail='medium'] .nh {
+  font-size: 19px;
+}
+#wires path {
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+#wires .patch {
+  stroke-dasharray: 5 7;
+  opacity: 0.72;
+}
+#wires .delayed {
+  stroke-dasharray: 12 4 2 4;
+}
+#wires .mapping {
+  stroke: var(--fam-expr);
+  pointer-events: none;
+  opacity: 0.65;
+  stroke-width: 1.75;
+}
+#wires .pulse {
+  fill: var(--fam-expr);
+  stroke: none;
+  pointer-events: none;
+  animation: pulse 1.65s linear infinite;
+}
+#wires .pendingWire {
+  stroke-dasharray: 8 6;
+  animation: connect 0.38s linear infinite;
+}
+@keyframes pulse {
+  to {
+    offset-distance: 100%;
+  }
+}
+@keyframes connect {
+  to {
+    stroke-dashoffset: -14;
+  }
+}

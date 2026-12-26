@@ -5,7 +5,10 @@
     "printWidth": 80
   },
   "scripts": {
-    "format": "npx -y prettier@3.4.2 --write app.js app.css index.html src test",
-    "check": "npx -y prettier@3.4.2 --check app.js app.css index.html src test && node --check app.js && node --test test/"
+    "format": "npx -y prettier@3.4.2 --write app.js app.css index.html src styles test qa",
+    "check": "npm run format:check && node --check app.js && node --test test/*.test.js",
+    "test": "node --test test/*.test.js",
+    "test:editor": "node qa/editor.mjs",
+    "format:check": "npx -y prettier@3.4.2 --check app.js app.css index.html src styles test qa"
   }
 }

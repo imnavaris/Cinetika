@@ -391,6 +391,7 @@ export const registry = types.map((type, i) => ({
 export const idx = (n) => types.indexOf(n?.type);
 export const def = (n) => registry[idx(n)];
 export const portNames = {
+  X: 'patch',
   G: 'glyphs',
   P: 'path',
   I: 'image',
@@ -406,14 +407,17 @@ export const portId = (str, i) => {
     portNames[kind] + (occurrence ? String.fromCharCode(65 + occurrence) : '')
   );
 };
+// A patch port also lets generators and terminal operators take part in a network.
+export const inputsOf = (n) => def(n).inputs || 'X';
+export const outputsOf = (n) => def(n).outputs || 'X';
 export const inputIndex = (n, e) => {
-  const inputs = def(n).inputs;
+  const inputs = inputsOf(n);
   if (Number.isInteger(e?.toIndex))
     return e.toIndex >= 0 && e.toIndex < inputs.length ? e.toIndex : -1;
   return [...inputs].findIndex((_, i) => portId(inputs, i) === e?.toPort);
 };
 export const outIndex = (n, e) => {
-  const outputs = def(n).outputs;
+  const outputs = outputsOf(n);
   if (Number.isInteger(e?.fromIndex))
     return e.fromIndex >= 0 && e.fromIndex < outputs.length ? e.fromIndex : -1;
   const exact = [...outputs].findIndex(
@@ -425,7 +429,7 @@ export const outIndex = (n, e) => {
 };
 export const outType = (n, e) => {
   const i = outIndex(n, e);
-  return i < 0 ? undefined : def(n).outputs[i];
+  return i < 0 ? undefined : outputsOf(n)[i];
 };
 export const fits = (a, b) => a === b || (b === 'A' && ['G', 'I'].includes(a));
 export const label = (k) =>
@@ -553,22 +557,40 @@ export function range(k, i) {
 }
 export const linkSource = (v) =>
   typeof v === 'string' ? v : typeof v?.source === 'string' ? v.source : null;
+// Stable topological batches. A delayed edge reads a snapshot rather than
+// waiting for its producer in this frame.
 export function ordenar(nodes, edges) {
-  let list = nodes.slice(),
-    result = [],
-    done = new Set();
-  while (list.length) {
-    let next = list.filter(
-      (n) =>
-        edges.every((e) => e.toNode !== n.id || done.has(e.fromNode)) &&
-        Object.values(n.links || {}).every((v) => done.has(linkSource(v))),
-    );
-    if (!next.length) return null;
-    for (let n of next) {
-      done.add(n.id);
-      result.push(n);
-    }
-    list = list.filter((n) => !done.has(n.id));
+  const pending = new Map(),
+    consumers = new Map(),
+    result = [];
+  for (const node of nodes) {
+    pending.set(node.id, 0);
+    consumers.set(node.id, []);
   }
-  return result;
+  function depend(source, target) {
+    if (!pending.has(source) || !pending.has(target)) return false;
+    pending.set(target, pending.get(target) + 1);
+    consumers.get(source).push(target);
+    return true;
+  }
+  for (const e of edges)
+    if (!e.delayed && !depend(e.fromNode, e.toNode)) return null;
+  for (const n of nodes)
+    for (const l of Object.values(n.links || {}))
+      if (!l?.delayed && !depend(linkSource(l), n.id)) return null;
+  const position = new Map(nodes.map((n, i) => [n.id, i]));
+  let batch = nodes.filter((n) => pending.get(n.id) === 0);
+  while (batch.length) {
+    const next = [];
+    for (const n of batch) {
+      result.push(n);
+      for (const id of consumers.get(n.id)) {
+        const count = pending.get(id) - 1;
+        pending.set(id, count);
+        if (!count) next.push(nodes[position.get(id)]);
+      }
+    }
+    batch = next.sort((a, b) => position.get(a.id) - position.get(b.id));
+  }
+  return result.length === nodes.length ? result : null;
 }

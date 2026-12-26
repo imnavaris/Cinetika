@@ -1,0 +1,218 @@
+import { names } from '../grafos.js';
+export function installCommands({ act, ic, selectNode, sel, idx }) {
+  const popup = document.createElement('div');
+  popup.id = 'commandMenu';
+  popup.hidden = true;
+  popup.setAttribute('role', 'dialog');
+  popup.setAttribute('aria-label', 'Comandos');
+  document.body.append(popup);
+  const base = [
+    ['graph', 'Grafo nodal', 'nodes'],
+    ['timeline', 'Línea de tiempo', 'time'],
+    ['library', 'Biblioteca', 'lib'],
+    ['reference', 'Enciclopedia', 'book'],
+    ['theme', 'Preferencias', 'settings'],
+    ['undo', 'Deshacer', 'undo'],
+    ['redo', 'Rehacer', 'redo'],
+    ['fullCanvas', 'Pantalla completa', 'screen'],
+    ['fullGraph', 'Ampliar grafo', 'nodes'],
+    ['workspace:monitor', 'Espacio · Monitor', 'screen'],
+    ['workspace:patch', 'Espacio · Grafo', 'grid'],
+    ['workspace:edit', 'Espacio · Edición', 'pen'],
+    ['save', 'Guardar', 'save'],
+    ['export', 'Exportar', 'export'],
+    ['projection', 'Proyección', 'screen'],
+    ['shelf:Recursos', 'Recursos y paletas', 'img'],
+    ['play', 'Reproducción', 'play'],
+  ];
+  const ops = names.map((name, i) => ['add:' + i, name, 'op' + i]);
+  let origin = null;
+  function hide() {
+    if (popup.hidden) return;
+    popup.hidden = true;
+    popup.replaceChildren();
+    origin?.focus?.({ preventScroll: true });
+  }
+  function open(items, x, y, search = false) {
+    if (!popup.hidden) hide();
+    origin = document.activeElement;
+    const parent = document.querySelector('dialog[open]') || document.body;
+    parent.append(popup);
+    popup.hidden = false;
+    popup.className = search ? 'finder' : 'context';
+    popup.innerHTML =
+      (search
+        ? '<input type="search" aria-label="Buscar acción" placeholder="Buscar acciones u operadores…">'
+        : '') + '<div class="choices"></div>';
+    const list = popup.querySelector('.choices'),
+      field = popup.querySelector('input');
+    const clean = (s) =>
+      s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    function draw() {
+      const query = clean(field?.value || '');
+      list.replaceChildren();
+      for (const [action, label, key] of items) {
+        if (!clean(label).includes(query)) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = ic(key);
+        button.append(label);
+        button.onclick = (e) => {
+          e.stopPropagation();
+          hide();
+          act(...action.split(':'));
+        };
+        list.append(button);
+      }
+      if (!list.children.length) list.textContent = 'Sin resultados';
+    }
+    draw();
+    if (field) field.oninput = draw;
+    popup.style.left =
+      Math.max(8, Math.min(x, innerWidth - popup.offsetWidth - 12)) + 'px';
+    popup.style.top =
+      Math.max(8, Math.min(y, innerHeight - popup.offsetHeight - 12)) + 'px';
+    (field || list.firstElementChild)?.focus();
+  }
+  const palette = () =>
+    open(
+      [...base, ...ops],
+      innerWidth / 2 - Math.min(265, innerWidth / 2 - 12),
+      innerHeight * 0.13,
+      true,
+    );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !document.querySelector('dialog[open]')
+      ) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        palette();
+        return;
+      }
+      if (popup.hidden) return;
+      e.stopImmediatePropagation();
+      const buttons = [...popup.querySelectorAll('button')],
+        i = buttons.indexOf(document.activeElement);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        hide();
+      }
+      if (e.key === 'Enter' && i < 0) {
+        e.preventDefault();
+        buttons[0]?.click();
+      }
+      if (['ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) {
+        e.preventDefault();
+        const dir = e.key === 'ArrowUp' || e.shiftKey ? -1 : 1;
+        if (i === 0 && dir === -1 && popup.querySelector('input'))
+          popup.querySelector('input').focus();
+        else
+          buttons[
+            (Math.max(-1, i) + dir + buttons.length) % buttons.length
+          ]?.focus();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!popup.contains(e.target)) hide();
+    },
+    true,
+  );
+  document.addEventListener(
+    'contextmenu',
+    (e) => {
+      const target = e.target;
+      if (
+        target.closest(
+          'input:not([data-key]),textarea,select,[contenteditable=true]',
+        )
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      const n = target.closest('[data-node]'),
+        edge = target.closest('[data-edge]'),
+        op = target.closest('[data-op]'),
+        key = target.closest('[data-key]'),
+        keyframe = target.closest('.key');
+      let items;
+      if (target.closest('dialog')) items = [['close', 'Cerrar', 'down']];
+      else if (n) {
+        selectNode(n.dataset.node);
+        const id = n.dataset.node;
+        items = [
+          ['display:' + id, 'Ver salida', 'eye'],
+          ['nodeInfo:' + id, 'Valores en vivo', 'info'],
+          ['bypass:' + id, 'Omitir', 'loop'],
+          ['lock:' + id, 'Congelar', 'pause'],
+          ['doc:' + idx(sel()), 'Ver documentación', 'book'],
+          ['copy', 'Duplicar', 'copy'],
+          ['delete', 'Eliminar', 'trash'],
+        ];
+      } else if (edge)
+        items = [['disconnect:' + edge.dataset.edge, 'Desconectar', 'cross']];
+      else if (op)
+        items = [
+          ops[+op.dataset.op],
+          ['doc:' + op.dataset.op, 'Consultar operador', 'book'],
+        ];
+      else if (key)
+        items = [
+          [
+            'paramActions:' + key.dataset.key,
+            'Acciones del parámetro',
+            'settings',
+          ],
+          ['key:' + key.dataset.key, 'Insertar clave', 'plus'],
+          ['mapParam:' + key.dataset.key, 'Mapear señal', 'mapping'],
+        ];
+      else if (keyframe)
+        items = [
+          [keyframe.dataset.act, 'Editar clave', 'pen'],
+          [
+            'borrarKey:' + keyframe.dataset.act.split(':').slice(1).join(':'),
+            'Eliminar clave',
+            'trash',
+          ],
+        ];
+      else if (target.closest('#graph'))
+        items = [
+          ['quick', 'Añadir operador', 'plus'],
+          ['gfit', 'Encuadrar', 'fit'],
+          ['fullGraph', 'Ampliar grafo', 'nodes'],
+          ['undo', 'Deshacer', 'undo'],
+        ];
+      else if (target.closest('main'))
+        items = [
+          ['fit', 'Encuadrar', 'fit'],
+          ['guide', 'Guías', 'guide'],
+          ['rules', 'Reglas', 'ruler'],
+          ['fullCanvas', 'Pantalla completa', 'screen'],
+          ['export', 'Exportar', 'export'],
+        ];
+      else if (target.closest('footer,#timeline'))
+        items = [
+          ['play', 'Reproducir o pausar', 'play'],
+          ['zero', 'Ir al inicio', 'prev'],
+          ['loop', 'Repetir', 'loop'],
+          ['timeline', 'Ver pistas', 'time'],
+        ];
+      else items = base.slice(0, 8);
+      open(items, e.clientX, e.clientY);
+    },
+    true,
+  );
+  window.addEventListener('resize', hide);
+  return palette;
+}
