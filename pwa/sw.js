@@ -1,10 +1,11 @@
-const CACHE = 'cinetika-v3';
+const CACHE = 'cinetika-v4';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest', '/icon.svg',
   '/app.css', '/app.js', '/fonts/fonts.css',
   '/src/primitivas.js', '/src/ruido.js', '/src/expresiones.js',
   '/src/geometria.js', '/src/gif.js', '/src/grafos.js', '/src/medidas.js',
   '/src/color.js', '/src/exportacion.js', '/src/proyecto.js',
+  '/src/automatizacion.js', '/src/mp4.js',
   '/assets/ui_click.ogg',
 ];
 

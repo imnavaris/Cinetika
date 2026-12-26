@@ -1,4 +1,12 @@
-import { types, def, outType, inputIndex, fits, ordenar } from './grafos.js';
+import {
+  types,
+  def,
+  outType,
+  inputIndex,
+  fits,
+  ordenar,
+  linkSource,
+} from './grafos.js';
 
 export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
   try {
@@ -44,13 +52,24 @@ export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
         return false;
       if (n.links != null) {
         if (typeof n.links !== 'object' || Array.isArray(n.links)) return false;
-        for (const id of Object.values(n.links))
-          if (typeof id !== 'string') return false;
+        for (const v of Object.values(n.links)) {
+          if (typeof v === 'string') continue;
+          if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+          if (typeof v.source !== 'string') return false;
+          for (const f of ['amount', 'offset'])
+            if (v[f] !== undefined && !Number.isFinite(v[f])) return false;
+          if (v.mode !== undefined && v.mode !== 'sum' && v.mode !== 'set')
+            return false;
+          if (v.enabled !== undefined && typeof v.enabled !== 'boolean')
+            return false;
+        }
       }
     }
     for (const n of nodes)
-      for (const id of Object.values(n.links || {}))
-        if (!ids.has(id)) return false;
+      for (const raw of Object.values(n.links || {})) {
+        const id = linkSource(raw);
+        if (!id || !ids.has(id)) return false;
+      }
     for (const e of connections) {
       if (!e || typeof e !== 'object') return false;
       const a = nodes.find((n) => n.id === e.fromNode),

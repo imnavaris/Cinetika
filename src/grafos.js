@@ -460,7 +460,7 @@ export const label = (k) =>
     frecuencia: 'Ritmo',
     fase: 'Retardo',
     velocidad: 'Prisa',
-    separador: 'Silaba',
+    separador: 'Sílaba',
     granularidad: 'Granularidad',
     peso: 'Peso',
     brillo: 'Luz',
@@ -551,6 +551,8 @@ export function range(k, i) {
           : [-2000, 2000, 1, 'px'])
   );
 }
+export const linkSource = (v) =>
+  typeof v === 'string' ? v : typeof v?.source === 'string' ? v.source : null;
 export function ordenar(nodes, edges) {
   let list = nodes.slice(),
     result = [],
@@ -559,7 +561,7 @@ export function ordenar(nodes, edges) {
     let next = list.filter(
       (n) =>
         edges.every((e) => e.toNode !== n.id || done.has(e.fromNode)) &&
-        Object.values(n.links || {}).every((v) => done.has(v)),
+        Object.values(n.links || {}).every((v) => done.has(linkSource(v))),
     );
     if (!next.length) return null;
     for (let n of next) {

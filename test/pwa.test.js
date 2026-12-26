@@ -34,6 +34,6 @@ test('service worker precaches todos los módulos de la app', async () => {
   let pending;
   listeners.install({ waitUntil: (promise) => (pending = promise) });
   await pending;
-  for (const path of ['/app.js', '/src/proyecto.js', '/src/medidas.js'])
+  for (const path of ['/app.js', '/src/proyecto.js', '/src/medidas.js', '/src/automatizacion.js', '/src/mp4.js'])
     assert.ok(cached.includes(path), path);
 });

@@ -144,12 +144,76 @@ test('mismo color de origen → mismo índice decodificado', () => {
   });
 });
 
-test('multiframe', () => {
+function decodeLaterPart(b, bits, colors = 1 << bits) {
+  let i = 18 + colors * 3 + 1,
+    bytes = [];
+  while (b[i] !== 0) {
+    const len = b[i];
+    for (let j = 1; j <= len; j++) bytes.push(b[i + j]);
+    i += len + 1;
+  }
+  return lzwDecode(new Uint8Array(bytes), bits);
+}
+
+test('multiframe idéntico extiende el retardo del cuadro previo', () => {
   const data = pixels(W, H);
   const g = new Gif(W, H, 12, COLORS);
   g.frame(fakeCanvas(W, H, data));
+  const firstDelay = g.parts[0][36] | (g.parts[0][37] << 8);
   g.frame(fakeCanvas(W, H, data));
+  assert.equal(g.parts.length, 1);
+  assert.equal(g.parts[0][36] | (g.parts[0][37] << 8), firstDelay * 2);
+});
+
+test('cuadro con un píxel cambiado se recorta al área modificada', () => {
+  const data = pixels(W, H),
+    next = new Uint8ClampedArray(data),
+    g = new Gif(W, H, 12, COLORS);
+  next[(4 * W + 3) * 4] = 250;
+  next[(4 * W + 3) * 4 + 1] = 10;
+  next[(4 * W + 3) * 4 + 2] = 20;
+  g.frame(fakeCanvas(W, H, data));
+  g.frame(fakeCanvas(W, H, next));
   assert.equal(g.parts.length, 2);
+  const b = g.parts[1],
+    bits = Math.log2(COLORS);
+  assert.equal(b[0], 33);
+  assert.equal(b[3] & 1, 1);
+  assert.equal((b[3] >> 2) & 7, 1);
+  assert.equal(b[9] | (b[10] << 8), 3);
+  assert.equal(b[11] | (b[12] << 8), 4);
+  assert.equal(b[13] | (b[14] << 8), 1);
+  assert.equal(b[15] | (b[16] << 8), 1);
+  const decoded = decodeLaterPart(b, bits, 1 << bits);
+  assert.equal(decoded.length, 1);
+  assert.notEqual(decoded[0], (1 << bits) - 1);
+});
+
+test('volver transparente un píxel fuerza redibujado con limpieza', () => {
+  const data = pixels(W, H),
+    next = new Uint8ClampedArray(data),
+    g = new Gif(W, H, 12, COLORS);
+  next[3] = 0;
+  g.frame(fakeCanvas(W, H, data));
+  g.frame(fakeCanvas(W, H, next));
+  assert.equal(g.parts.length, 2);
+  const b = g.parts[1],
+    bits = Math.log2(COLORS);
+  assert.equal((b[3] >> 2) & 7, 2);
+  assert.equal(b[3] & 1, 1);
+  const decoded = decodeLaterPart(b, bits, 1 << bits);
+  assert.equal(decoded.length, W * H);
+  assert.equal(decoded[0], (1 << bits) - 1);
+});
+
+test('cuadro totalmente transparente no se confunde con el anterior', () => {
+  const data = pixels(W, H),
+    clear = new Uint8ClampedArray(W * H * 4),
+    g = new Gif(W, H, 12, COLORS);
+  g.frame(fakeCanvas(W, H, data));
+  g.frame(fakeCanvas(W, H, clear));
+  assert.equal(g.parts.length, 2);
+  assert.equal((g.parts[1][3] >> 2) & 7, 2);
 });
 
 test('dither off por defecto y cambia la salida', () => {

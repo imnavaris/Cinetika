@@ -136,3 +136,35 @@ test('validProject rechaza un índice de entrada fuera de rango', async () => {
     false,
   );
 });
+
+test('validProject acepta enlaces de parámetro en formato legado y objeto', () => {
+  const p = base();
+  p.graph.nodes.push({ id: 'n2', type: 'geo_spiral', x: 1, y: 0 });
+  p.graph.nodes[0].links = {
+    rotación: 'n2',
+    escala: { source: 'n2', amount: 2, offset: 1, mode: 'set', enabled: true },
+  };
+  assert.ok(validProject(p, idx));
+});
+
+test('validProject rechaza enlaces de parámetro inválidos o con origen inexistente', () => {
+  const p = base();
+  p.graph.nodes[0].links = { rotación: { source: 'n1', amount: 1 } };
+  assert.equal(validProject(p, idx), false);
+  p.graph.nodes[0].links = { rotación: { source: 'n1', amount: NaN } };
+  assert.equal(validProject(p, idx), false);
+  p.graph.nodes[0].links = { rotación: { source: 'n1', mode: 'otro' } };
+  assert.equal(validProject(p, idx), false);
+  p.graph.nodes[0].links = { rotación: { amount: 1 } };
+  assert.equal(validProject(p, idx), false);
+  p.graph.nodes[0].links = { rotación: 12 };
+  assert.equal(validProject(p, idx), false);
+});
+
+test('validProject rechaza un ciclo formado por enlaces de parámetro', () => {
+  const p = base();
+  p.graph.nodes.push({ id: 'n2', type: 'geo_spiral', x: 1, y: 0 });
+  p.graph.nodes[0].links = { rotación: 'n2' };
+  p.graph.nodes[1].links = { rotación: 'n1' };
+  assert.equal(validProject(p, idx), false);
+});

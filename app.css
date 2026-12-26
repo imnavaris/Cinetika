@@ -367,6 +367,10 @@ footer {
 footer button {
   height: 22px;
 }
+footer span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 footer svg {
   width: 13px;
   height: 13px;
@@ -491,14 +495,44 @@ aside {
   flex-direction: column;
   gap: 12px;
 }
-.section > h3 {
+.section > h3,
+.sec-head {
   display: flex;
   align-items: center;
   gap: 7px;
 }
-.section > h3 svg {
+.section > h3 svg,
+.sec-head svg {
   width: 13px;
   color: var(--dim);
+}
+.sec-head {
+  width: 100%;
+  justify-content: flex-start;
+  height: 22px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-1);
+  text-align: left;
+}
+.sec-head:hover {
+  background: transparent;
+  color: var(--mint);
+}
+.section.folded {
+  gap: 0;
+}
+.section.folded .sec-body {
+  display: none;
+}
+.sec-body {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+.sec-body:empty {
+  display: none;
 }
 .field {
   min-height: 24px;
@@ -659,6 +693,8 @@ aside .split {
 #lower .split {
   height: 6px;
   width: 100%;
+  right: auto;
+  left: 0;
   top: -3px;
   cursor: ns-resize;
 }
@@ -835,6 +871,41 @@ aside .split {
 .clean .float {
   visibility: hidden;
 }
+.full-comp #app {
+  grid-template-columns: 0 1fr 0;
+  grid-template-rows: 0 1fr 0 0;
+}
+.full-comp #app > :not(main),
+.full-comp #app .float {
+  visibility: hidden;
+}
+.full-graph #app {
+  grid-template-columns: 0 1fr 0;
+  grid-template-rows: 0 0 1fr 0;
+}
+.full-graph #app > :not(#lower),
+.full-graph #app .float {
+  visibility: hidden;
+}
+#exitFull {
+  display: none;
+  position: fixed;
+  right: 14px;
+  top: 14px;
+  z-index: 300;
+  height: 28px;
+  background: var(--panel);
+  color: var(--fg-1);
+  border: 1px solid var(--border-2);
+  cursor: pointer;
+}
+.full-comp #exitFull,
+.full-graph #exitFull {
+  display: flex;
+}
+#sheet.pixel {
+  image-rendering: pixelated;
+}
 dialog {
   position: fixed;
   z-index: 100;
@@ -891,6 +962,18 @@ dialog .tabs {
 .tile:hover {
   border-color: var(--mint);
 }
+.tile.sel {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 1px var(--mint);
+  background: color-mix(in srgb, var(--mint) 8%, var(--surface));
+}
+.marquee {
+  position: fixed;
+  z-index: 200;
+  border: 1px solid var(--mint);
+  background: color-mix(in srgb, var(--mint) 13%, transparent);
+  pointer-events: none;
+}
 .tile img,
 .tile canvas {
   width: 100%;
@@ -946,6 +1029,48 @@ tr:hover {
 }
 .warn {
   color: var(--fam-comp);
+}
+.map-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-control);
+}
+.map-row + .map-row {
+  margin-top: 5px;
+}
+.map-row .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.map-row strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.map-row small {
+  color: var(--dim);
+  font-size: 11px;
+}
+.map-row.off {
+  opacity: 0.55;
+}
+.map-row .cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.param-mark {
+  color: var(--mint);
+  font-size: 10px;
+  cursor: help;
+}
+.param-mark.off {
+  opacity: 0.45;
 }
 @media (max-width: 1250px) {
   :root {
@@ -1261,5 +1386,71 @@ header > .grow {
   }
   main .float {
     background: var(--panel);
+  }
+}
+.nowrap {
+  white-space: nowrap;
+}
+#timeline .row:first-child {
+  flex-wrap: wrap;
+}
+#timeline #seek {
+  flex: 1;
+  width: auto;
+}
+#content > button.border,
+#content > .col > button.border {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (max-width: 760px) {
+  aside:not(.open) {
+    border-left: 0;
+  }
+  nav:not(.open) {
+    border-right: 0;
+  }
+  #views button {
+    min-width: 32px;
+    height: 32px;
+  }
+  header > .grow {
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+  header #title {
+    display: none;
+  }
+  header [data-act='gallery'],
+  header [data-act='reference'],
+  header [data-act='fullCanvas'],
+  header [data-act='fullGraph'],
+  header [data-act='audio'],
+  header [data-act='theme'],
+  header [data-act='loop'] {
+    display: none;
+  }
+  header {
+    padding: 0 6px;
+    gap: 2px;
+  }
+}
+@media (max-height: 560px) {
+  :root {
+    --b: 140px;
+  }
+  #lower .tabs {
+    height: 32px;
+  }
+  #inspector .section {
+    gap: 5px;
+    padding: 7px 12px;
+  }
+  #tools {
+    gap: 2px;
+  }
+  #tools button {
+    height: 26px;
   }
 }

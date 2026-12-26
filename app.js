@@ -8,9 +8,20 @@ import {
   contours,
   geometry,
   wave,
-  ease,
 } from './src/geometria.js';
 import { Gif } from './src/gif.js';
+import { construirMp4 } from './src/mp4.js';
+import {
+  CURVAS,
+  normalizarTimeline,
+  normalizarEnlaces,
+  evaluarPista,
+  evaluarParametros,
+  valorBaseEn,
+  ponerClave,
+  leerLink,
+  escribirLink,
+} from './src/automatizacion.js';
 import {
   types,
   names,
@@ -25,6 +36,7 @@ import {
   outType,
   fits,
   ordenar,
+  linkSource,
   defaults,
   range,
   label,
@@ -570,33 +582,23 @@ function make(i, params = {}, inputs = []) {
   inputs.forEach((a, j) => connect(a, n, j, null, true));
   return n;
 }
-const curves = [
-  'Lineal',
-  'Suave',
-  'Acelerar',
-  'Desacelerar',
-  'Elástica',
-  'Rebote',
-  'Escalón',
-];
+const curves = CURVAS;
 function resolve(n, t) {
-  let p = { ...n.params };
-  for (let tr of project.timeline.tracks)
-    if (tr.nodeId === n.id && tr.keys.length) {
-      let a = tr.keys,
-        b = a.findIndex((k) => k.t >= t);
-      p[tr.key] =
-        b <= 0
-          ? a.at(b).v
-          : lerp(
-              a[b - 1].v,
-              a[b].v,
-              ease((t - a[b - 1].t) / (a[b].t - a[b - 1].t), tr.curve),
-            );
-    }
-  for (let [k, v] of Object.entries(n.links || {}))
-    p[k] += cache.get(v)?.S || 0;
-  return p;
+  return evaluarParametros(n, t, project.timeline.tracks, (id) => cache.get(id)?.S);
+}
+function pistaDe(nodeId, key) {
+  return project.timeline.tracks.find(
+    (tr) => tr.nodeId === nodeId && tr.key === key,
+  );
+}
+function valorBaseEnProyecto(n, key, t) {
+  return valorBaseEn(n, key, t, project.timeline.tracks);
+}
+const duracion = () => project.canvas.loopDuration || 10;
+function limpiarPistasVacias() {
+  project.timeline.tracks = project.timeline.tracks.filter(
+    (tr) => tr.keys.length,
+  );
 }
 function field(p, t, f) {
   let d = f.data;
@@ -1346,12 +1348,20 @@ function paper(q, p, W, H, t) {
           }
         }
       } else {
+        // una pasada por píxel sobre ImageData evita 65k llamadas a fillRect
+        let im = a.createImageData(256, 256),
+          d = im.data;
         for (let i = 0; i < 65536; i++) {
-          a.globalAlpha = rand();
-          a.fillStyle =
-            rand() > 0.5 ? 'white' : k === 'Papel prensa' ? '#754c2c' : 'black';
-          a.fillRect(i % 256, i >> 8, 1, 1);
+          let j = i * 4;
+          if (rand() > 0.5) d[j] = d[j + 1] = d[j + 2] = 255;
+          else if (k === 'Papel prensa') {
+            d[j] = 117;
+            d[j + 1] = 76;
+            d[j + 2] = 44;
+          }
+          d[j + 3] = rand() * 255;
         }
+        a.putImageData(im, 0, 0);
         if (k === 'Papel algodón')
           for (let i = 0; i < 700; i++) {
             a.globalAlpha = 0.3;
@@ -2116,28 +2126,91 @@ function example(j) {
 const undo = [],
   redo = [],
   historiaT = [];
+function fmtHist(v) {
+  if (v === undefined) return '∅';
+  if (typeof v === 'number') return String(Math.round(v * 1000) / 1000);
+  if (typeof v === 'string') return v.length > 28 ? v.slice(0, 28) + '…' : v;
+  if (Array.isArray(v)) return '[' + v.length + ' elementos]';
+  if (v && typeof v === 'object') return '{}';
+  return String(v);
+}
+function diffProyecto(a, b) {
+  let out = [],
+    na = new Map(a.graph.nodes.map((n) => [n.id, n])),
+    nb = new Map(b.graph.nodes.map((n) => [n.id, n]));
+  if (a.title !== b.title) out.push(`Título: «${a.title}» → «${b.title}»`);
+  for (let [id, n] of na)
+    if (!nb.has(id)) out.push('Eliminar nodo ' + names[idx(n)]);
+  for (let [id, n] of nb)
+    if (!na.has(id)) out.push('Añadir nodo ' + names[idx(n)]);
+  for (let [id, n] of na) {
+    let m = nb.get(id);
+    if (!m) continue;
+    let keys = new Set([
+      ...Object.keys(n.params || {}),
+      ...Object.keys(m.params || {}),
+    ]);
+    for (let k of keys) {
+      let x = n.params?.[k],
+        y = m.params?.[k];
+      if (JSON.stringify(x) !== JSON.stringify(y))
+        out.push(
+          `${names[idx(n)]} · ${label(k)}: ${fmtHist(x)} → ${fmtHist(y)}`,
+        );
+    }
+    for (let k of ['bypass', 'locked'])
+      if (!!n[k] !== !!m[k])
+        out.push(`${names[idx(n)]} · ${k === 'bypass' ? 'omitir' : 'bloquear'} ${m[k] ? 'activado' : 'desactivado'}`);
+    if (JSON.stringify(n.links || {}) !== JSON.stringify(m.links || {}))
+      out.push(`${names[idx(n)]} · mapeos actualizados`);
+  }
+  if (
+    JSON.stringify(a.graph.connections) !== JSON.stringify(b.graph.connections)
+  )
+    out.push('Conexiones del grafo actualizadas');
+  if (a.graph.displayNodeId !== b.graph.displayNodeId)
+    out.push('Nodo visualizado cambiado');
+  if (JSON.stringify(a.canvas) !== JSON.stringify(b.canvas))
+    out.push('Lienzo actualizado');
+  if (JSON.stringify(a.timeline) !== JSON.stringify(b.timeline))
+    out.push('Línea de tiempo actualizada');
+  if (JSON.stringify(a.projection) !== JSON.stringify(b.projection))
+    out.push('Proyección actualizada');
+  if (JSON.stringify(a.charOverrides) !== JSON.stringify(b.charOverrides))
+    out.push('Modificaciones de caracteres actualizadas');
+  return out;
+}
 function historial() {
   modal(
-    'Historia',
+    'Historia de cambios',
     `<div class="col" style="gap:4px;max-height:60vh;overflow:auto">${undo
-      .map(
-        (_, i) =>
-          `<button class="border" data-act="saltar:${i}" style="text-align:left">${i + 1}. ${new Date(historiaT[i] || Date.now()).toLocaleTimeString()} · volver a este punto</button>`,
-      )
-      .join(
-        '',
-      )}<button class="primary" data-act="saltar:${undo.length}">Actual</button></div>`,
-    420,
+      .map((a, i) => {
+        let cambio = diffProyecto(a, undo[i + 1] || project),
+          txt = cambio.length
+            ? cambio.slice(0, 3).join(' · ') +
+              (cambio.length > 3 ? ` (+${cambio.length - 3})` : '')
+            : 'Cambio de estado';
+        return `<button class="border" data-act="saltar:${i}" style="text-align:left;height:auto;padding:6px 8px;white-space:normal"><span class="dim">${i + 1}. ${new Date(historiaT[i] || Date.now()).toLocaleTimeString()}</span><br>${esc(txt)}</button>`;
+      })
+      .join('')}${undo.length ? '' : '<p>Sin cambios todavía.</p>'}</div>`,
+    560,
   );
 }
 function saltarHistoria(k) {
   if (k >= undo.length) return close();
-  project = copy(undo[k]);
-  undo.length = k;
-  historiaT.length = k;
+  let states = [...undo, project],
+    target = copy(states[k + 1]),
+    snapshots = states.slice(0, k + 1).map(copy),
+    times = historiaT.slice(0, k + 1);
+  project = target;
+  undo.length = 0;
+  undo.push(...snapshots);
+  historiaT.length = 0;
+  historiaT.push(...times);
   redo.length = 0;
   if (!sel()) selected = nodes()[0]?.id;
   selection = [];
+  graphSel.clear();
   wire = null;
   cache.clear();
   close();
@@ -2220,6 +2293,14 @@ let lastEdit = 0,
   lastData = 0,
   lastMs = 0,
   collapsed = new Set(),
+  folded = new Set(),
+  graphSel = new Set(),
+  pixelView = false,
+  fullMode = null,
+  dialogDelete = null,
+  modalOk = null,
+  modalCancel = null,
+  pixelBuf,
   stageWin,
   channel,
   connected = 0,
@@ -2283,6 +2364,7 @@ function history(back) {
   project = a.pop();
   if (!sel()) selected = nodes()[0]?.id;
   selection = [];
+  graphSel.clear();
   wire = null;
   cache.clear();
   refresh();
@@ -2294,6 +2376,23 @@ function load(p) {
   if (p !== project) flushSave();
   clearTimeout(auto);
   project = p;
+  project.timeline = normalizarTimeline(
+    project.timeline,
+    project.canvas.loopDuration,
+  );
+  project.timeline.tracks = project.timeline.tracks.filter((tr) => {
+    let n = project.graph.nodes.find((v) => v.id === tr.nodeId);
+    return n && typeof n.params?.[tr.key] === 'number';
+  });
+  project.midiBindings = Array.isArray(project.midiBindings)
+    ? project.midiBindings
+    : [];
+  for (const n of nodes()) {
+    if (!n.links) continue;
+    const links = normalizarEnlaces(n);
+    if (Object.keys(links).length) n.links = links;
+    else delete n.links;
+  }
   let fixed = 0;
   project.graph.connections = project.graph.connections
     .map((e) => {
@@ -2348,8 +2447,10 @@ function load(p) {
   undo.length = redo.length = historiaT.length = 0;
   selection = [];
   wire = null;
+  graphSel.clear();
   selected = nodes()[0]?.id;
-  tab = view === 'Nodos' ? 'Operadores' : 'Pila';
+  view = 'Nodos';
+  tab = 'Operadores';
   right = 'Parámetros';
   bottom = 'Grafo nodal';
   tool = 'V';
@@ -2395,9 +2496,20 @@ function head() {
         '<span class="wide">Galería</span>',
       ) +
       btn('reference', 'book', 'Referencia (F1)') +
-      btn('projection', 'screen', 'Proyección') +
+      btn(
+        'fullCanvas',
+        'screen',
+        'Pantalla completa de composición',
+        fullMode === 'comp' ? 'on' : '',
+      ) +
+      btn(
+        'fullGraph',
+        'nodes',
+        'Pantalla completa de nodos',
+        fullMode === 'graph' ? 'on' : '',
+      ) +
       sep +
-      btn('export', 'export', 'Exportar', 'primary', 'Exportar') +
+      btn('export', 'export', 'Exportar', 'primary', '<span class="wide">Exportar</span>') +
       btn('audio', muted ? 'mute' : 'audio', 'Audio (M)') +
       btn('theme', 'sun', 'Tema'),
   );
@@ -2449,15 +2561,39 @@ function updateTime() {
     pad(t / 60) + ':' + pad(t % 60) + '.' + pad((t * 100) % 100),
   );
   setText('#frame', 'F ' + String(frame).padStart(4, '0'));
-  if ($('#seek')) $('#seek').value = t;
+  let seek = $('#seek'),
+    dur = project.canvas.loopDuration || 10;
+  if (seek) {
+    seek.value = t;
+    seek.style.setProperty('--fill', (100 * clamp(t, 0, dur)) / dur + '%');
+  }
+  if ($('#seekTime')) $('#seekTime').textContent = t.toFixed(2) + ' s';
+}
+async function toggleFull(mode) {
+  let same = fullMode === mode;
+  document.body.classList.remove('full-comp', 'full-graph');
+  fullMode = same ? null : mode;
+  if (!same) document.body.classList.add(mode === 'comp' ? 'full-comp' : 'full-graph');
+  try {
+    if (same && document.fullscreenElement) await document.exitFullscreen();
+    else if (!same && document.documentElement.requestFullscreen && !document.fullscreenElement)
+      await document.documentElement.requestFullscreen();
+  } catch {}
+  if (same || mode === 'graph') fitGraph();
+  position();
+  bars();
+  dirty = true;
 }
 function bars() {
   html(
     '#views',
     btn('left', 'panel', 'Operadores', 'mobile') +
-      ['Pila', 'Nodos', 'Dividida']
-        .map((s) => btn('view:' + s, '', s, view === s ? 'active' : ''))
-        .join('') +
+      btn(
+        'pixel',
+        'grid',
+        'Vista de cuadrícula de píxeles',
+        pixelView ? 'active on' : '',
+      ) +
       btn('right', 'panelR', 'Parámetros', 'mobile'),
   );
   html(
@@ -2550,7 +2686,7 @@ function bars() {
       '<div class="bar end">' +
       (bottom === 'Grafo nodal'
         ? btn('gminus', 'minus', 'Reducir grafo') +
-          '<button id="gz" data-act="gfit"></button>' +
+          '<button id="gz" data-act="gfit" title="Zoom del grafo · clic para encuadrar" aria-label="Zoom del grafo, encuadrar"></button>' +
           btn('gplus', 'plus', 'Ampliar grafo') +
           btn('gfit', 'fit', 'Encuadrar grafo') +
           sep +
@@ -2575,10 +2711,7 @@ function bars() {
   show('#graph', bottom === 'Grafo nodal');
   show('#timeline', bottom !== 'Grafo nodal');
   if (bottom !== 'Grafo nodal') timeline();
-  $('#app').style.setProperty(
-    '--b',
-    view === 'Pila' ? '40px' : bottomHeight || '',
-  );
+  $('#app').style.setProperty('--b', bottomHeight || '');
   gTransform();
   position();
 }
@@ -2628,6 +2761,7 @@ function control(k, v, i, schema = schemas[i]?.[k]) {
   let attr = `data-key="${esc(k)}" aria-label="${label(k)}"`,
     field = '',
     l = label(k),
+    marca = '',
     special =
       k === 'fuente' && i !== 29
         ? fonts
@@ -2638,7 +2772,15 @@ function control(k, v, i, schema = schemas[i]?.[k]) {
     field = `<input type="checkbox" ${attr} ${v ? 'checked' : ''}>`;
   else if (typeof v === 'number') {
     let [min, max, step, unit] = range(k, i),
-      attrs = `min="${min}" max="${max}" step="${step}" value="${v}" ${attr}`;
+      attrs = `min="${min}" max="${max}" step="${step}" value="${v}" ${attr}`,
+      n = sel(),
+      tr = n && pistaDe(n.id, k),
+      link = n && leerLink(n.links?.[k]);
+    marca =
+      (tr ? ' <small class="param-mark" title="Pista de cuadros clave activa">◆</small>' : '') +
+      (link
+        ? ` <small class="param-mark${link.enabled ? '' : ' off'}" title="${esc(resumenLink(link))}">↯</small>`
+        : '');
     field = `<input type="range" ${attrs} style="--fill:${clamp((v - min) / (max - min)) * 100}%"><input type="number" ${attrs}>${unit ? `<small>${unit}</small>` : ''}`;
   } else if (special || (typeof schema === 'string' && schema.includes('|')))
     field = `<select ${attr}>${opts(special || schema.split('|'), v)}</select>`;
@@ -2650,10 +2792,16 @@ function control(k, v, i, schema = schemas[i]?.[k]) {
     return `<div class="col" style="gap:7px"><span class="lbl">${l}</span><textarea spellcheck="false" ${attr}>${esc(Array.isArray(v) ? JSON.stringify(v) : v)}</textarea></div>`;
   } else
     field = `<input ${attr} value="${esc(v)}" ${k === 'separador' ? 'placeholder="Espacio"' : ''}>`;
-  return `<div class="field"><span class="${typeof v === 'number' ? 'scrub' : ''}" title="${l}">${l}</span>${field}</div>`;
+  return `<div class="field"><span class="${typeof v === 'number' ? 'scrub' : ''}" title="${esc(l)}">${esc(l)}${marca}</span>${field}</div>`;
 }
-const section = (title, body) =>
-  `<div class="section">${title ? `<h3>${ic('down')}${title}</h3>` : ''}${body}</div>`;
+const section = (title, body, key = title) => {
+  let open = !folded.has(key);
+  return `<div class="section${open ? '' : ' folded'}">${
+    title
+      ? `<button class="sec-head" data-act="foldSec:${esc(key)}" aria-expanded="${open}">${ic(open ? 'down' : 'right')}${title}</button>`
+      : ''
+  }<div class="sec-body">${body}</div></div>`;
+};
 function connectionPanel(n) {
   let inputs = def(n).inputs;
   if (!inputs.length) return '';
@@ -2676,6 +2824,122 @@ function connectionPanel(n) {
         }<button class="ico" data-act="connectInput:${n.id}:${j}" aria-label="Añadir entrada ${j + 1}" title="Añadir entrada compatible">+</button></div></div>`;
       })
       .join(''),
+  );
+}
+function resumenLink(raw) {
+  let l = leerLink(raw);
+  if (!l) return '';
+  let src = node(l.source),
+    name = src ? def(src).name : 'Señal eliminada',
+    n = (x) => (+x.toFixed(3)).toString();
+  if (!l.enabled) return name + ' · desactivado';
+  let amount = l.amount === 1 ? '' : n(l.amount) + ' × ',
+    offset = l.offset
+      ? (l.offset > 0 ? ' + ' : ' − ') + n(Math.abs(l.offset))
+      : '';
+  return (
+    name +
+    ' → ' +
+    (l.mode === 'set' ? 'reemplaza' : 'suma') +
+    ' ' +
+    amount +
+    'señal' +
+    offset
+  );
+}
+function aplicarLink(target, key, raw) {
+  let l = escribirLink(raw);
+  if (
+    !target ||
+    !l ||
+    !node(l.source) ||
+    l.source === target.id ||
+    typeof target.params?.[key] !== 'number'
+  )
+    return false;
+  let prev = target.links ? copy(target.links) : null;
+  (target.links ??= {})[key] = l;
+  if (!order()) {
+    if (prev) target.links = prev;
+    else delete target.links;
+    return false;
+  }
+  return true;
+}
+function camposAjustesLink(link = null) {
+  let l = leerLink(link) || {
+    amount: 1,
+    offset: 0,
+    mode: 'sum',
+    enabled: true,
+  };
+  return (
+    `<div class="row"><label class="field grow"><span>Cantidad</span><input id="mapAmount" type="number" step="any" value="${l.amount}"></label><label class="field grow"><span>Desplazamiento</span><input id="mapOffset" type="number" step="any" value="${l.offset}"></label></div>` +
+    `<label class="field"><span>Modo</span><select id="mapMode"><option value="sum"${l.mode === 'sum' ? ' selected' : ''}>Sumar al valor del parámetro</option><option value="set"${l.mode === 'set' ? ' selected' : ''}>Reemplazar el valor del parámetro</option></select></label>` +
+    `<label class="field"><span>Activo</span><input id="mapEnabled" type="checkbox"${l.enabled ? ' checked' : ''}></label>` +
+    '<small>Sumar: parámetro + desplazamiento + señal × cantidad. Reemplazar: desplazamiento + señal × cantidad. Se recalcula en cada cuadro.</small>'
+  );
+}
+function camposFuenteParam(target, selectedKey = '', selectedSource = '') {
+  let srcs = nodes().filter(
+      (v) => v.id !== target.id && [...def(v).outputs].includes('S'),
+    ),
+    numeric = Object.keys(target.params || {}).filter(
+      (k) => typeof target.params[k] === 'number',
+    );
+  if (!selectedKey || !numeric.includes(selectedKey))
+    selectedKey = numeric[0] || '';
+  if (!selectedSource || !srcs.some((v) => v.id === selectedSource))
+    selectedSource = srcs[0]?.id || '';
+  return (
+    `<label class="field"><span>Señal origen</span><select id="mapSrc">${srcs
+      .map(
+        (v) =>
+          `<option value="${esc(v.id)}"${v.id === selectedSource ? ' selected' : ''}>${esc(def(v).name)}</option>`,
+      )
+      .join('') || '<option value="">Sin señales disponibles</option>'}</select></label>` +
+    `<label class="field"><span>Parámetro destino</span><select id="mapDst">${numeric
+      .map(
+        (k) =>
+          `<option value="${esc(k)}"${k === selectedKey ? ' selected' : ''}>${label(k)}</option>`,
+      )
+      .join('') || '<option value="">Sin parámetros numéricos</option>'}</select></label>`
+  );
+}
+function leerAjustesLink() {
+  let amount = +$('#mapAmount')?.value,
+    offset = +$('#mapOffset')?.value;
+  if (!Number.isFinite(amount) || !Number.isFinite(offset)) return null;
+  return {
+    amount,
+    offset,
+    mode: $('#mapMode')?.value === 'set' ? 'set' : 'sum',
+    enabled: !!$('#mapEnabled')?.checked,
+  };
+}
+function mappingPanel(n) {
+  let p = n.params,
+    sigs = nodes().filter(
+      (v) => v.id !== n.id && [...def(v).outputs].includes('S'),
+    ),
+    numeric = Object.keys(p).filter((k) => typeof p[k] === 'number'),
+    links = Object.entries(n.links || {}),
+    rows = links
+      .map(([k, raw]) => {
+        let l = leerLink(raw),
+          activo = l?.enabled !== false;
+        return `<div class="map-row${activo ? '' : ' off'}"><div class="grow"><strong>${esc(label(k))}</strong><small class="cut">${esc(resumenLink(raw) || 'Mapeo inválido')}</small></div>${btn('editMap:' + k, 'sym', 'Editar mapeo')}${btn('unlink:' + k, 'trash', 'Quitar mapeo')}</div>`;
+      })
+      .join('');
+  return section(
+    'Mapeo de parámetros',
+    (rows || '<small>Sin mapeos activos</small>') +
+      (numeric.length && sigs.length
+        ? btn('mapParam', 'plus', 'Mapear desde señal…', 'border')
+        : '') +
+      (def(n).outputs.includes('S')
+        ? btn('mapFromSignal', 'plus', 'Mapear a otro operador…', 'border')
+        : ''),
   );
 }
 function inspect() {
@@ -2735,7 +2999,7 @@ function inspect() {
               : 'Configuración',
           renderKeys(keys),
         );
-  if (!chars) body += connectionPanel(n);
+  if (!chars) body += connectionPanel(n) + mappingPanel(n);
   if (i === 29)
     body += section(
       '',
@@ -2858,6 +3122,14 @@ function setParam(k, v, el, skip = false) {
     for (let j of selection) (project.charOverrides[j] ??= {})[k] = v;
   } else {
     n.params[k] = v;
+    if (typeof v === 'number') {
+      let tr = pistaDe(n.id, k);
+      if (tr) {
+        let t = clamp(time() % duracion(), 0, duracion());
+        tr.keys = ponerClave(tr.keys, t, v, duracion());
+        if (bottom === 'Línea de tiempo') timeline();
+      }
+    }
     if (
       [
         'texto',
@@ -2917,6 +3189,7 @@ function selectNode(id, data = false) {
   let prev = selected;
   selected = id;
   selection = [];
+  graphSel.clear();
   wire = null;
   if (data) right = 'Datos';
   else right = 'Parámetros';
@@ -2932,7 +3205,10 @@ function selectNode(id, data = false) {
     wires();
   }
   overlay();
-  if (innerWidth <= 760) $('aside').classList.add('open');
+  if (innerWidth <= 760) {
+    $('nav')?.classList.remove('open');
+    $('aside')?.classList.add('open');
+  }
 }
 function refresh() {
   head();
@@ -3101,7 +3377,7 @@ function graph() {
                   `<button title="${o ? 'Salida' : 'Entrada'}: ${ptype[k]}${s.length > 1 ? ' ' + (j + 1) : ''}" aria-label="${o ? 'Salida' : 'Entrada'} ${ptype[k]} ${j + 1}" class="port ${k} ${s.length > 1 ? 'multi' : ''} ${j === 1 ? 'second' : j === 2 ? 'third' : ''}" data-${o ? 'out' : 'in'}="${j}" data-index="${j}" data-port="${portId(s, j)}" data-kind="${k}" style="--p:${colors[pc[k]]};${o ? 'right' : 'left'}:-7px;top:${py(s, j) - 7}px"></button>`,
               )
               .join('');
-        return `<div class="node ${selected === n.id ? 'sel' : ''} ${n.bypass ? 'bypass' : ''}" data-node="${n.id}" style="--c:${i === 35 ? esc(n.params.colorBorde) : color(i)};left:${n.x}px;top:${n.y}px" title="${signature(n)}"><div class="nh">${ic(symbols[i])}<span class="cut">${i === 35 ? esc(n.params.título) : names[i]}</span><small class="end"></small></div><div class="meta cut" style="max-width:${i === 35 ? 177 : 102}px">${i === 35 ? esc(n.params.cuerpo) : [...(out || inp)].map((k) => ptype[k]).join(' · ')}</div>${i === 35 ? '' : '<canvas width="130" height="88"></canvas>'}<div class="flags">${['B', 'L', 'D'].map((v, j) => btn(['bypass', 'lock', 'display'][j] + ':' + n.id, '', ['Omitir', 'Bloquear', 'Visualizar aquí'][j], [n.bypass, n.locked, project.graph.displayNodeId === n.id][j] ? 'on' : '', v)).join('')}</div>${ports(inp, false)}${ports(out, true)}</div>`;
+        return `<div class="node ${selected === n.id || graphSel.has(n.id) ? 'sel' : ''} ${n.bypass ? 'bypass' : ''}" data-node="${n.id}" style="--c:${i === 35 ? esc(n.params.colorBorde) : color(i)};left:${n.x}px;top:${n.y}px" title="${signature(n)}"><div class="nh">${ic(symbols[i])}<span class="cut">${i === 35 ? esc(n.params.título) : names[i]}</span><small class="end"></small></div><div class="meta cut" style="max-width:${i === 35 ? 177 : 102}px">${i === 35 ? esc(n.params.cuerpo) : [...(out || inp)].map((k) => ptype[k]).join(' · ')}</div>${i === 35 ? '' : '<canvas width="130" height="88"></canvas>'}<div class="flags">${['B', 'L', 'D'].map((v, j) => btn(['bypass', 'lock', 'display'][j] + ':' + n.id, '', ['Omitir', 'Bloquear', 'Visualizar aquí'][j], [n.bypass, n.locked, project.graph.displayNodeId === n.id][j] ? 'on' : '', v)).join('')}</div>${ports(inp, false)}${ports(out, true)}</div>`;
       })
       .join(''),
   );
@@ -3496,6 +3772,23 @@ function render(force) {
     }
   }
   paint(q, v, W, H);
+  if (pixelView && !stage) {
+    let k = Math.min(96 / W, 96 / H),
+      pw = Math.max(1, round(W * k)),
+      ph = Math.max(1, round(H * k));
+    pixelBuf ??= canvas(pw, ph);
+    if (pixelBuf.width !== pw || pixelBuf.height !== ph) {
+      pixelBuf.width = pw;
+      pixelBuf.height = ph;
+    }
+    let bq = ctx(pixelBuf);
+    bq.clearRect(0, 0, pw, ph);
+    bq.drawImage(sheet, 0, 0, pw, ph);
+    q.imageSmoothingEnabled = false;
+    q.clearRect(0, 0, W, H);
+    q.drawImage(pixelBuf, 0, 0, W, H);
+    q.imageSmoothingEnabled = true;
+  }
   if (stage) {
     stageStyle();
     dirty = false;
@@ -3631,7 +3924,73 @@ graphEl.onpointerdown = (e) => {
     return;
   }
   if (e.target.closest('button')) return;
-  if (!n || e.button === 1) {
+  if ((!n && e.button === 0 && !space) || (n && e.button === 0 && !space && e.altKey)) {
+    let x0 = e.clientX,
+      y0 = e.clientY,
+      moved = false,
+      base = e.shiftKey ? new Set(graphSel) : new Set(),
+      marq = document.createElement('div');
+    marq.className = 'marquee';
+    marq.style.display = 'none';
+    document.body.appendChild(marq);
+    gesture(
+      e,
+      (x, y, ev) => {
+        let dx = ev.clientX - x0,
+          dy = ev.clientY - y0;
+        if (!moved && Math.hypot(dx, dy) < 4) return;
+        moved = true;
+        let left = Math.min(x0, ev.clientX),
+          top = Math.min(y0, ev.clientY),
+          w = Math.abs(dx),
+          h = Math.abs(dy),
+          gr = graphEl.getBoundingClientRect();
+        marq.style.display = 'block';
+        Object.assign(marq.style, {
+          left: left + 'px',
+          top: top + 'px',
+          width: w + 'px',
+          height: h + 'px',
+        });
+        let wx = (left - gr.left - gx) / gz,
+          wy = (top - gr.top - gy) / gz,
+          ww = w / gz,
+          wh = h / gz;
+        let next = new Set(base);
+        for (let v of nodes())
+          if (
+            v.x < wx + ww &&
+            v.x + 200 > wx &&
+            v.y < wy + wh &&
+            v.y + nodeHeight > wy
+          )
+            next.add(v.id);
+        graphSel = next;
+        all('#nodes .node').forEach((el) =>
+          el.classList.toggle(
+            'sel',
+            graphSel.has(el.dataset.node) || el.dataset.node === selected,
+          ),
+        );
+      },
+      () => {
+        marq.remove();
+        if (!moved) {
+          if (!e.shiftKey) graphSel.clear();
+        } else if (graphSel.size) selected = [...graphSel][0];
+        all('#nodes .node').forEach((el) =>
+          el.classList.toggle(
+            'sel',
+            graphSel.has(el.dataset.node) || el.dataset.node === selected,
+          ),
+        );
+        inspect();
+        wires();
+      },
+    );
+    return;
+  }
+  if (!n || e.button === 1 || space) {
     let a = gx,
       b = gy;
     wire = null;
@@ -3644,38 +4003,65 @@ graphEl.onpointerdown = (e) => {
     return;
   }
   e.preventDefault();
-  selectNode(n.id);
-  card = $(`[data-node="${n.id}"]`);
-  let a = n.x,
-    b = n.y,
+  if (e.shiftKey) {
+    graphSel.has(n.id) ? graphSel.delete(n.id) : graphSel.add(n.id);
+    all('#nodes .node').forEach((el) =>
+      el.classList.toggle(
+        'sel',
+        graphSel.has(el.dataset.node) || el.dataset.node === selected,
+      ),
+    );
+    return;
+  }
+  if (!(graphSel.has(n.id) && graphSel.size > 1)) {
+    graphSel.clear();
+    selectNode(n.id);
+  } else {
+    selected = n.id;
+    inspect();
+  }
+  let ids = graphSel.size ? [...graphSel] : [n.id],
+    starts = ids
+      .map((id) => {
+        let v = node(id);
+        return v && [v, v.x, v.y];
+      })
+      .filter(Boolean),
     moved = false;
   gesture(
     e,
     (x, y) => {
       if (!moved) push();
       moved = true;
-      n.x = a + x / gz;
-      n.y = b + y / gz;
-      card.style.left = n.x + 'px';
-      card.style.top = n.y + 'px';
-      wiresMove(n);
+      for (let [v, a, b] of starts) {
+        v.x = a + x / gz;
+        v.y = b + y / gz;
+        let el = document.querySelector(`.node[data-node="${v.id}"]`);
+        if (el) {
+          el.style.left = v.x + 'px';
+          el.style.top = v.y + 'px';
+        }
+        wiresMove(v);
+      }
     },
     (ev) => {
       if (!moved) return;
-      let hit = document
-          .elementsFromPoint(ev.clientX, ev.clientY)
-          .find((x) => x.dataset.edge),
-        edge = edges().find((x) => x.id === hit?.dataset.edge);
-      if (edge && ![edge.fromNode, edge.toNode].includes(n.id)) {
-        let old = edges(),
-          b = node(edge.toNode);
-        if (
-          !(
-            connect(node(edge.fromNode), n, 0) &&
-            connect(n, b, inputIndex(b, edge))
+      if (ids.length === 1) {
+        let hit = document
+            .elementsFromPoint(ev.clientX, ev.clientY)
+            .find((x) => x.dataset.edge),
+          edge = edges().find((x) => x.id === hit?.dataset.edge);
+        if (edge && ![edge.fromNode, edge.toNode].includes(n.id)) {
+          let old = edges(),
+            b = node(edge.toNode);
+          if (
+            !(
+              connect(node(edge.fromNode), n, 0) &&
+              connect(n, b, inputIndex(b, edge))
+            )
           )
-        )
-          project.graph.connections = old;
+            project.graph.connections = old;
+        }
       }
       changed();
       wires();
@@ -3911,7 +4297,10 @@ all('.split').forEach((el) => {
 function togglePanel(k) {
   let el = $(k === 'l' ? 'nav' : k === 'r' ? 'aside' : '#lower');
   if (innerWidth <= 760 && k !== 'b') {
-    el.classList.toggle('open');
+    const other = $(k === 'l' ? 'aside' : 'nav');
+    const opening = !el.classList.contains('open');
+    other.classList.remove('open');
+    el.classList.toggle('open', opening);
     return;
   }
   let a = k === 'b' ? el.clientHeight : el.clientWidth;
@@ -3935,6 +4324,8 @@ function togglePanel(k) {
 }
 const dialog = $('dialog');
 function modal(title, body, w = 480) {
+  dialogDelete = null;
+  modalOk = modalCancel = null;
   $('#modalTitle').textContent = title;
   html('#content', body);
   dialog.style.width = `min(94vw,${w}px)`;
@@ -3943,8 +4334,45 @@ function modal(title, body, w = 480) {
 }
 function close() {
   galleryToken++;
-  dialog.close();
+  dialogDelete = null;
+  modalOk = modalCancel = null;
+  let cb = dialog.onclose;
+  dialog.onclose = null;
+  if (dialog.open) dialog.close();
+  cb?.();
 }
+function ask({ title, label = '', value = '', ok = 'Aceptar', cancel = 'Cancelar', html: body = '' }) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (v) => {
+      if (settled) return;
+      settled = true;
+      modalOk = modalCancel = null;
+      dialog.onclose = null;
+      if (dialog.open) dialog.close();
+      resolve(v);
+    };
+    let field = body || `<label class="field"><span>${esc(label)}</span><input id="modalInput" value="${esc(value)}" autocomplete="off" spellcheck="false"></label>`;
+    modal(title, field + `<div class="row end">${btn('modalCancel', '', cancel, 'border')}${btn('modalOk', '', ok, 'primary')}</div>`, 400);
+    let input = $('#modalInput');
+    dialog.onclose = () => {
+      if (settled || dialog.open) return;
+      settled = true;
+      modalOk = modalCancel = null;
+      resolve(null);
+    };
+    modalOk = () => done(input ? input.value : true);
+    modalCancel = () => done(null);
+    $('#content [data-act="modalOk"]').onclick = modalOk;
+    $('#content [data-act="modalCancel"]').onclick = modalCancel;
+    if (input) {
+      input.focus();
+      input.select?.();
+    }
+  });
+}
+const askText = (title, label, value = '', ok = 'Aceptar') => ask({ title, label, value, ok });
+const confirmar = (title, message, ok = 'Aceptar') => ask({ title, html: `<p>${esc(message)}</p>`, ok }).then((v) => v !== null);
 dialog.onclick = (e) => {
   if (e.target === dialog) {
     let r = dialog.getBoundingClientRect();
@@ -4004,8 +4432,8 @@ function isolated(p, fn) {
   }
 }
 const galleryFrames = new Map(),
-  PREVIEW_W = 120,
-  PREVIEW_H = 150,
+  PREVIEW_W = 180,
+  PREVIEW_H = 154,
   PREVIEW_FRAMES = 3;
 let galleryToken = 0;
 function drawPreviewTile(tile, frame) {
@@ -4014,11 +4442,9 @@ function drawPreviewTile(tile, frame) {
     tile.width = frame.width;
     tile.height = frame.height;
   }
-  let z = Math.min(180 / frame.width, 154 / frame.height);
-  tile.style.width = frame.width * z + 'px';
-  tile.style.height = frame.height * z + 'px';
-  tile.style.aspectRatio = `${frame.width} / ${frame.height}`;
-  ctx(tile).drawImage(frame, 0, 0);
+  let q = ctx(tile);
+  q.clearRect(0, 0, tile.width, tile.height);
+  q.drawImage(frame, 0, 0);
 }
 async function previewFrames(
   j,
@@ -4029,11 +4455,19 @@ async function previewFrames(
   let p = example(j),
     W = p.canvas.width,
     H = p.canvas.height,
-    frames = [];
-  for (let f = 0; f < count; f++) {
-    let c = isolated(p, () => {
+    z = Math.min(PREVIEW_W / W, PREVIEW_H / H),
+    ow = Math.max(1, round(W * z)),
+    oh = Math.max(1, round(H * z)),
+    frames = [],
+    old = [project, frame, cache, finalG, output, preview];
+  project = p;
+  frame = 0;
+  cache = new Map();
+  preview = true;
+  try {
+    for (let f = 0; f < count; f++) {
       frame = floor((f / count) * p.canvas.loopDuration * p.canvas.fps);
-      let v = run(true),
+      let v = run(f === 0),
         source = canvas(W, H),
         q = ctx(source),
         paperNode = find(31);
@@ -4043,12 +4477,15 @@ async function previewFrames(
         q.fillRect(0, 0, W, H);
       }
       paint(q, v, W, H);
-      return source;
-    });
-    frames.push(c);
-    onFrame?.(c, f);
-    await wait(0);
-    if (token !== galleryToken || !dialog.open || !$('#ex0')) break;
+      let small = canvas(ow, oh);
+      ctx(small).drawImage(source, 0, 0, ow, oh);
+      frames.push(small);
+      onFrame?.(small, f);
+      await wait(0);
+      if (token !== galleryToken || !dialog.open || !$('#ex0')) break;
+    }
+  } finally {
+    [project, frame, cache, finalG, output, preview] = old;
   }
   return frames;
 }
@@ -4066,28 +4503,60 @@ async function gallery() {
     1080,
   );
   let token = ++galleryToken,
-    f = 0;
-  const animate = async () => {
-    while (token === galleryToken && dialog.open && $('#ex0')) {
-      for (let j = 0; j < titles.length; j++) {
-        let frames = galleryFrames.get(j);
-        if (frames?.length)
-          drawPreviewTile($('#ex' + j), frames[f % frames.length]);
-      }
-      f++;
-      await wait(250);
+    f = 0,
+    visible = new Set();
+  let io =
+    'IntersectionObserver' in window
+      ? new IntersectionObserver(
+          (entries) => {
+            for (let e of entries) {
+              let j = +e.target.dataset.j;
+              e.isIntersecting ? visible.add(j) : visible.delete(j);
+            }
+          },
+          { root: dialog, rootMargin: '120px' },
+        )
+      : null;
+  for (let j = 0; j < titles.length; j++) {
+    let id = `ex${j}`,
+      tile = $('#' + id);
+    if (tile) {
+      tile.dataset.j = j;
+      io?.observe(tile);
     }
+    let cached = galleryFrames.get(j);
+    if (cached?.length) drawPreviewTile(tile, cached[0]);
+  }
+  let animating = false,
+    last = 0;
+  const animate = (ts) => {
+    if (token !== galleryToken || !dialog.open || !$('#ex0')) {
+      io?.disconnect();
+      animating = false;
+      return;
+    }
+    if (!animating) return;
+    requestAnimationFrame(animate);
+    if (ts - last < 125) return;
+    last = ts;
+    let list = visible.size ? visible : null;
+    for (let j = 0; j < titles.length; j++) {
+      if (list && !list.has(j)) continue;
+      let frames = galleryFrames.get(j);
+      if (frames?.length) drawPreviewTile($('#ex' + j), frames[f % frames.length]);
+    }
+    f++;
   };
-  animate();
+  animating = true;
+  requestAnimationFrame(animate);
   for (let j = 0; j < titles.length && token === galleryToken; j++) {
     if (galleryFrames.has(j)) continue;
-    await wait(0);
     if (token !== galleryToken || !dialog.open || !$('#ex0')) return;
-    let frames = await previewFrames(j, PREVIEW_FRAMES, token, (c) =>
-      drawPreviewTile($('#ex' + j), c),
-    );
+    let frames = await previewFrames(j, PREVIEW_FRAMES, token, (c, n) => {
+      if (n === 0) drawPreviewTile($('#ex' + j), c);
+    });
     if (token !== galleryToken || !dialog.open || !$('#ex0')) return;
-    galleryFrames.set(j, frames);
+    if (frames.length) galleryFrames.set(j, frames);
   }
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -4180,7 +4649,13 @@ async function library(preset = false) {
     `<div class="row"><input class="grow" id="libq" placeholder="Buscar por nombre o etiqueta" aria-label="Buscar">${preset ? btn('newPreset', 'plus', 'Guardar preset', 'primary', 'Guardar preset') : btn('new', 'plus', 'Nueva composición', 'border', 'Nueva') + btn('import', '', 'Importar JSON', 'border') + btn('saveNow', '', 'Guardar', 'primary')}</div><div class="${preset ? 'col' : 'grid'}" id="records"></div>`,
     preset ? 510 : 900,
   );
-  let list = () =>
+  let libSel = new Set(),
+    suppressClick = false;
+  const reflect = () =>
+    all('#records .tile[data-rec]').forEach((el) =>
+      el.classList.toggle('sel', libSel.has(el.dataset.rec)),
+    );
+  let list = () => {
     html(
       '#records',
       records
@@ -4190,14 +4665,87 @@ async function library(preset = false) {
           return [name, ...(r.tags || [])]
             .join(' ')
             .toLowerCase()
-            .includes($('#libq').value.toLowerCase())
-            ? `<div class="tile col">${preset ? '' : `<img alt="${esc(name)}" src="${esc(r.thumbnailDataUrl || '')}" data-act="open${s}">`}<button class="cut" data-act="open${s}">${esc(name)}</button><div class="row spread">${btn('rename' + s, 'pen', 'Renombrar') + btn('duplicate' + s, 'copy', 'Duplicar') + (preset ? btn('overwrite' + s, 'save', 'Sobrescribir') : btn('download' + s, 'export', 'Exportar JSON') + btn('slot' + s, 'screen', 'Asignar escena rápida')) + btn('delRecord' + s, 'trash', 'Eliminar')}</div></div>`
+            .includes($('#libq')?.value.toLowerCase() || '')
+            ? `<div class="tile col" data-rec="${esc(r.id)}">${preset ? '' : `<img alt="${esc(name)}" src="${esc(r.thumbnailDataUrl || '')}" data-act="open${s}">`}<button class="cut" data-act="open${s}">${esc(name)}</button><div class="row spread">${btn('rename' + s, 'pen', 'Renombrar') + btn('duplicate' + s, 'copy', 'Duplicar') + (preset ? btn('overwrite' + s, 'save', 'Sobrescribir') : btn('download' + s, 'export', 'Exportar JSON') + btn('slot' + s, 'screen', 'Asignar escena rápida')) + btn('delRecord' + s, 'trash', 'Eliminar')}</div></div>`
             : '';
         })
         .join('') || '<p>No hay elementos guardados con estos criterios.</p>',
     );
+    reflect();
+    let box = $('#records');
+    if (!box) return;
+    box.onpointerdown = (e) => {
+      if (e.button !== 0 || e.target.closest('button, input, textarea')) return;
+      e.preventDefault();
+      let x0 = e.clientX,
+        y0 = e.clientY,
+        moved = false,
+        base = e.shiftKey ? new Set(libSel) : new Set(),
+        marq = document.createElement('div');
+      marq.className = 'marquee';
+      document.body.appendChild(marq);
+      let move = (ev) => {
+        let dx = ev.clientX - x0,
+          dy = ev.clientY - y0;
+        if (!moved && Math.hypot(dx, dy) < 4) return;
+        moved = true;
+        suppressClick = true;
+        let x = Math.min(x0, ev.clientX),
+          y = Math.min(y0, ev.clientY),
+          w = Math.abs(dx),
+          h = Math.abs(dy);
+        Object.assign(marq.style, {
+          left: x + 'px',
+          top: y + 'px',
+          width: w + 'px',
+          height: h + 'px',
+        });
+        let next = new Set(base);
+        for (let el of all('#records .tile[data-rec]')) {
+          let r = el.getBoundingClientRect();
+          if (r.left < x + w && r.right > x && r.top < y + h && r.bottom > y)
+            next.add(el.dataset.rec);
+        }
+        libSel = next;
+        reflect();
+      };
+      let up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        marq.remove();
+        if (!moved && !e.shiftKey) {
+          libSel.clear();
+          reflect();
+        }
+        if (moved) setTimeout(() => (suppressClick = false), 0);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    };
+  };
   $('#libq').oninput = list;
   list();
+  $('#records').addEventListener(
+    'click',
+    (e) => {
+      if (!suppressClick) return;
+      e.stopPropagation();
+      e.preventDefault();
+      suppressClick = false;
+    },
+    true,
+  );
+  dialogDelete = async () => {
+    let ids = [...libSel];
+    if (!ids.length) return msg('Seleccioná elementos para eliminar');
+    if (!(await confirmar('Eliminar', `¿Eliminar ${ids.length} elemento${ids.length > 1 ? 's' : ''}?`)))
+      return;
+    for (let id of ids) await store(+preset, 'delete', id);
+    libSel.clear();
+    await library(preset);
+  };
 }
 async function recordAct(action, j, preset) {
   let p = copy(records[j]),
@@ -4217,22 +4765,28 @@ async function recordAct(action, j, preset) {
     return;
   }
   if (action === 'delRecord') {
-    if (confirm('¿Eliminar «' + p[k] + '»?'))
+    if (await confirmar('Eliminar', '¿Eliminar «' + p[k] + '»?'))
       await store(preset, 'delete', p.id);
   } else if (action === 'download')
     download(JSON.stringify(p), 'json', p.title);
   else if (action === 'slot') {
-    let n = +prompt('Ranura rápida (1–9)', '1');
-    if (n >= 1 && n <= 9) pref('slot' + n, p.id);
+    let raw = await askText('Ranura rápida', 'Número de ranura (1–9)', '1');
+    if (raw === null) return library(!!preset);
+    let n = +raw;
+    if (n >= 1 && n <= 9) {
+      pref('slot' + n, p.id);
+      msg('Ranura ' + n + ' asignada');
+    }
   } else {
     if (action === 'rename') {
-      let s = prompt('Nombre', p[k]);
-      if (!s) return;
+      let s = await askText('Renombrar', preset ? 'Nombre' : 'Título', p[k]);
+      if (!s) return library(!!preset);
       p[k] = s;
-      if (!preset)
-        p.tags = (
-          prompt('Etiquetas separadas por comas', p.tags?.join(',') || '') || ''
-        ).split(',');
+      if (!preset) {
+        let tags = await askText('Etiquetas', 'Etiquetas separadas por comas', p.tags?.join(', ') || '');
+        if (tags === null) return library(!!preset);
+        p.tags = tags.split(',').map((t) => t.trim()).filter(Boolean);
+      }
       if (p.id === project.id) {
         push('rename');
         project.title = s;
@@ -4245,7 +4799,10 @@ async function recordAct(action, j, preset) {
       p.id = uid();
       p[k] += ' · Copia';
     }
-    if (action === 'overwrite') p.params = copy(sel().params);
+    if (action === 'overwrite') {
+      if (!(await confirmar('Sobrescribir preset', '¿Sobrescribir «' + p[k] + '» con los parámetros actuales?'))) return library(!!preset);
+      p.params = copy(sel().params);
+    }
     await store(preset, 'put', p);
   }
   library(!!preset);
@@ -4426,7 +4983,7 @@ async function asset(file) {
     await store(i, 'put', r);
     if (i === 2) {
       let n = targetFont();
-      if (n && confirm('¿Aplicar ' + id + ' a ' + def(n).name + '?')) {
+      if (n && (await confirmar('Aplicar tipografía', '¿Aplicar ' + id + ' a ' + def(n).name + '?'))) {
         push();
         n.params.fuente = id;
         changed();
@@ -4453,7 +5010,7 @@ $('#file').onchange = async (e) => {
   e.target.value = '';
 };
 document.ondragover = (e) => e.preventDefault();
-let dragging;
+let dragging, paramClip;
 document.ondragstart = (e) => {
   dragging = e.target.dataset.op ?? e.target.dataset.stack;
   e.dataTransfer.setData('text/plain', dragging || '');
@@ -4475,63 +5032,119 @@ document.ondrop = async (e) => {
   dragging = null;
 };
 function paramMenu(k) {
-  modal(
-    label(k),
+  let n = sel();
+  if (!n) return;
+  let l = leerLink(n.links?.[k]),
+    tr = pistaDe(n.id, k),
+    ti = tr ? project.timeline.tracks.indexOf(tr) : -1,
+    midi = project.midiBindings.some(
+      (m) => m.nodeId === n.id && m.key === k,
+    );
+  let body =
+    `<small><strong>${esc(label(k))}</strong> · ${esc(def(n).name)}</small>` +
+    (l
+      ? `<div class="map-row"><div class="grow"><strong>Señal vinculada</strong><small>${esc(resumenLink(l))}</small></div>${btn('editMap:' + k, 'sym', 'Editar mapeo')}${btn('unlink:' + k, 'trash', 'Quitar vínculo')}</div>`
+      : '') +
+    (tr
+      ? `<div class="map-row"><div class="grow"><strong>Pista de cuadros clave</strong><small>${tr.keys.length} cuadros · curva ${esc(tr.curve)}</small></div>${btn('delTrack:' + ti, 'trash', 'Eliminar pista')}</div>`
+      : '') +
     btn(
       'key:' + k,
       'plus',
-      'Añadir cuadro clave',
+      tr ? 'Añadir cuadro clave en el tiempo actual' : 'Crear pista y añadir cuadro clave',
       'border',
-      'Añadir cuadro clave',
+      tr ? 'Añadir cuadro clave' : 'Crear pista',
     ) +
-      btn('learn:' + k, '', 'Asignar MIDI', 'border') +
-      btn('unlink:' + k, '', 'Desvincular señal o MIDI', 'border') +
-      nodes()
-        .filter((n) => def(n).outputs === 'S')
-        .map((n) =>
+    `<div class="row">${btn('paramCopy:' + k, 'copy', 'Copiar valor', 'border grow', 'Copiar')}${btn('paramPaste:' + k, '', 'Pegar valor', 'border grow', 'Pegar')}${btn('paramReset:' + k, 'reset', 'Restablecer valor', 'border grow', 'Restablecer')}</div>` +
+    btn('learn:' + k, '', 'Asignar control MIDI', 'border') +
+    ((l || midi) &&
+      btn('unlink:' + k, '', 'Desvincular señal y MIDI', 'border'));
+  let sigs = nodes().filter(
+    (v) =>
+      v.id !== n.id &&
+      [...def(v).outputs].includes('S') &&
+      v.id !== l?.source,
+  );
+  if (sigs.length)
+    body +=
+      '<small>Vincular a una señal</small>' +
+      sigs
+        .map((v) =>
           btn(
-            'link:' + k + ':' + n.id,
+            'link:' + k + ':' + v.id,
             '',
-            'Vincular · ' + def(n).name,
+            'Vincular · ' + def(v).name,
             'border',
           ),
         )
-        .join(''),
-  );
+        .join('');
+  modal(label(k) + ' · ' + def(n).name, body);
 }
-function keyframe(k) {
-  let tr = project.timeline.tracks.find(
-    (t) => t.nodeId === selected && t.key === k,
-  );
+function keyframe(k, v = null) {
+  let n = sel(),
+    dur = duracion(),
+    t = clamp(time() % dur, 0, dur);
+  if (!n || typeof n.params?.[k] !== 'number') return false;
+  let tr = pistaDe(n.id, k);
   if (!tr) {
-    tr = { nodeId: selected, key: k, curve: 'Lineal', keys: [] };
+    tr = { nodeId: n.id, key: k, curve: 'Lineal', keys: [] };
     project.timeline.tracks.push(tr);
   }
-  let t = time() % project.canvas.loopDuration;
-  tr.keys = tr.keys.filter((a) => a.t !== t);
-  tr.keys.push({ t, v: sel().params[k] });
-  tr.keys.sort((a, b) => a.t - b.t);
+  let valor = Number.isFinite(v) ? v : valorBaseEnProyecto(n, k, t);
+  tr.keys = ponerClave(tr.keys, t, valor, dur);
   bottom = 'Línea de tiempo';
   bars();
   changed();
+  return true;
 }
 function timeline() {
-  let c = project.canvas;
+  let c = project.canvas,
+    n = sel(),
+    params = Object.keys(n?.params || {}).filter(
+      (k) => typeof n.params[k] === 'number',
+    ),
+    chosen = $('#trackParam')?.value;
+  if (!params.includes(chosen)) chosen = params[0] || '';
+  let options = params
+      .map(
+        (k) =>
+          `<option value="${esc(k)}"${k === chosen ? ' selected' : ''}>${label(k)}</option>`,
+      )
+      .join(''),
+    rows = project.timeline.tracks
+      .map((tr, i) => {
+        let src = node(tr.nodeId);
+        return `<div class="row"><button data-act="sel:${esc(tr.nodeId)}" title="${src ? 'Seleccionar ' + esc(def(src).name) : 'Nodo eliminado'}">${src ? esc(def(src).name) : 'Nodo eliminado'} · ${label(tr.key)}</button><select data-curve="${i}" style="width:125px" aria-label="Curva de ${esc(label(tr.key))}">${opts(curves, tr.curve)}</select><div class="track grow" data-track="${i}" title="Clic para mover el tiempo · Doble clic para añadir un cuadro clave">${tr.keys
+          .map(
+            (k, j) =>
+              `<button class="key" aria-label="Cuadro clave ${j + 1}" title="${k.t.toFixed(2)} s · ${k.v}" style="left:${clamp((k.t / c.loopDuration) * 100, 0, 100)}%" data-act="editKey:${i}:${j}"></button>`,
+          )
+          .join('')}</div>${btn('delTrack:' + i, 'trash', 'Eliminar pista')}</div>`;
+      })
+      .join('');
   html(
     '#timeline',
-    `<div class="col"><div class="row">Duración (s)<input id="duration" style="width:75px" type="number" min="1" max="600" value="${c.loopDuration}"> BPM <input id="bpm" type="number" style="width:70px" value="${c.bpm}"><select id="trackParam" style="width:165px">${opts(
-      Object.keys(sel()?.params || {})
-        .filter((k) => typeof sel()?.params?.[k] === 'number')
-        .map(label),
-    )}</select>${btn('addkey', 'plus', 'Cuadro clave', 'border', 'Cuadro clave')}</div><div class="row">0 s<input type="range" id="seek" min="0" max="${c.loopDuration}" step="${1 / c.fps}" value="${time()}" style="--fill:0%">${c.loopDuration} s</div>${project.timeline.tracks.map((tr, i) => `<div class="row"><button data-act="sel:${tr.nodeId}">${def(node(tr.nodeId))?.name} · ${label(tr.key)}</button><select data-curve="${i}" style="width:125px">${opts(curves, tr.curve)}</select><div class="track grow">${tr.keys.map((k, j) => `<button class="key" title="${k.t.toFixed(2)} s · ${k.v}" style="left:${(k.t / c.loopDuration) * 100}%" data-act="editKey:${i}:${j}"></button>`).join('')}</div>${btn('delTrack:' + i, 'trash', 'Eliminar pista')}</div>`).join('')}</div>`,
+    `<div class="col"><div class="row"><span class="nowrap">Duración (s)</span><input id="duration" style="width:75px" type="number" min="1" max="600" value="${c.loopDuration}" aria-label="Duración de la composición en segundos"><span class="nowrap">BPM</span><input id="bpm" type="number" style="width:70px" value="${c.bpm}" aria-label="BPM"><select id="trackParam" style="width:165px" aria-label="Parámetro para nuevo cuadro clave"${params.length ? '' : ' disabled'}>${options || '<option value="">Sin parámetros numéricos</option>'}</select>${btn('addkey', 'plus', 'Añadir cuadro clave en el tiempo actual', 'border', 'Cuadro clave')}</div><div class="row"><span class="nowrap">0 s</span><input type="range" id="seek" min="0" max="${c.loopDuration}" step="${1 / c.fps}" value="${time()}" style="--fill:0%" aria-label="Tiempo"><span id="seekTime" class="nowrap">${time().toFixed(2)} s</span></div>${rows || '<small>Sin pistas. Elegí un parámetro numérico del nodo y pulsá «Cuadro clave» para animarlo.</small>'}</div>`,
   );
-  $('#seek').oninput = (e) => seek(round(+e.target.value * c.fps));
+  let setSeek = (t) => {
+    let v = clamp(t, 0, c.loopDuration);
+    $('#seek').value = v;
+    $('#seekTime').textContent = v.toFixed(2) + ' s';
+    $('#seek').style.setProperty('--fill', (100 * v) / c.loopDuration + '%');
+  };
+  setSeek(time());
+  $('#seek').oninput = (e) => {
+    seek(round(+e.target.value * c.fps));
+    setSeek(time());
+  };
   $('#duration').onchange = (e) => {
     push();
     let v = +e.target.value;
     c.loopDuration = Number.isFinite(v) ? clamp(v, 1, 600) : c.loopDuration;
-    for (let tr of project.timeline.tracks)
-      for (let k of tr.keys) k.t = Math.min(k.t, c.loopDuration);
+    project.timeline = normalizarTimeline(
+      project.timeline,
+      c.loopDuration,
+    );
     timeline();
     changed();
   };
@@ -4548,6 +5161,34 @@ function timeline() {
         changed();
       }),
   );
+  all('[data-track]').forEach((el) => {
+    let i = +el.dataset.track,
+      at = (e) => {
+        let r = el.getBoundingClientRect();
+        return clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1) * c.loopDuration;
+      };
+    el.onclick = (e) => {
+      if (e.target.closest('.key')) return;
+      seek(round(at(e) * c.fps));
+      setSeek(time());
+    };
+    el.ondblclick = (e) => {
+      if (e.target.closest('.key')) return;
+      let tr = project.timeline.tracks[i],
+        src = node(tr?.nodeId),
+        t = at(e);
+      if (!src || typeof src.params?.[tr.key] !== 'number') return;
+      push();
+      tr.keys = ponerClave(
+        tr.keys,
+        t,
+        valorBaseEnProyecto(src, tr.key, t),
+        c.loopDuration,
+      );
+      timeline();
+      changed();
+    };
+  });
 }
 function pref(k, v) {
   try {
@@ -4597,22 +5238,30 @@ async function initAudio() {
   } catch {}
 }
 function sound(k = 'ui_click') {
-  if (!sample || muted || (k === 'ui_tick' && now() - lastSoundTick < 55))
+  if (!sample || muted || !ac || (k === 'ui_tick' && now() - lastSoundTick < 55))
     return;
   if (k === 'ui_tick') lastSoundTick = now();
-  let src = ac.createBufferSource(),
-    gain = ac.createGain();
-  src.buffer = sample;
-  src.playbackRate.value =
-    (k === 'error_soft' ? 0.72 : 1) * (0.97 + 0.06 * hash(++soundNo));
-  gain.gain.value = sounds[k] ?? 0.65;
-  src.connect(gain);
-  gain.connect(master);
-  src.onended = () => {
-    src.disconnect();
-    gain.disconnect();
-  };
-  src.start();
+  try {
+    let src = ac.createBufferSource(),
+      gain = ac.createGain?.();
+    if (!src) return;
+    src.buffer = sample;
+    if (src.playbackRate)
+      src.playbackRate.value =
+        (k === 'error_soft' ? 0.72 : 1) * (0.97 + 0.06 * hash(++soundNo));
+    if (gain?.gain) gain.gain.value = sounds[k] ?? 0.65;
+    if (gain) {
+      src.connect(gain);
+      gain.connect(master);
+    } else src.connect(master);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        gain?.disconnect();
+      } catch {}
+    };
+    src.start();
+  } catch {}
 }
 function initGesture() {
   audioReady ??= initAudio();
@@ -4762,26 +5411,35 @@ function editorCurva(i, c) {
   let t = project.timeline.tracks[i],
     k = t.keys[c],
     a = t.keys[c - 1],
-    b = t.keys[c + 1],
-    min = Math.min(k.v, a?.v ?? k.v, b?.v ?? k.v),
+    b = t.keys[c + 1];
+  if (!k) return;
+  let min = Math.min(k.v, a?.v ?? k.v, b?.v ?? k.v),
     max = Math.max(k.v, a?.v ?? k.v, b?.v ?? k.v),
     span = max - min || 1,
     Y = (v) => 60 - ((v - min) / span) * 50,
-    curva = (fn, x0, x1) => {
+    curva = (k0, k1, x0, x1) => {
       let d = '';
       for (let s = 0; s <= 40; s++) {
         let u = s / 40,
-          x = x0 + (x1 - x0) * u,
-          y = Y(lerp(a?.v ?? k.v, k.v, fn(u)));
-        d += (s ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+          tt = lerp(k0.t, k1.t, u),
+          v = evaluarPista(
+            { keys: [k0, k1], curve: t.curve },
+            tt,
+            k0.v,
+          );
+        d +=
+          (s ? 'L' : 'M') +
+          (x0 + (x1 - x0) * u).toFixed(1) +
+          ' ' +
+          Y(v).toFixed(1);
       }
       return d;
     },
-    path = (a ? curva(ease, 10, 110) : '') + (b ? curva(ease, 110, 210) : '');
+    path = (a ? curva(a, k, 10, 110) : '') + (b ? curva(k, b, 110, 210) : '');
   modal(
-    'Cuadro clave · ' + t.key + ' · ' + k.t.toFixed(2) + ' s',
-    `<svg viewBox="0 0 220 70" style="width:100%;height:90px;background:var(--bg);border:1px solid var(--line)"><path d="${path}" fill="none" stroke="var(--mint)" stroke-width="1.5"/><circle cx="110" cy="${Y(k.v)}" r="3" fill="var(--mint)"/></svg><div class="row"><label class="field grow"><span>Valor</span><input id="keyval" type="number" step="any" value="${k.v}"></label>${btn('guardarKey:' + i + ':' + c, '', 'Guardar', 'primary')}${btn('borrarKey:' + i + ':' + c, 'trash', 'Borrar')}</div>`,
-    420,
+    'Cuadro clave · ' + label(t.key) + ' · ' + k.t.toFixed(2) + ' s',
+    `<svg viewBox="0 0 220 70" style="width:100%;height:90px;background:var(--bg);border:1px solid var(--line)"><path d="${path}" fill="none" stroke="var(--mint)" stroke-width="1.5"/><circle cx="110" cy="${Y(k.v).toFixed(1)}" r="3" fill="var(--mint)"/></svg><div class="row"><label class="field grow"><span>Tiempo (s)</span><input id="keytime" type="number" step="any" min="0" max="${duracion()}" value="${k.t}"></label><label class="field grow"><span>Valor</span><input id="keyval" type="number" step="any" value="${k.v}"></label></div><label class="field"><span>Curva de la pista</span><select id="keyCurve">${opts(curves, t.curve)}</select></label><div class="row end"><button data-act="borrarKey:${i}:${c}">${ic('trash')}Borrar</button><button class="primary" data-act="guardarKey:${i}:${c}">Guardar</button></div>`,
+    440,
   );
 }
 function exportMenu() {
@@ -4796,7 +5454,7 @@ function exportMenu() {
     html(
       '#exportOptions',
       (i < 3 ? field('Escala', 'factor', ['1×', '2×', '3×']) : '') +
-        ([0, 2, 3].includes(i) ? field('Transparente', 'trans') : '') +
+        ([0, 2, 3, 6].includes(i) ? field('Transparente', 'trans') : '') +
         ([1, 2].includes(i) ? field('Calidad (%)', 'quality', 95) : '') +
         (i === 3 ? field('Incluir trazos', 'paths') : '') +
         (i >= 4 && i <= 6
@@ -4807,9 +5465,9 @@ function exportMenu() {
             ) +
             field('Duración (s)', 'seconds', project.canvas.loopDuration) +
             (i === 6
-              ? field('Colores', 'colors', ['256', '128', '64']) +
+              ? field('Colores', 'colors', ['128', '256', '64']) +
                 field('Tramado Bayer', 'dither') +
-                field('Ancho máximo', 'gifW', 540)
+                field('Ancho máximo', 'gifW', 360)
               : field('Tasa (Mbps)', 'mbps', 8))
           : '') +
         (i === 8 ? field('Incluir recursos', 'pack') : ''),
@@ -4841,6 +5499,135 @@ async function portable(pack) {
     }
   return JSON.stringify(p, null, 2);
 }
+const codecsMp4 = [
+  'avc1.420033',
+  'avc1.420028',
+  'avc1.42001f',
+  'avc1.640033',
+  'avc1.640028',
+  'avc1.4d0028',
+];
+async function elegirCodecMp4(width, height, fps, bitrate) {
+  if (typeof VideoEncoder === 'undefined') return null;
+  for (let codec of codecsMp4) {
+    let config = {
+      codec,
+      width,
+      height,
+      bitrate,
+      framerate: fps,
+      avc: { format: 'avc' },
+    };
+    try {
+      let r = await VideoEncoder.isConfigSupported(config);
+      if (r?.supported) return r.config || config;
+    } catch {}
+  }
+  return null;
+}
+async function exportarMp4(c, fps, frames, bitrate, preparar, avanzar) {
+  let config = await elegirCodecMp4(c.width, c.height, fps, bitrate);
+  if (!config) return null;
+  let chunks = [],
+    avcC = null,
+    fallo = null,
+    encoder = new VideoEncoder({
+      output(chunk, meta) {
+        if (!avcC && meta?.decoderConfig?.description) {
+          let d = meta.decoderConfig.description,
+            u =
+              d instanceof ArrayBuffer
+                ? new Uint8Array(d.slice(0))
+                : d.buffer
+                  ? new Uint8Array(
+                      d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength),
+                    )
+                  : new Uint8Array(d);
+          if (u.length) avcC = u;
+        }
+        let data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        chunks.push({ data, type: chunk.type });
+      },
+      error(e) {
+        fallo = e;
+      },
+    });
+  try {
+    encoder.configure(config);
+    let keyEvery = Math.max(1, round(fps * 2)),
+      us = (x) => Math.max(1, round(x * 1e6));
+    for (let i = 0; i < frames; i++) {
+      await preparar(i);
+      if (fallo) throw fallo;
+      let vf = new VideoFrame(c, {
+        timestamp: us(i / fps),
+        duration: us(1 / fps),
+      });
+      encoder.encode(vf, { keyFrame: i % keyEvery === 0 });
+      vf.close();
+      avanzar?.(i);
+      if (encoder.encodeQueueSize > 6) await encoder.flush();
+      if (fallo) throw fallo;
+    }
+    await encoder.flush();
+    if (fallo) throw fallo;
+    if (!avcC) throw Error('El codificador H.264 no entregó la configuración avcC');
+    if (!chunks.length) throw Error('El codificador H.264 no produjo cuadros');
+    return new Blob(
+      [
+        construirMp4({
+          width: c.width,
+          height: c.height,
+          fps,
+          avcC,
+          samples: chunks,
+        }),
+      ],
+      { type: 'video/mp4' },
+    );
+  } finally {
+    try {
+      if (encoder.state !== 'closed') encoder.close();
+    } catch {}
+  }
+}
+async function grabarMediaRecorder(c, fps, frames, mime, bitrate, preparar, avanzar) {
+  let stream = c.captureStream(0),
+    pista = stream.getVideoTracks()[0],
+    chunks = [],
+    rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate }),
+    done = new Promise(
+      (ok, bad) => {
+        rec.onstop = () => ok(new Blob(chunks, { type: mime }));
+        rec.onerror = (e) => bad(e.error || Error('MediaRecorder falló'));
+      },
+    );
+  try {
+    rec.ondataavailable = (e) => {
+      if (e.data?.size) chunks.push(e.data);
+    };
+    rec.start();
+    let start = now(),
+      stopped = false;
+    for (let i = 0; i < frames; i++) {
+      await preparar(i);
+      pista.requestFrame();
+      avanzar?.(i);
+      await wait(Math.max(0, start + ((i + 1) * 1000) / fps - now()));
+    }
+    rec.stop();
+    stopped = true;
+    return await done;
+  } finally {
+    stream.getTracks().forEach((t) => t.stop());
+    if (!stopped && rec.state !== 'inactive') {
+      try {
+        rec.stop();
+      } catch {}
+    }
+  }
+}
 async function doExport() {
   if (exporting) return;
   let ext = $('#ext').value.toLowerCase(),
@@ -4848,11 +5635,11 @@ async function doExport() {
     old = frame,
     was = playing,
     blob,
-    stream;
+    outExt = ext;
   playing = false;
   exporting = true;
   let go = $('[data-act=doExport]');
-  go.disabled = true;
+  if (go) go.disabled = true;
   try {
     transparent = !!$('#trans')?.checked;
     render(true);
@@ -4875,74 +5662,118 @@ async function doExport() {
         frames = round(clamp(+$('#seconds').value, 1, 60) * fps),
         progress = $('#progress'),
         gif = ext === 'gif',
-        z = gif ? clamp(+$('#gifW').value, 64, W) / W : 1,
-        c = canvas(round(W * z), round(H * z)),
-        rec,
-        enc,
-        done,
-        pista,
-        chunks = [];
+        cw,
+        ch;
+      if (gif) {
+        let z = clamp(+$('#gifW').value, 64, W) / W;
+        cw = Math.max(1, round(W * z));
+        ch = Math.max(1, round(H * z));
+      } else {
+        // H.264 4:2:0 exige dimensiones pares; redondear abajo evita deformar.
+        cw = Math.max(2, W - (W & 1));
+        ch = Math.max(2, H - (H & 1));
+      }
+      let c = canvas(cw, ch),
+        enc = gif
+          ? new Gif(cw, ch, fps, +$('#colors').value, $('#dither').checked)
+          : null;
       progress.hidden = false;
+      progress.value = 0;
       project.canvas.fps = fps;
       cache.clear();
-      if (gif)
-        enc = new Gif(
-          c.width,
-          c.height,
-          fps,
-          +$('#colors').value,
-          $('#dither').checked,
-        );
-      else {
-        let mime = (
-          ext === 'mp4'
-            ? ['video/mp4;codecs=avc1', 'video/mp4']
-            : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
-        ).find((v) => window.MediaRecorder && MediaRecorder.isTypeSupported(v));
-        if (!mime)
-          throw Error('Códec no disponible. Pruebe otro formato de vídeo.');
-        stream = c.captureStream(0);
-        pista = stream.getVideoTracks()[0];
-        rec = new MediaRecorder(stream, {
-          mimeType: mime,
-          videoBitsPerSecond: clamp(+$('#mbps').value, 4, 24) * 1e6,
-        });
-        rec.ondataavailable = (e) => chunks.push(e.data);
-        done = new Promise(
-          (ok) => (rec.onstop = () => ok(new Blob(chunks, { type: mime }))),
-        );
-        rec.start();
-      }
-      let start = now();
-      for (let i = 0; i < frames; i++) {
-        if (!dialog.open) throw Error('Exportación cancelada');
-        frame = i;
-        render(i === 0);
-        ctx(c).drawImage(sheet, 0, 0, c.width, c.height);
-        if (gif) enc.frame(c);
-        else pista?.requestFrame();
-        progress.value = (i + 1) / frames;
-        $('#exportInfo').textContent = `Cuadro ${i + 1} de ${frames}`;
-        await wait(
-          gif ? 0 : Math.max(0, start + ((i + 1) * 1000) / fps - now()),
-        );
-      }
-      if (gif) blob = enc.blob();
-      else {
-        rec.stop();
-        blob = await done;
+      let preparar = async (i) => {
+          if (!dialog.open) throw Error('Exportación cancelada');
+          frame = i;
+          render(i === 0);
+          ctx(c).drawImage(sheet, 0, 0, cw, ch);
+        },
+        avanzar = (i) => {
+          progress.value = (i + 1) / frames;
+          $('#exportInfo').textContent = `Cuadro ${i + 1} de ${frames}`;
+        };
+      if (gif) {
+        for (let i = 0; i < frames; i++) {
+          await preparar(i);
+          enc.frame(c);
+          avanzar(i);
+        }
+        blob = enc.blob();
+      } else {
+        let bitrate = clamp(+$('#mbps').value, 4, 24) * 1e6,
+          listo = false,
+          mimes =
+            ext === 'mp4'
+              ? [
+                  'video/mp4;codecs=avc1.42E01E',
+                  'video/mp4;codecs=avc1.42001E',
+                  'video/mp4;codecs=avc1',
+                  'video/mp4;codecs=h264',
+                  'video/mp4',
+                ]
+              : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        if (ext === 'mp4') {
+          try {
+            let mp4 = await exportarMp4(
+              c,
+              fps,
+              frames,
+              bitrate,
+              preparar,
+              avanzar,
+            );
+            if (mp4) {
+              blob = mp4;
+              listo = true;
+            }
+          } catch (err) {
+            if (/cancelada/i.test(err?.message || '')) throw err;
+            if ($('#exportInfo'))
+              $('#exportInfo').textContent =
+                'MP4 directo no disponible; probando grabador…';
+            cache.clear();
+          }
+        }
+        if (!listo) {
+          let mime = mimes.find(
+            (v) => window.MediaRecorder && MediaRecorder.isTypeSupported(v),
+          );
+          if (!mime && ext === 'mp4') {
+            mime = [
+              'video/webm;codecs=vp9',
+              'video/webm;codecs=vp8',
+              'video/webm',
+            ].find(
+              (v) => window.MediaRecorder && MediaRecorder.isTypeSupported(v),
+            );
+            if (mime) outExt = 'webm';
+          }
+          if (!mime) throw Error('Códec no disponible. Pruebe GIF o WebM.');
+          blob = await grabarMediaRecorder(
+            c,
+            fps,
+            frames,
+            mime,
+            bitrate,
+            preparar,
+            avanzar,
+          );
+        }
       }
     }
     if (!blob) throw Error('No se pudo codificar el archivo');
-    download(blob, ext);
+    download(blob, outExt);
     sound('export_done');
+    let aviso = ext === 'mp4' && outExt !== 'mp4';
     close();
-    msg('Exportación terminada');
+    msg(
+      aviso
+        ? 'MP4 no disponible en este navegador; se guardó WebM'
+        : 'Exportación terminada',
+    );
   } catch (err) {
     if ($('#exportInfo')) $('#exportInfo').textContent = err.message;
     else msg(err.message);
   } finally {
-    stream?.getTracks().forEach((t) => t.stop());
     transparent = false;
     project.canvas.fps = rate;
     frame = old;
@@ -4950,7 +5781,7 @@ async function doExport() {
     cache.clear();
     dirty = true;
     exporting = false;
-    go.disabled = false;
+    if (go) go.disabled = false;
     lastFrame = now();
   }
 }
@@ -5676,6 +6507,31 @@ function removeSelected() {
     clearOverrides();
     return;
   }
+  if (graphSel.size) {
+    let ids = new Set(graphSel);
+    push();
+    project.graph.nodes = nodes().filter((v) => !ids.has(v.id));
+    project.graph.connections = edges().filter(
+      (e) => !ids.has(e.fromNode) && !ids.has(e.toNode),
+    );
+    for (let v of nodes())
+      if (v.links)
+        for (let k in v.links)
+          if (ids.has(linkSource(v.links[k]))) delete v.links[k];
+    project.timeline.tracks = project.timeline.tracks.filter(
+      (t) => !ids.has(t.nodeId),
+    );
+    for (let id of ids) cache.delete(id);
+    if (ids.has(project.graph.displayNodeId))
+      project.graph.displayNodeId = find(33)?.id || nodes().at(-1)?.id;
+    graphSel.clear();
+    wire = null;
+    selected = nodes()[0]?.id;
+    sound('node_disconnect');
+    refresh();
+    changed();
+    return;
+  }
   push();
   if (wire) {
     project.graph.connections = edges().filter((e) => e.id !== wire);
@@ -5691,7 +6547,8 @@ function removeSelected() {
     for (let e of targets)
       connect(prev, node(e.toNode), inputIndex(node(e.toNode), e), null, true);
     for (let v of nodes())
-      for (let k in v.links) if (v.links[k] === n.id) delete v.links[k];
+      for (let k in v.links)
+        if (linkSource(v.links[k]) === n.id) delete v.links[k];
     project.timeline.tracks = project.timeline.tracks.filter(
       (t) => t.nodeId !== n.id,
     );
@@ -5704,8 +6561,8 @@ function removeSelected() {
   refresh();
   changed();
 }
-function clearOverrides() {
-  if (confirm('¿Restablecer las modificaciones de caracteres?')) {
+async function clearOverrides() {
+  if (await confirmar('Restablecer caracteres', '¿Restablecer las modificaciones de caracteres?')) {
     push();
     if (selection.length)
       for (let j of selection) delete project.charOverrides[j];
@@ -5755,7 +6612,7 @@ async function act(a, b, c, d) {
       library(true);
       break;
     case 'newPreset': {
-      let name = prompt('Nombre del preset');
+      let name = await askText('Guardar preset', 'Nombre del preset', '', 'Guardar');
       if (name) {
         await store(1, 'put', {
           id: uid(),
@@ -5786,7 +6643,7 @@ async function act(a, b, c, d) {
         await navigator.clipboard.writeText(examplesExpr[i]);
         msg('Fórmula copiada');
       } catch {
-        prompt('Copiar fórmula', examplesExpr[i]);
+        await askText('Copiar fórmula', 'Fórmula', examplesExpr[i], 'Cerrar');
       }
       break;
     case 'doc':
@@ -5817,6 +6674,10 @@ async function act(a, b, c, d) {
     }
     case 'theme':
       document.documentElement.classList.toggle('light');
+      pref(
+        'theme',
+        document.documentElement.classList.contains('light') ? 'light' : 'dark',
+      );
       break;
     case 'audio':
       modal(
@@ -5895,12 +6756,145 @@ async function act(a, b, c, d) {
       history(false);
       break;
     case 'view':
-      view = b;
-      tab = b === 'Nodos' ? 'Operadores' : 'Pila';
+      view = 'Nodos';
+      tab = 'Operadores';
       bars();
       catalog();
       fitGraph();
       break;
+    case 'foldSec':
+      folded.has(b) ? folded.delete(b) : folded.add(b);
+      catalog();
+      inspect();
+      break;
+    case 'pixel':
+      pixelView = !pixelView;
+      $('#sheet').classList.toggle('pixel', pixelView);
+      bars();
+      dirty = true;
+      render(true);
+      break;
+    case 'fullCanvas':
+    case 'fullGraph':
+      toggleFull(a === 'fullCanvas' ? 'comp' : 'graph');
+      break;
+    case 'fullExit':
+      if (fullMode) toggleFull(fullMode);
+      break;
+    case 'mapParam': {
+      if (!n) break;
+      let sigs = nodes().filter(
+          (v) => v.id !== n.id && [...def(v).outputs].includes('S'),
+        ),
+        numeric = Object.keys(p).filter((k) => typeof p[k] === 'number');
+      if (!sigs.length || !numeric.length) {
+        msg('Hace falta un operador con salida de señal y un parámetro numérico');
+        break;
+      }
+      modal(
+        'Nuevo mapeo · ' + def(n).name,
+        camposFuenteParam(n) +
+          camposAjustesLink() +
+          `<div class="row end">${btn('close', '', 'Cancelar', 'border')}${btn('saveMap', '', 'Crear mapeo', 'primary')}</div>`,
+      );
+      break;
+    }
+    case 'editMap': {
+      if (!n) break;
+      let l = leerLink(n.links?.[b]);
+      if (!l) {
+        msg('Mapeo no encontrado');
+        break;
+      }
+      modal(
+        'Editar mapeo · ' + label(b) + ' · ' + def(n).name,
+        camposFuenteParam(n, b, l.source) +
+          camposAjustesLink(l) +
+          `<div class="row end">${btn('close', '', 'Cancelar', 'border')}${btn('saveMap:' + b, '', 'Guardar mapeo', 'primary')}</div>`,
+      );
+      break;
+    }
+    case 'saveMap': {
+      let oldKey = b || '',
+        target = n,
+        srcId = $('#mapSrc')?.value,
+        dst = $('#mapDst')?.value,
+        ajustes = leerAjustesLink();
+      close();
+      if (!target || !srcId || !dst || !ajustes) break;
+      push();
+      let prev = target.links ? copy(target.links) : null,
+        ok = aplicarLink(target, dst, { source: srcId, ...ajustes });
+      if (ok && oldKey && oldKey !== dst) delete target.links[oldKey];
+      if (!ok) {
+        if (prev) target.links = prev;
+        else delete target.links;
+        msg('Se rechazó el mapeo: formaría un ciclo');
+      } else {
+        if (!Object.keys(target.links || {}).length) delete target.links;
+        msg(
+          'Mapeo guardado: ' +
+            def(node(srcId)).name +
+            ' → ' +
+            label(dst),
+        );
+      }
+      changed();
+      inspect();
+      break;
+    }
+    case 'mapFromSignal': {
+      if (!n || !def(n).outputs.includes('S')) break;
+      let sourceNode = n,
+        targets = nodes().filter(
+          (v) =>
+            v.id !== sourceNode.id &&
+            Object.keys(v.params).some(
+              (k) => typeof v.params[k] === 'number',
+            ),
+        );
+      if (!targets.length) {
+        msg('No hay operadores con parámetros numéricos');
+        break;
+      }
+      modal(
+        'Mapear señal · ' + def(sourceNode).name,
+        `<small>Señal origen: <strong>${esc(def(sourceNode).name)}</strong></small>` +
+          `<label class="field"><span>Operador destino</span><select id="mapDstNode">${targets.map((v) => `<option value="${esc(v.id)}">${esc(def(v).name)}</option>`).join('')}</select></label>` +
+          '<label class="field"><span>Parámetro destino</span><select id="mapDstParam"></select></label>' +
+          camposAjustesLink() +
+          `<div class="row end">${btn('close', '', 'Cancelar', 'border')}${btn('addMapTo', '', 'Crear mapeo', 'primary')}</div>`,
+      );
+      let nodeSel = $('#mapDstNode'),
+        paramSel = $('#mapDstParam'),
+        fill = () => {
+          let t = node(nodeSel.value);
+          paramSel.innerHTML = t
+            ? Object.keys(t.params)
+                .filter((k) => typeof t.params[k] === 'number')
+                .map((k) => `<option value="${esc(k)}">${label(k)}</option>`)
+                .join('')
+            : '';
+        };
+      nodeSel.onchange = fill;
+      fill();
+      break;
+    }
+    case 'addMapTo': {
+      let src = n,
+        target = node($('#mapDstNode')?.value),
+        dst = $('#mapDstParam')?.value,
+        ajustes = leerAjustesLink();
+      close();
+      if (!src || !target || !dst || !ajustes) break;
+      push();
+      if (aplicarLink(target, dst, { source: src.id, ...ajustes }))
+        msg('Mapeo creado: ' + def(src).name + ' → ' + label(dst));
+      else msg('Se rechazó el mapeo: formaría un ciclo');
+      changed();
+      inspect();
+      break;
+    }
     case 'tab':
       tab = b;
       bars();
@@ -6085,6 +7079,33 @@ async function act(a, b, c, d) {
     case 'clear':
       clearOverrides();
       break;
+    case 'paramCopy':
+      if (p && b in p) {
+        paramClip = copy(p[b]);
+        close();
+        msg('Valor copiado');
+      } else msg('Este parámetro no se puede copiar');
+      break;
+    case 'paramPaste':
+      if (paramClip === undefined) msg('No hay valor copiado');
+      else if (p && b in p) {
+        close();
+        push();
+        setParam(b, copy(paramClip));
+        inspect();
+      }
+      break;
+    case 'paramReset':
+      if (p && b in p) {
+        let dv = defaults(idx(n))?.[b];
+        close();
+        if (dv !== undefined) {
+          push();
+          setParam(b, copy(dv));
+          inspect();
+        }
+      }
+      break;
     case 'extra':
       push();
       if (b === 'paradas') {
@@ -6130,13 +7151,13 @@ async function act(a, b, c, d) {
         msg('Seleccioná un nodo primero');
         break;
       }
-      let k = Object.keys(p).filter((k) => typeof p[k] === 'number')[
-        $('#trackParam').selectedIndex
-      ];
-      if (k) {
-        push();
-        keyframe(k);
-      } else msg('El nodo no tiene parámetros numéricos');
+      let k = $('#trackParam')?.value;
+      if (!k || typeof p[k] !== 'number') {
+        msg('El nodo no tiene parámetros numéricos');
+        break;
+      }
+      push();
+      keyframe(k);
       break;
     }
     case 'key':
@@ -6149,49 +7170,71 @@ async function act(a, b, c, d) {
       break;
     case 'guardarKey': {
       let t = project.timeline.tracks[i],
-        k = t.keys[c],
-        v = +$('#keyval').value;
-      if (!Number.isFinite(v)) return msg('Valor inválido');
+        k = t?.keys[c],
+        v = +$('#keyval').value,
+        nt = +$('#keytime').value;
+      if (!k) return close();
+      if (!Number.isFinite(v) || !Number.isFinite(nt))
+        return msg('Tiempo o valor inválido');
       push();
-      k.v = v;
+      let curve = $('#keyCurve')?.value;
+      if (curves.includes(curve)) t.curve = curve;
+      t.keys = ponerClave(
+        t.keys.filter((_, j) => j !== c),
+        clamp(nt, 0, duracion()),
+        v,
+        duracion(),
+      );
+      close();
       timeline();
       changed();
-      editorCurva(i, c);
       break;
     }
     case 'borrarKey': {
       let t = project.timeline.tracks[i];
+      if (!t) return close();
       push();
       t.keys.splice(c, 1);
+      limpiarPistasVacias();
       close();
       timeline();
       changed();
       break;
     }
     case 'delTrack':
+      close();
       push();
       project.timeline.tracks.splice(i, 1);
       timeline();
       changed();
       break;
-    case 'link':
+    case 'link': {
       close();
+      if (!n) break;
       push();
-      (n.links ??= {})[b] = c;
-      if (!order()) {
-        delete n.links[b];
-        msg('Se rechazó un ciclo');
+      let prev = n.links ? copy(n.links) : null;
+      if (aplicarLink(n, b, { source: c }))
+        msg('Mapeo creado: ' + def(node(c)).name + ' → ' + label(b));
+      else {
+        if (prev) n.links = prev;
+        else delete n.links;
+        msg('Se rechazó el mapeo: formaría un ciclo');
       }
       changed();
+      inspect();
       break;
+    }
     case 'unlink':
       close();
+      if (!n) break;
       push();
       if (n.links) delete n.links[b];
+      if (n.links && !Object.keys(n.links).length) delete n.links;
       project.midiBindings = project.midiBindings.filter(
-        (m) => m.nodeId !== selected || m.key !== b,
+        (m) => m.nodeId !== n.id || m.key !== b,
       );
       changed();
+      inspect();
       break;
     case 'learn':
       close();
@@ -6253,7 +7296,7 @@ async function act(a, b, c, d) {
     case 'rmImage': {
       let font = a === 'rmFont',
         id = font ? fonts[i] : [...images.keys()][i];
-      if (!confirm('¿Eliminar ' + id + '?')) break;
+      if (!(await confirmar('Eliminar recurso', '¿Eliminar ' + id + '?'))) break;
       if (font) {
         let f = custom.get(id);
         if (f) document.fonts.delete(f);
@@ -6293,16 +7336,51 @@ window.onkeydown = (e) => {
   if (stage || exporting) return;
   let k = e.key.toLowerCase(),
     ctrl = e.ctrlKey || e.metaKey;
+  if (
+    !dialog.open &&
+    (k === 'arrowleft' || k === 'arrowright') &&
+    e.target?.getAttribute?.('role') === 'tab'
+  ) {
+    let list = [...(e.target.closest('[role="tablist"]')?.querySelectorAll('[role="tab"]') || [])];
+    let idx = list.indexOf(e.target);
+    if (idx >= 0 && list.length > 1) {
+      e.preventDefault();
+      let next = list[(idx + (k === 'arrowright' ? 1 : -1) + list.length) % list.length];
+      next.focus();
+      next.click();
+      return;
+    }
+  }
   if (k === 'f1') {
     e.preventDefault();
     dialog.open ? close() : reference();
     return;
   }
-  if (dialog.open) return;
-  if (e.target.matches('input,textarea,select') && !ctrl) return;
+  if (dialog.open) {
+    if (k === 'enter' && modalOk) {
+      e.preventDefault();
+      modalOk();
+      return;
+    }
+    if (k === 'escape') {
+      e.preventDefault();
+      modalCancel ? modalCancel() : close();
+      return;
+    }
+    if (
+      (k === 'delete' || k === 'backspace') &&
+      dialogDelete &&
+      !e.target?.matches?.('input,textarea,select')
+    ) {
+      e.preventDefault();
+      dialogDelete();
+    }
+    return;
+  }
+  if (e.target?.matches?.('input,textarea,select') && !ctrl) return;
   let action;
   if (ctrl && (k === 'c' || k === 'v')) {
-    if (e.target.matches('input,textarea,select')) return;
+    if (e.target?.matches?.('input,textarea,select')) return;
     e.preventDefault();
     k === 'c' ? copiarSeleccion() : pegar();
     return;
@@ -6363,11 +7441,17 @@ window.onkeydown = (e) => {
     }
     return;
   } else if (k === 'escape') {
+    if (fullMode) {
+      toggleFull(fullMode);
+      return;
+    }
     let f = document.activeElement;
     selection = [];
+    graphSel.clear();
     wire = null;
     box = null;
     setTool('V');
+    graph();
     inspect();
     refocus(f);
     $('nav').classList.remove('open');
@@ -6413,9 +7497,11 @@ window.onkeyup = (e) => {
 let lastFrame = now(),
   actualFPS = 60,
   accum = 0,
-  lastForce = 0;
+  lastForce = 0,
+  warmed = false;
 function tick(ts) {
   requestAnimationFrame(tick);
+  if (dialog.open) return;
   if (exporting || (stage && project.projection.freeze)) return;
   let elapsed = ts - lastFrame;
   lastFrame = ts;
@@ -6440,6 +7526,11 @@ function tick(ts) {
   }
   try {
     render(dirty);
+    if (!playing && !warmed) {
+      // segundo pase en reposo: mide el coste real sin la textura de arranque
+      warmed = true;
+      render(false);
+    }
     if (tutorial) checkTutorial();
   } catch (err) {
     dirty = false;
@@ -6644,6 +7735,16 @@ if (stage) {
     fitGraph();
   };
 }
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement || !fullMode) return;
+  document.body.classList.remove('full-comp', 'full-graph');
+  fullMode = null;
+  fitGraph();
+  position();
+  bars();
+  dirty = true;
+});
+if (pref('theme') === 'light') document.documentElement.classList.add('light');
 channelInit();
 fontLoad();
 if ('serviceWorker' in navigator)
