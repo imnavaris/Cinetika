@@ -66,7 +66,7 @@ function history(back) {
 function load(p) {
   if (p !== session.project) flushSave();
   clearTimeout(session.auto);
-  if (!session.tutorial) resetTracks();
+  resetTracks();
   session.project = p;
   p.charOverrides =
     p.charOverrides &&

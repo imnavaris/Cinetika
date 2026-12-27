@@ -91,6 +91,27 @@ function buildOperatorProject(i) {
   return p;
 }
 
+function buildBenchmarkProject(glyphCount = 3000) {
+  const prev = session.project;
+  const p = blank('Benchmark · Física');
+  session.project = p;
+  try {
+    const mat = make(1, {
+      texto: 'TIPOGRAFÍA'.repeat(5),
+      columnas: 50,
+      filas: Math.ceil(glyphCount / 50),
+      tamaño: 17,
+      interlineado: 21,
+      peso: 700,
+    });
+    const phys = make(17, { colisiónGlifos: true, rigidezResortes: 50 }, [mat]);
+    finish(phys);
+  } finally {
+    session.project = prev;
+  }
+  return p;
+}
+
 function evaluateOperator(i) {
   return isolated(buildOperatorProject(i), () => {
     run(true);
@@ -199,7 +220,7 @@ function bindDiagnostics() {
         Object.keys(nodePresets).length === 50 &&
         totalPresets >= 150 &&
         presetCounts.every((n) => n >= 3) &&
-        titles.length === 24 &&
+        titles.length === 26 &&
         formulas.every(Boolean) &&
         references.every((r) => r.ok) &&
         operatorChecks.every((r) => r.ok) &&
@@ -222,13 +243,7 @@ function bindDiagnostics() {
       };
     },
     profile(glyphCount = 3000) {
-      return isolated(example(17), () => {
-        let p = find(1).params;
-        p.texto = 'TIPOGRAFÍA'.repeat(5);
-        p.columnas = 50;
-        p.filas = Math.ceil(glyphCount / 50);
-        p.tamaño = 17;
-        p.interlineado = 21;
+      return isolated(buildBenchmarkProject(glyphCount), () => {
         run(true);
         let out = [];
         for (let n of nodes()) {
@@ -243,13 +258,7 @@ function bindDiagnostics() {
       });
     },
     benchmark(glyphCount = 3000, frames = 60) {
-      return isolated(example(17), () => {
-        let p = find(1).params;
-        p.texto = 'TIPOGRAFÍA'.repeat(5);
-        p.columnas = 50;
-        p.filas = Math.ceil(glyphCount / 50);
-        p.tamaño = 17;
-        p.interlineado = 21;
+      return isolated(buildBenchmarkProject(glyphCount), () => {
         let times = [];
         for (session.frame = 0; session.frame < frames; session.frame++) {
           let a = now();

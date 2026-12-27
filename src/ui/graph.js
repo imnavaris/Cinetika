@@ -36,10 +36,14 @@ const FAM_FALLBACK = {
   OUT: '#f472b6',
 };
 
-const signature = (n) =>
-  [def(n).inputs, def(n).outputs]
-    .map((s) => [...s].map((k) => ptype[k]).join(' + ') || '∅')
-    .join(' → ');
+const signature = (n) => {
+  const ins = [...def(n).inputs].map((k) => ptype[k]);
+  const outs = [...def(n).outputs].map((k) => ptype[k]);
+  if (!ins.length && !outs.length) return 'Anotación visual';
+  if (!ins.length) return 'Genera: ' + outs.join(' + ');
+  if (!outs.length) return 'Recibe: ' + ins.join(' + ');
+  return ins.join(' + ') + ' → ' + outs.join(' + ');
+};
 
 function graph() {
   html(

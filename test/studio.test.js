@@ -137,7 +137,7 @@ test('Cada operador tiene un símbolo propio y una guía para cada campo', () =>
   }
 });
 
-test('Todos los 50 operadores tienen al menos 3 presets curados y válidos', () => {
+test('Todos los 50 operadores tienen al menos 3 presets válidos', () => {
   assert.equal(Object.keys(nodePresets).length, 50);
   for (let i = 0; i < 50; i++) {
     const list = presetsFor(i);
@@ -181,14 +181,73 @@ test('Todos los 50 operadores tienen al menos 3 presets curados y válidos', () 
   }
 });
 
-test('examples.js ofrece blankProject y 24 plantillas válidas; encyclopedia.js cubre 50 operadores', async () => {
+test('examples.js ofrece blankProject y 26 plantillas animadas válidas; encyclopedia.js cubre 50 operadores', async () => {
   const prevLoc = globalThis.location;
   const prevDoc = globalThis.document;
+  const makeMockCtx = (c) => ({
+    canvas: c,
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+    globalAlpha: 1,
+    globalCompositeOperation: 'source-over',
+    filter: 'none',
+    fillStyle: '#000',
+    strokeStyle: '#000',
+    lineWidth: 1,
+    font: '16px Archivo',
+    textAlign: 'center',
+    textBaseline: 'middle',
+    save() {},
+    restore() {},
+    scale() {},
+    translate() {},
+    rotate() {},
+    setTransform() {},
+    resetTransform() {},
+    transform() {},
+    clearRect() {},
+    fillRect() {},
+    strokeRect() {},
+    rect() {},
+    clip() {},
+    drawImage() {},
+    fillText() {},
+    strokeText() {},
+    measureText: (t) => ({ width: String(t).length * 8 }),
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    bezierCurveTo() {},
+    quadraticCurveTo() {},
+    stroke() {},
+    arc() {},
+    ellipse() {},
+    fill() {},
+    setLineDash() {},
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    createPattern: () => ({}),
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData() {},
+    getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+  });
   globalThis.location ??= { hash: '', search: '' };
   globalThis.document ??= {
     getElementById: () => null,
     querySelector: () => ({ classList: { add() {}, remove() {} } }),
-    createElement: () => ({ style: {}, classList: { add() {}, remove() {} } }),
+    createElement: () => {
+      const el = {
+        width: 100,
+        height: 100,
+        style: {},
+        classList: { add() {}, remove() {} },
+        getContext() {
+          return (this._c ??= makeMockCtx(this));
+        },
+      };
+      return el;
+    },
   };
   try {
     const { titles, example, blankProject } = await import(
@@ -197,6 +256,8 @@ test('examples.js ofrece blankProject y 24 plantillas válidas; encyclopedia.js 
     const { descriptions, examplesExpr } = await import(
       '../src/ui/encyclopedia.js'
     );
+    const { session } = await import('../src/session.js');
+    const { run } = await import('../src/engine/render.js');
     assert.equal(descriptions.length, 50);
     for (const d of descriptions) assert(d.length > 30);
     for (const s of examplesExpr) assert.equal(typeof compile(s), 'function');
@@ -205,14 +266,74 @@ test('examples.js ofrece blankProject y 24 plantillas válidas; encyclopedia.js 
     assert.equal(blank.title, 'Nuevo');
     assert(validProject(blank));
 
-    assert.equal(titles.length, 24);
+    assert.equal(titles.length, 26);
     const usedNewTypes = new Set();
-    for (let j = 0; j < 24; j++) {
+    const snapshotState = (p) => {
+      const g = session.finalG;
+      const gHash =
+        g && g.count
+          ? [
+              g.count,
+              Math.round((g.x[0] || 0) * 100),
+              Math.round((g.y[0] || 0) * 100),
+              Math.round((g.rot[0] || 0) * 1000),
+              Math.round((g.size[0] || 0) * 100),
+              Math.round((g.scaleX[0] || 0) * 1000),
+              Math.round((g.scaleY[0] || 0) * 1000),
+              Math.round((g.alpha[0] || 0) * 1000),
+              g.char(0),
+              Math.round((g.x[Math.min(5, g.count - 1)] || 0) * 100),
+              Math.round((g.y[Math.min(5, g.count - 1)] || 0) * 100),
+            ].join('|')
+          : '0';
+      const dynHash = p.graph.nodes
+        .map((n) => {
+          const c = session.cache.get(n.id);
+          const s = typeof c?.S === 'number' ? c.S.toFixed(4) : '';
+          const f =
+            c?.F?.data?.length > 16
+              ? (c.F.data[0] + c.F.data[16] + c.F.data[32]).toFixed(4)
+              : '';
+          const pt = c?.P?.[0]?.[0]
+            ? `${Math.round(c.P[0][0][0] * 10)},${Math.round(c.P[0][0][1] * 10)}`
+            : '';
+          const gg =
+            c?.G?.count > 0
+              ? `${c.G.count}:${Math.round((c.G.x[0] || 0) * 100)}:${Math.round((c.G.y[0] || 0) * 100)}:${Math.round((c.G.rot[0] || 0) * 1000)}:${Math.round((c.G.scaleX[0] || 0) * 1000)}:${c.G.char(0)}`
+              : '';
+          return [s, f, pt, gg].join(':');
+        })
+        .join(';');
+      return gHash + '##' + dynHash;
+    };
+
+    for (let j = 0; j < 26; j++) {
       const p = example(j);
       assert(validProject(p), `ejemplo ${j} inválido`);
       for (const n of p.graph.nodes) {
         if (types.indexOf(n.type) >= 36) usedNewTypes.add(n.type);
       }
+      // Verificar que cada demo es genuinamente animado (cambia entre cuadro 0 y cuadro 25)
+      session.project = p;
+      session.cache = new Map();
+      session.preview = true;
+      session.frame = 0;
+      run(true);
+      const s0 = snapshotState(p);
+      let moved = false;
+      for (let f = 1; f <= 25; f++) {
+        session.frame = f;
+        run(false);
+        if (snapshotState(p) !== s0) {
+          moved = true;
+          break;
+        }
+      }
+      assert.equal(
+        moved,
+        true,
+        `El demo ${j} (${titles[j]}) es estático; todos los demos deben estar animados`,
+      );
     }
     for (let i = 36; i < 50; i++) {
       assert(usedNewTypes.has(types[i]), `operador ${types[i]} sin plantilla`);

@@ -339,9 +339,13 @@ async function runQa() {
       `,
     });
 
+    const logStep = (msg) => {
+      if (process.env.QA_VERBOSE) console.error('[qa]', msg);
+    };
     await setViewport(1600, 900, false);
     await cdp('Page.navigate', { url: appUrl });
     await waitForBoot();
+    logStep('booted');
     await sleep(150);
 
     // 1. Arranque y reproducción
@@ -696,6 +700,48 @@ async function runQa() {
     );
     await checkLayoutAndDesign('dialog:Enciclopedia');
     screenshots.push(await screenshot('encyclopedia.png'));
+    // Verificar vista de operador del Manual: sin ∅ → ∅, sin "curados", presets clicables con color e imagen
+    await clickCenter('#refList [data-act="doc:0"]');
+    await waitFor(
+      `document.querySelector('.doc-hero') !== null && document.querySelectorAll('.doc-preset').length >= 3`,
+      5000,
+      'doc operador 0 en Manual',
+    );
+    await waitFor(
+      `document.querySelector('#docPreviewWrap img') !== null`,
+      5000,
+      'imagen de vista previa en Manual',
+    );
+    const manualCheck = await evalJs(`
+      const txt = document.querySelector('dialog.encyclopedia #content')?.textContent || '';
+      const img = document.querySelector('#docPreviewWrap img');
+      return {
+        hasEmptyArrow: txt.includes('∅'),
+        hasCurados: /curados/i.test(txt),
+        presetCount: document.querySelectorAll('.doc-preset').length,
+        hasPreviewImg: Boolean(img && img.src.startsWith('data:image/png')),
+      };
+    `);
+    assert.equal(
+      manualCheck.hasEmptyArrow,
+      false,
+      'El manual no debe mostrar ∅',
+    );
+    assert.equal(
+      manualCheck.hasCurados,
+      false,
+      'El manual no debe decir curados',
+    );
+    assert.ok(
+      manualCheck.presetCount >= 3,
+      'El manual debe mostrar presets clicables',
+    );
+    assert.equal(
+      manualCheck.hasPreviewImg,
+      true,
+      'El manual debe renderizar vista previa',
+    );
+    screenshots.push(await screenshot('manual-doc.png'));
     await clickCenter('dialog [data-act="close"]');
 
     await evalJs(`
@@ -710,6 +756,7 @@ async function runQa() {
     await checkLayoutAndDesign('dialog:Proyección');
     await clickCenter('dialog [data-act="close"]');
 
+    logStep('dialogs-done');
     // 3. Persistencia y preferencias tras recarga
     await clickCenter('#rail [data-act="theme"]');
     await waitFor(`document.querySelector('#appearanceSize') !== null`);
@@ -770,6 +817,7 @@ async function runQa() {
     assert.equal(persisted.tx, 77, 'parámetro tx del nodo no persistió');
     assert.equal(persisted.rot, 19, 'parámetro rotación del nodo no persistió');
 
+    logStep('persistence-done');
     // 4. Evaluación de los 50 operadores y 150+ presets en el navegador
     const diagReport = await evalJs(`
       const diag = window.__ETN_DIAG__.runSmokeTests();
@@ -838,17 +886,19 @@ async function runQa() {
     assert.equal(diagReport.operators, 50);
     assert.ok(diagReport.presets >= 150);
     assert.ok(diagReport.tutorials >= 100);
-    assert.equal(diagReport.examples, 24);
+    assert.equal(diagReport.examples, 26);
     assert.deepEqual(
       diagReport.presetFailures,
       [],
       `Presets con error: ${JSON.stringify(diagReport.presetFailures)}`,
     );
 
+    logStep('diag-done');
     // 5. Todos los 100 tutoriales interactivos paso a paso
     const tutFailures = [];
     let totalStepsChecked = 0;
     for (let i = 0; i < 50; i++) {
+      logStep('tut:' + i);
       const res = await evalJs(`
         const { tutorials, lab } = await import('/src/editor/tutorial.js');
         const { session } = await import('/src/session.js');
@@ -948,6 +998,7 @@ async function runQa() {
       `Fallos en tutoriales: ${JSON.stringify(tutFailures.slice(0, 5))}`,
     );
 
+    logStep('tutorials-done');
     // Captura de tutorial.png con un tutorial abierto en una página limpia
     await reloadPage();
     await evalJs(`
@@ -958,6 +1009,35 @@ async function runQa() {
       `document.querySelector('#tutorial:not(.hide)') && document.querySelector('.target')`,
       4000,
       'tutorial visible para captura',
+    );
+    const tutUiCheck = await evalJs(`
+      const el = document.querySelector('#tutorial');
+      return {
+        counter: el?.querySelector('.tut-counter')?.textContent?.trim() || '',
+        hasPrev: Boolean(el?.querySelector('[data-tutorial-prev]')),
+        hasPause: Boolean(el?.querySelector('[data-act="tutorialPlay"]')),
+        hasOmitir: (el?.textContent || '').includes('Omitir'),
+      };
+    `);
+    assert.equal(
+      tutUiCheck.counter,
+      '1/3',
+      'El tutorial debe mostrar paso 1/3',
+    );
+    assert.equal(
+      tutUiCheck.hasPrev,
+      true,
+      'El tutorial debe tener botón Anterior',
+    );
+    assert.equal(
+      tutUiCheck.hasPause,
+      false,
+      'El tutorial no debe tener botón Pausa',
+    );
+    assert.equal(
+      tutUiCheck.hasOmitir,
+      false,
+      'El tutorial no debe tener botón Omitir',
     );
     await checkLayoutAndDesign('tutorial:0:0');
     screenshots.push(await screenshot('tutorial.png'));

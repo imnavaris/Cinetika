@@ -29,7 +29,8 @@ import { aplicarLink } from '../ui/mapping.js';
 import { leerLink } from '../automatizacion.js';
 import { bars } from '../ui/toolbar.js';
 import { fitGraph, wires } from '../ui/graph.js';
-import { overlay } from '../ui/canvas.js';
+import { overlay, render } from '../ui/canvas.js';
+import { resetTracks } from '../components/timeline.js';
 
 function paramEquals(a, b) {
   if (typeof a === 'number' && typeof b === 'number')
@@ -1928,41 +1929,65 @@ function buildContext(s) {
   };
 }
 
-function lab(i, variant = 0) {
-  const variants = tutorialVariants(i);
-  if (!variants.length) return;
-  const vIndex = clamp(Math.floor(+variant || 0), 0, variants.length - 1);
-  const variantObj = variants[vIndex];
-  if (typeof document !== 'undefined') close();
-  if (!session.tutorial) flushSave();
-  const restore = session.tutorial?.restore || {
-    undo: undo.slice(),
-    redo: redo.slice(),
-    history: historiaT.slice(),
-    frame: session.frame,
-    selected: session.selected,
-    playing: session.playing,
-    gx: session.gx,
-    gy: session.gy,
-    gz: session.gz,
-    zoom: session.zoom,
-    panX: session.panX,
-    panY: session.panY,
-    tab: session.tab,
+function captureStepState(s) {
+  return {
+    project: copy(session.project),
+    tool: session.tool,
     right: session.right,
     bottom: session.bottom,
+    playing: Boolean(session.playing),
+    guide: Boolean(session.guide),
+    selection: session.selection.slice(),
+    _forcePulsed: Boolean(s?._forcePulsed),
   };
-  const snapshot = session.tutorial?.snapshot || copy(session.project);
-  const old = session.project;
+}
+
+function restoreStepState(s, snap) {
+  if (!s || !snap) return;
+  s._applying = true;
+  try {
+    all('.target').forEach((el) => el.classList.remove('target'));
+    resetTracks();
+    session.project = copy(snap.project);
+    session.cache.clear();
+    session.selection = Array.isArray(snap.selection)
+      ? snap.selection.slice()
+      : [];
+    session.graphSel.clear();
+    session.wire = null;
+    session.selected = node(s.id) ? s.id : nodes()[0]?.id;
+    session.tool = snap.tool || 'V';
+    session.right = snap.right || 'Parámetros';
+    session.bottom = snap.bottom || 'Grafo nodal';
+    session.guide = Boolean(snap.guide);
+    s._forcePulsed = Boolean(snap._forcePulsed);
+    session.dirty = true;
+    refresh();
+    overlay();
+    render(true);
+    play(Boolean(snap.playing));
+  } finally {
+    s._applying = false;
+  }
+}
+
+function buildOperatorSnippet(
+  i,
+  paramOverrides = {},
+  variantObj = null,
+  vIndex = 0,
+) {
+  const prev = session.project;
   session.project = blank('Tutorial · ' + names[i]);
   const a = [];
   let n;
   let out;
-  const p = { ...(variantObj.initialParams || {}) };
-  if (i === 1 && !variantObj.initialParams && vIndex === 0)
+  const p = { ...(variantObj?.initialParams || {}), ...copy(paramOverrides) };
+  if (variantObj && i === 1 && !variantObj.initialParams && vIndex === 0)
     Object.assign(p, { filas: 15, alineación: 'izquierda' });
-  if (i === 7 && !variantObj.initialParams && vIndex === 0) p.radioInicio = 130;
-  if (i === 6 && vIndex === 0)
+  if (variantObj && i === 7 && !variantObj.initialParams && vIndex === 0)
+    p.radioInicio = 130;
+  if (variantObj && i === 6 && vIndex === 0)
     Object.assign(p, {
       rama: [],
       puntosControl: [
@@ -1990,7 +2015,7 @@ function lab(i, variant = 0) {
             texto: j ? 'FORMA' : 'TEXTO',
             tamaño: 154,
             peso: 800,
-            color: j ? '#ed4646' : '#214dc8',
+            color: j ? '#e01e00' : '#001aff',
           });
     if (k === 'P')
       a[j] =
@@ -2015,22 +2040,25 @@ function lab(i, variant = 0) {
     if (k === 'S') a[j] = make(27, j ? { amplitud: 0.5, offset: 0.25 } : {});
   }
 
-  const wiredInputs = [8, 21].includes(i)
-    ? vIndex === 0
-      ? []
-      : a
-    : i === 16 && vIndex === 0
-      ? [a[0]]
-      : a;
+  const wiredInputs =
+    variantObj && [8, 21].includes(i)
+      ? vIndex === 0
+        ? []
+        : a
+      : variantObj && i === 16 && vIndex === 0
+        ? [a[0]]
+        : a;
   n = make(i, p, wiredInputs);
 
   if (i === 10)
     out = make(8, {}, [
       make(0, { texto: 'CONTORNO ', repetir: true, copias: 100 }),
+      ...(variantObj ? [] : [n]),
     ]);
   if (i === 27)
     out = make(26, { y: 'y + sig * 200' }, [
       make(0, { texto: 'SEÑAL', tamaño: 130 }),
+      ...(variantObj ? [] : [n]),
     ]);
   if ([47, 48].includes(i))
     out = make(26, { y: 'y + sig * 180' }, [
@@ -2041,8 +2069,8 @@ function lab(i, variant = 0) {
     out = make(
       38,
       {
-        colorRelleno: '#15171a',
-        colorTrazo: '#60e4cc',
+        colorRelleno: '#111115',
+        colorTrazo: '#001aff',
         grosorTrazo: 5,
         cerrar: true,
       },
@@ -2062,10 +2090,10 @@ function lab(i, variant = 0) {
     sig: a.find((v) => v && def(v).outputs.includes('S'))?.id || null,
   };
 
-  if (variantObj.setup) variantObj.setup(ctx);
+  if (variantObj?.setup) variantObj.setup(ctx);
 
   if (session.project.graph.displayNodeId) {
-    // setup() ya configuró la salida en pantalla (p. ej. lab(29, 1) con finish(dst))
+    // setup() ya configuró la salida en pantalla
   } else if (i === 33 || i === 34) {
     session.project.graph.displayNodeId = n.id;
     layout();
@@ -2081,27 +2109,102 @@ function lab(i, variant = 0) {
     layout();
   }
 
-  const labProject = session.project;
-  session.project = old;
+  const built = session.project;
+  session.project = prev;
+  return { project: built, ctx };
+}
+
+function lab(i, variant = 0) {
+  const variants = tutorialVariants(i);
+  if (!variants.length) return;
+  const vIndex = clamp(Math.floor(+variant || 0), 0, variants.length - 1);
+  const variantObj = variants[vIndex];
+  if (typeof document !== 'undefined') {
+    close();
+    all('.target').forEach((el) => el.classList.remove('target'));
+  }
+  if (!session.tutorial) flushSave();
+
+  // Desmontaje limpio del tutorial anterior para evitar estados o selecciones pegadas
+  resetTracks();
+  session.selection = [];
+  session.graphSel.clear();
+  session.wire = null;
+  session.guide = false;
+  session.right = 'Parámetros';
+  session.bottom = 'Grafo nodal';
+  session.tool = 'V';
+
+  const { project: labProject, ctx } = buildOperatorSnippet(
+    i,
+    {},
+    variantObj,
+    vIndex,
+  );
+
   session.tutorial = {
-    snapshot,
-    restore,
     i,
     variant: vIndex,
-    id: n.id,
+    id: ctx.id,
     a: ctx.a,
     out: ctx.out,
     sig: ctx.sig,
     steps: variantObj.steps,
     step: 0,
+    stepSnapshots: [],
     userMoved: false,
-    _applying: false,
+    _applying: true,
     _forcePulsed: false,
+    _holdAuto: false,
   };
-  load(labProject);
-  selectNode(n.id);
-  play(!variantObj.startPaused);
+  try {
+    load(labProject);
+    selectNode(ctx.id);
+    play(!variantObj.startPaused);
+    session.tutorial.stepSnapshots[0] = captureStepState(session.tutorial);
+  } finally {
+    session.tutorial._applying = false;
+  }
   showStep();
+}
+
+function prevTutorialStep() {
+  const s = session.tutorial;
+  if (!s || s.step <= 0) return;
+  const targetIdx = s.step - 1;
+  s.step = targetIdx;
+  s.userMoved = false;
+  const snap = s.stepSnapshots?.[targetIdx];
+  if (snap) {
+    restoreStepState(s, snap);
+  }
+  const info = stepInfo();
+  s._holdAuto = Boolean(info?.[1]);
+  showStep();
+}
+
+function nextTutorialStep() {
+  const s = session.tutorial;
+  if (!s || s.step >= s.steps.length) return;
+  if (!s.stepSnapshots[s.step]) s.stepSnapshots[s.step] = captureStepState(s);
+  s.step = Math.min(s.steps.length, s.step + 1);
+  if (!s.stepSnapshots[s.step]) s.stepSnapshots[s.step] = captureStepState(s);
+  s.userMoved = false;
+  s._holdAuto = false;
+  showStep();
+}
+
+function closeTutorial() {
+  if (!session.tutorial) return;
+  session.tutorialState = null;
+  session.tutorial = null;
+  if (typeof document !== 'undefined') {
+    show('#tutorial', false);
+    all('.target').forEach((el) => el.classList.remove('target'));
+    bars();
+    overlay();
+    render(true);
+  }
 }
 
 function stepInfo() {
@@ -2111,7 +2214,10 @@ function stepInfo() {
   const ctx = buildContext(s);
   if (!ctx.node) return;
   const wrappedApply = () => {
+    if (!s.stepSnapshots) s.stepSnapshots = [];
+    if (!s.stepSnapshots[s.step]) s.stepSnapshots[s.step] = captureStepState(s);
     s._applying = true;
+    s._holdAuto = false;
     try {
       stepObj.apply(ctx);
     } finally {
@@ -2243,40 +2349,33 @@ function showStep() {
   }
 
   show('#tutorial', true);
+  const total = s.steps.length;
+  const shownNum = Math.min(s.step + 1, total);
+  const counter = `${shownNum}/${total}`;
   const tabsHtml = `<div class="tutorial-tabs row" role="tablist" aria-label="Recorridos del operador">${variants
     .map(
       (v, idx) =>
         `<button type="button" role="tab" aria-selected="${idx === s.variant}" class="${idx === s.variant ? 'selected' : ''}" data-variant="${idx}">${esc(v.shortTitle || 'Tutorial ' + (idx + 1))}</button>`,
     )
     .join('')}</div>`;
-  const stepMeta = stepObj
-    ? `Paso ${s.step + 1} de ${s.steps.length} · ${esc(stepObj.title)}`
-    : `Tutorial completado · ${esc(variantObj?.title || '')}`;
+  const stepHeading = stepObj
+    ? esc(stepObj.title)
+    : `Completado · ${esc(variantObj?.shortTitle || variantObj?.title || '')}`;
   const stepDesc = stepObj
     ? stepObj.label
-    : 'Se verificaron todos los pasos del recorrido.';
+    : 'Todos los pasos quedaron listos. Podés seguir editando este lienzo o cambiar de recorrido.';
+  const prevBtnHtml = `<button type="button" class="border" data-tutorial-prev${s.step === 0 ? ' disabled' : ''}>Anterior</button>`;
   const actionsHtml = stepObj
-    ? btn('step', '', 'Aplicar paso', 'primary') +
-      `<button type="button" class="border" data-tutorial-next>Siguiente</button>` +
-      btn(
-        'tutorialPlay',
-        session.playing ? 'pause' : 'play',
-        session.playing ? 'Pausar' : 'Reproducir',
-        'border',
-      ) +
-      btn('return', '', 'Omitir', 'border')
-    : `<button type="button" class="border" data-tutorial-restart>Repetir</button>` +
-      btn(
-        'tutorialPlay',
-        session.playing ? 'pause' : 'play',
-        session.playing ? 'Pausar' : 'Reproducir',
-        'border',
-      ) +
-      btn('return', '', 'Volver al proyecto', 'primary');
+    ? prevBtnHtml +
+      btn('step', '', 'Aplicar paso', 'primary') +
+      `<button type="button" class="border" data-tutorial-next>Siguiente</button>`
+    : prevBtnHtml +
+      `<button type="button" class="border" data-tutorial-restart>Repetir</button>` +
+      btn('return', '', 'Cerrar', 'primary');
 
   html(
     '#tutorial',
-    `<h2>${esc(names[s.i])}</h2>${tabsHtml}<small>${stepMeta}</small><p>${esc(stepDesc)}</p><div class="row">${actionsHtml}</div>`,
+    `<div class="tut-head"><h2 class="cut">${esc(names[s.i])}</h2><span class="tut-counter" aria-label="Paso ${counter}">${counter}</span><button type="button" class="ico" data-act="return" aria-label="Cerrar tutorial" title="Cerrar tutorial">✕</button></div><div class="tut-body">${tabsHtml}<span class="tut-step-title">${stepHeading}</span><p>${esc(stepDesc)}</p><div class="tut-actions">${actionsHtml}</div></div>`,
   );
 
   for (const b of all('#tutorial [data-variant]')) {
@@ -2285,13 +2384,18 @@ function showStep() {
       lab(s.i, +b.dataset.variant);
     };
   }
+  const prevBtn = $('#tutorial [data-tutorial-prev]');
+  if (prevBtn) {
+    prevBtn.onclick = () => {
+      sound();
+      prevTutorialStep();
+    };
+  }
   const nextBtn = $('#tutorial [data-tutorial-next]');
   if (nextBtn) {
     nextBtn.onclick = () => {
       sound();
-      s.step = Math.min(s.steps.length, s.step + 1);
-      s.userMoved = false;
-      showStep();
+      nextTutorialStep();
     };
   }
   const restartBtn = $('#tutorial [data-tutorial-restart]');
@@ -2305,9 +2409,10 @@ function showStep() {
   const tutEl = $('#tutorial');
   if (tutEl && !s.userMoved) positionTutorial(tutEl, targetEl);
 
-  const headEl = $('#tutorial h2');
+  const headEl = $('#tutorial .tut-head');
   if (headEl) {
     headEl.onpointerdown = (e) => {
+      if (e.target.closest('button')) return;
       const a = $('#tutorial'),
         l = a.offsetLeft,
         t = a.offsetTop;
@@ -2326,10 +2431,12 @@ function showStep() {
 
 function checkTutorial() {
   const s = session.tutorial;
-  if (!s || s._applying) return;
+  if (!s || s._applying || s._holdAuto) return;
   const info = stepInfo();
   if (info?.[1]) {
     s.step++;
+    if (!s.stepSnapshots) s.stepSnapshots = [];
+    s.stepSnapshots[s.step] = captureStepState(s);
     s.userMoved = false;
     sound('save_ok');
     showStep();
@@ -2344,4 +2451,8 @@ export {
   showStep,
   stepInfo,
   labSteps,
+  prevTutorialStep,
+  nextTutorialStep,
+  closeTutorial,
+  buildOperatorSnippet,
 };

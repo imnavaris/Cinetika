@@ -912,6 +912,7 @@ function evaluate(n, c, p, A, t, W, H) {
         doThresh = !!(p.umbralBinario || p.ditheringBayer),
         dither = !!p.ditheringBayer,
         nivel = p.nivel;
+      const nivelInt = nivel * 765;
       if (doChroma) {
         if (!session.scratch32 || session.scratch32.length < v.length)
           session.scratch32 = new Uint8ClampedArray(v.length);
@@ -935,9 +936,10 @@ function evaluate(n, c, p, A, t, W, H) {
               r = orig[(rRow + rx) << 2],
               bCh = orig[((bRow + bx) << 2) + 2];
             if (doThresh) {
-              const z = (r + v[p4 + 1] + bCh) / 765,
-                th = dither ? bayer[(x & 3) + bayerRow] / 16 : nivel,
-                bin = z > th ? 255 : 0;
+              const th = dither
+                  ? bayer[(x & 3) + bayerRow] * 47.8125
+                  : nivelInt,
+                bin = r + v[p4 + 1] + bCh > th ? 255 : 0;
               v[p4] = v[p4 + 1] = v[p4 + 2] = bin;
             } else {
               v[p4] = r;
@@ -951,9 +953,8 @@ function evaluate(n, c, p, A, t, W, H) {
             bayerRow = (y & 3) << 2;
           for (let x = 0; x < RW; x++) {
             const p4 = (row + x) << 2,
-              z = (v[p4] + v[p4 + 1] + v[p4 + 2]) / 765,
-              th = dither ? bayer[(x & 3) + bayerRow] / 16 : nivel,
-              bin = z > th ? 255 : 0;
+              th = dither ? bayer[(x & 3) + bayerRow] * 47.8125 : nivelInt,
+              bin = v[p4] + v[p4 + 1] + v[p4 + 2] > th ? 255 : 0;
             v[p4] = v[p4 + 1] = v[p4 + 2] = bin;
           }
         }

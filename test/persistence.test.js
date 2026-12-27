@@ -165,7 +165,7 @@ test('preferences.js persiste y restaura tipos booleanos, numéricos y cadenas',
   assert.equal(pref('slot1'), 'comp_123');
 
   resetPrefs();
-  assert.equal(getPref('theme'), 'Orbit');
+  assert.equal(getPref('theme'), 'Brut');
   assert.equal(getPref('graphSnap'), false);
   assert.equal(getPref('defaultFps'), 60);
 });

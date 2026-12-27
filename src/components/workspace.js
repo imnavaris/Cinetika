@@ -8,11 +8,12 @@ import { bars } from '../ui/toolbar.js';
 import { audioUpdate, sound } from '../media/audio.js';
 
 export const themes = {
-  Orbit: ['#090b24', '#12152e', '#ff977e'],
+  Brut: ['#ebebe7', '#0b0b0d', '#001aff'],
+  Beton: ['#0a0a0d', '#f3f3ee', '#c8ff00'],
   Patch: ['#080d12', '#121920', '#37dbec'],
+  Orbit: ['#090b24', '#12152e', '#ff5e3a'],
   Carbon: ['#0c0c0c', '#171717', '#f4f4f4'],
-  Studio: ['#232527', '#34373a', '#f8db42'],
-  Swiss: ['#f3efe6', '#fffdf7', '#bc2712'],
+  Studio: ['#1c1e20', '#272a2d', '#f8db42'],
 };
 
 const layouts = { monitor: 'Monitor', patch: 'Grafo', edit: 'Edición' };
@@ -72,9 +73,9 @@ function contrastOnAccent(hex) {
 
 function appearance() {
   if (!root) return;
-  const theme = choose(themes, getPref('theme', 'Orbit'));
+  const theme = choose(themes, getPref('theme', 'Brut'));
   root.dataset.theme = theme;
-  root.classList.toggle('light', theme === 'Swiss');
+  root.classList.toggle('light', theme === 'Brut');
 
   const accent = getPref('accent', '');
   if (/^#[a-f0-9]{6}$/i.test(accent)) {
@@ -89,8 +90,8 @@ function appearance() {
   const chosenFace = faces.includes(family) ? family : 'Archivo';
   root.style.setProperty('--face', faceStacks[chosenFace]);
 
-  const rawSize = Number(getPref('size', 15));
-  const uiSize = rawSize >= 12 && rawSize <= 18 ? rawSize : 15;
+  const rawSize = Number(getPref('size', 14));
+  const uiSize = rawSize >= 12 && rawSize <= 18 ? rawSize : 14;
   root.style.setProperty('--ui', uiSize + 'px');
 
   root.classList.toggle('no-motion', getPref('motion', 'on') === 'off');
@@ -223,7 +224,7 @@ export function studioSettings({ modal, btn, opts }) {
     '<label class="field"><span>Tamaño del texto</span><select id="appearanceSize">' +
     opts(
       ['12', '13', '14', '15', '16', '17', '18'],
-      String(getPref('size', 15)),
+      String(getPref('size', 14)),
     ) +
     '</select></label>' +
     '<label class="field"><span>Animaciones e impulsos</span><input type="checkbox" id="motion" ' +

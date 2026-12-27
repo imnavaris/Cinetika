@@ -3,9 +3,12 @@
   overflow: hidden;
   touch-action: none;
   flex: 1;
-  background-color: color-mix(in srgb, var(--bg-base) 82%, var(--bg-panel));
-  background-image: radial-gradient(var(--dots) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: var(--bg-base);
+  background-image: radial-gradient(var(--dither-dot) 1px, transparent 1px),
+    var(--mesh-stage);
+  background-size:
+    10px 10px,
+    100% 100%;
 }
 
 #world {
@@ -31,8 +34,9 @@
   pointer-events: stroke;
   cursor: pointer;
   fill: none;
-  stroke-width: 2.2;
-  stroke-linecap: round;
+  stroke-width: 2.4;
+  stroke-linecap: butt;
+  transition: stroke-width var(--t-fast) var(--ease);
 }
 
 #wires path:hover {
@@ -51,12 +55,12 @@
 #wires .mapping {
   stroke: var(--fam-expr);
   pointer-events: stroke;
-  opacity: 0.7;
-  stroke-width: 1.75;
+  opacity: 0.75;
+  stroke-width: 2;
 }
 
 #wires .mapping:hover {
-  stroke-width: 4;
+  stroke-width: 4.5;
   opacity: 1;
 }
 
@@ -70,58 +74,54 @@
   width: 232px;
   height: var(--nh, 142px);
   background: var(--bg-panel);
-  border: 1px solid var(--border-2);
+  border: 1px solid var(--border-1);
   border-radius: 0;
-  box-shadow: 0 3px 10px #0003;
   cursor: grab;
   touch-action: none;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease),
+    opacity var(--t-fast) var(--ease);
 }
 
 .node::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  height: 2px;
+  height: 4px;
   background: var(--c);
-  opacity: 0.75;
 }
 
 .node.sel {
   border-color: var(--c);
-  box-shadow:
-    0 0 0 1px var(--c),
-    0 6px 18px #0004;
-}
-
-.node.sel::before {
-  height: 3px;
-  opacity: 1;
+  box-shadow: 0 0 0 2px var(--c);
 }
 
 .node.err {
-  border-color: #ff5151;
+  border-color: var(--fam-out);
+  box-shadow: 0 0 0 2px var(--fam-out);
 }
 
 .node.bypass {
-  opacity: 0.62;
+  opacity: 0.56;
 }
 
 .nh {
   display: flex;
-  height: 34px;
+  height: 36px;
   align-items: center;
   gap: 8px;
-  padding: 2px 8px 0;
-  border-bottom: var(--line);
+  padding: 4px 8px 0;
+  border-bottom: var(--line-soft);
   border-radius: 0;
-  background: var(--bg-surface);
+  background: var(--bg-panel);
   color: var(--fg-1);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: 700;
 }
 
 .node.sel .nh {
-  background: color-mix(in srgb, var(--c) 14%, var(--bg-surface));
+  background: color-mix(in srgb, var(--c) 14%, var(--bg-panel));
 }
 
 .nh svg {
@@ -139,18 +139,17 @@
 }
 
 .nh small {
-  font-weight: 400;
-  font-size: 11px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
   color: var(--fg-2);
 }
 
 .node canvas {
   position: absolute;
-  inset: 40px 10px 8px;
-  width: calc(100% - 20px);
-  height: calc(100% - 48px);
+  inset: 42px 8px 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 50px);
   border-radius: 0;
-  border: 1px solid var(--border-1);
   background: var(--bg-control);
   object-fit: contain;
   pointer-events: none;
@@ -164,9 +163,9 @@
 .nodeInfo,
 .noteText {
   position: absolute;
-  inset: 40px 10px 10px 47%;
+  inset: 42px 10px 10px 47%;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
   scrollbar-width: thin;
 }
@@ -200,8 +199,8 @@
   height: 14px;
   padding: 0;
   border: 0;
-  border-right: 2px solid var(--border-2);
-  border-bottom: 2px solid var(--border-2);
+  border-right: 2px solid var(--border-1);
+  border-bottom: 2px solid var(--border-1);
   background: transparent;
   cursor: nwse-resize;
 }
@@ -213,15 +212,16 @@
 
 .flags {
   display: flex;
-  gap: 3px;
+  gap: 2px;
   position: absolute;
-  left: 10px;
+  left: 8px;
   bottom: 8px;
   width: max-content;
   background: var(--bg-panel);
   border: 1px solid var(--border-1);
   padding: 2px;
   opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
 }
 
 .node:hover .flags,
@@ -234,45 +234,46 @@
   height: 20px;
   width: 20px;
   padding: 0;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: 700;
   border-radius: 0;
   color: var(--fg-2);
-  background: var(--bg-control);
+  background: transparent;
 }
 
 .flags .on,
 .flags button:hover {
-  color: var(--mint);
-  background: color-mix(in srgb, var(--mint) 20%, var(--bg-control));
-  border-color: color-mix(in srgb, var(--mint) 40%, transparent);
+  color: var(--on-accent);
+  background: var(--mint);
 }
 
 .port {
   position: absolute;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--bg-base);
+  border: 2px solid var(--bg-panel);
   background: var(--p);
   padding: 0;
-  border-radius: 50%;
+  border-radius: 0;
   z-index: 1;
   touch-action: none;
+  transition: transform var(--t-fast) var(--ease);
 }
 
 .port:hover,
 .port.valid {
   background: var(--fg-1);
   box-shadow: 0 0 0 2px var(--p);
+  transform: scale(1.18);
 }
 
 .port.P {
   transform: rotate(45deg);
-  border-radius: 2px;
 }
 
-.port.F {
-  border-radius: 1px;
+.port.P:hover,
+.port.P.valid {
+  transform: rotate(45deg) scale(1.18);
 }
 
 .port.I {
@@ -291,30 +292,29 @@
 }
 
 #graph[data-detail='small'] .node canvas {
-  width: calc(100% - 20px);
+  width: calc(100% - 16px);
 }
 
 #graph[data-detail='small'] .nh {
-  font-size: 16px;
+  font-size: var(--fs-md);
 }
 
 #graph[data-detail='medium'] .nh {
-  font-size: 14px;
+  font-size: var(--fs-sm);
 }
 
 #graphMinimap,
 .minimap {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 12px;
+  bottom: 12px;
   width: 160px;
   height: 100px;
   background: var(--bg-panel);
-  border: 1px solid var(--border-2);
+  border: 1px solid var(--border-1);
   border-radius: 0;
   z-index: 4;
   cursor: crosshair;
-  box-shadow: 0 2px 10px #0004;
 }
 
 @media (max-width: 760px) {
@@ -358,13 +358,13 @@
 
 #timeline .timeline-tools {
   overflow-x: auto;
-  padding: 0 0 6px;
-  border-bottom: var(--line);
+  padding: 0 0 8px;
+  border-bottom: var(--line-soft);
 }
 
 #timeline .timeline-tools button {
-  background: var(--bg-surface);
-  border-color: var(--border-1);
+  background: transparent;
+  border-color: var(--border-soft);
   padding: 0 10px;
   height: 28px;
 }
@@ -380,7 +380,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: color-mix(in srgb, var(--mint) 12%, transparent);
+  background: color-mix(in srgb, var(--mint) 14%, transparent);
   border-left: 1px solid var(--mint);
   border-right: 1px solid var(--mint);
   pointer-events: none;
@@ -427,18 +427,18 @@
   grid-column: 3;
   width: 100%;
   height: 44px;
-  background: var(--bg-base);
-  border: 1px solid var(--border-1);
+  background: var(--bg-control);
+  border: 1px solid var(--border-soft);
 }
 
 .track {
   background: repeating-linear-gradient(
       90deg,
-      var(--border-1) 0 1px,
+      var(--border-soft) 0 1px,
       transparent 1px 10%
     ),
     var(--bg-control);
-  border: 1px solid var(--border-1);
+  border: 1px solid var(--border-soft);
   height: 30px;
   position: relative;
   cursor: crosshair;
@@ -450,7 +450,7 @@
 
 .track::after {
   content: '';
-  width: 1px;
+  width: 2px;
   background: var(--mint);
   position: absolute;
   top: -2px;
@@ -482,7 +482,7 @@
   width: 10px;
   height: 10px;
   background: var(--fam-geo);
-  border: 1px solid var(--bg-base);
+  border: 1px solid var(--bg-panel);
   transform: rotate(45deg);
 }
 
@@ -495,18 +495,22 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 10px;
-  border: var(--line);
+  padding: 12px;
+  border: var(--line-soft);
   background: var(--bg-control);
 }
 
 .bezier svg {
   background: repeating-linear-gradient(
       90deg,
-      var(--border-1) 0 1px,
+      var(--border-soft) 0 1px,
       transparent 1px 10%
     ),
-    repeating-linear-gradient(0deg, var(--border-1) 0 1px, transparent 1px 20%),
+    repeating-linear-gradient(
+      0deg,
+      var(--border-soft) 0 1px,
+      transparent 1px 20%
+    ),
     var(--bg-base);
   width: 280px;
   height: 112px;

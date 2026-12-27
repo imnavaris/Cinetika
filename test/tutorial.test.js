@@ -358,6 +358,8 @@ const {
   showStep,
   stepInfo,
   checkTutorial,
+  prevTutorialStep,
+  closeTutorial,
 } = await import('../src/editor/tutorial.js');
 const { session } = await import('../src/session.js');
 
@@ -581,4 +583,63 @@ test('showStep reposiciona #tutorial para evitar solapamiento con .target y desp
     'showStep debe desplegar la sección colapsada antes de resaltar',
   );
   assert(textoField.classList.contains('target'));
+});
+
+test('tutorial UI usa formato N/M, botón Anterior, sin Pausa/Omitir, y cambio limpio entre tutoriales', () => {
+  lab(0, 0);
+  const tut = domStub.elements.get('#tutorial');
+  assert(tut.innerHTML.includes('>1/3<'), 'Debe mostrar contador 1/3');
+  assert(
+    tut.innerHTML.includes('data-tutorial-prev'),
+    'Debe incluir botón Anterior',
+  );
+  assert(
+    !tut.innerHTML.includes('tutorialPlay'),
+    'No debe incluir botón de Pausa redundante',
+  );
+  assert(
+    !tut.innerHTML.includes('>Omitir<'),
+    'No debe incluir botón Omitir redundante',
+  );
+
+  // Avanzar paso 0 -> paso 1 y verificar contador 2/3 y retroceso con Anterior
+  const initialText = session.project.graph.nodes.find(
+    (n) => n.id === session.tutorial.id,
+  ).params.texto;
+  stepInfo()[2]();
+  checkTutorial();
+  assert.equal(session.tutorial.step, 1);
+  assert(tut.innerHTML.includes('>2/3<'), 'Debe mostrar contador 2/3');
+
+  prevTutorialStep();
+  assert.equal(session.tutorial.step, 0);
+  assert(tut.innerHTML.includes('>1/3<'), 'Anterior debe volver a 1/3');
+  const revertedText = session.project.graph.nodes.find(
+    (n) => n.id === session.tutorial.id,
+  ).params.texto;
+  assert.equal(
+    revertedText,
+    initialText,
+    'Anterior debe restaurar el parámetro al estado previo al paso',
+  );
+  // Verificar que checkTutorial() no rebota hacia adelante tras pulsar Anterior
+  checkTutorial();
+  assert.equal(session.tutorial.step, 0);
+
+  // Cambiar a otro tutorial debe limpiar el lienzo sin acumular nodos y dejar solo el nuevo seleccionado
+  const prevNodeId = session.tutorial.id;
+  const prevNodeCount = session.project.graph.nodes.length;
+  lab(0, 1);
+  assert.equal(session.tutorial.variant, 1);
+  assert.equal(session.tutorial.step, 0);
+  assert.notEqual(session.tutorial.id, prevNodeId);
+  assert.equal(
+    session.project.graph.nodes.length,
+    prevNodeCount,
+    'Cambiar entre tutoriales resetea el lienzo sin acumular nodos',
+  );
+  assert.equal(session.selected, session.tutorial.id);
+
+  closeTutorial();
+  assert.equal(session.tutorial, null);
 });

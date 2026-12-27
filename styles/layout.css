@@ -1,5 +1,6 @@
 body:has(#app):not(.full-comp, .full-graph, .clean) {
   padding-left: var(--rail-offset);
+  transition: padding-left var(--t-med) var(--ease);
 }
 
 body.rail-off:has(#app) {
@@ -12,16 +13,19 @@ body.rail-off:has(#app) {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--rail);
-  background: var(--bg-base);
+  background: var(--bg-panel);
   color: var(--fg-2);
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 4px;
+  gap: 0;
+  padding: 6px 0;
   align-items: stretch;
   border-right: var(--line);
   overflow-y: auto;
   overflow-x: hidden;
   z-index: 6;
+  transition:
+    background-color var(--t-med) var(--ease),
+    transform var(--t-med) var(--ease);
 }
 
 body.rail-off #rail {
@@ -39,12 +43,12 @@ body.rail-off #rail {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   gap: 5px;
-  padding: 4px 2px;
+  padding: 4px;
   color: var(--fg-2);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -67,15 +71,12 @@ body.rail-off #rail {
 #rail button:focus-visible {
   color: var(--fg-1);
   background: var(--bg-surface);
-  border-color: var(--border-1);
 }
 
 body:has(.shelf [data-act='tab:Operadores'].selected) #rail button:first-child,
 body:has(.shelf [data-act='tab:Recursos'].selected) #rail button:nth-child(3) {
-  color: var(--mint);
-  background: color-mix(in srgb, var(--mint) 10%, var(--bg-panel));
-  border-color: var(--border-1);
-  box-shadow: inset 2px 0 var(--mint);
+  color: var(--on-accent);
+  background: var(--mint);
 }
 
 #app {
@@ -89,6 +90,7 @@ body:has(.shelf [data-act='tab:Recursos'].selected) #rail button:nth-child(3) {
   grid-template-rows: var(--toolbar) minmax(0, 1fr) min(var(--b), 56vh) var(
       --transport-h
     );
+  transition: background-color var(--t-med) var(--ease);
 }
 
 body:not(.full-comp, .full-graph, .clean) #app.pinned.shelf {
@@ -141,7 +143,7 @@ aside,
 header {
   border-bottom: var(--line);
   padding: 0 12px;
-  gap: 8px;
+  gap: 6px;
   z-index: 4;
   overflow: hidden;
   white-space: nowrap;
@@ -150,9 +152,9 @@ header {
 footer {
   border-top: var(--line);
   padding: 0 12px;
-  gap: 10px;
+  gap: 8px;
   color: var(--fg-2);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   z-index: 4;
   overflow: hidden;
   white-space: nowrap;
@@ -186,7 +188,7 @@ body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
   background: var(--bg-panel);
   opacity: 1;
   z-index: 40;
-  box-shadow: 10px 0 24px #0005;
+  box-shadow: 12px 0 32px rgba(0, 0, 0, 0.16);
 }
 
 .tabs.tablist-wrap,
@@ -194,12 +196,12 @@ body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 4px 10px;
   height: auto;
-  min-height: 38px;
+  min-height: 40px;
   flex-shrink: 0;
-  border-bottom: var(--line);
-  padding: 4px 8px;
+  border-bottom: var(--line-soft);
+  padding: 4px 12px;
   background: var(--bg-panel);
   overflow: visible;
 }
@@ -208,7 +210,7 @@ body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 14px;
   height: auto;
   min-height: 30px;
   min-width: 0;
@@ -220,7 +222,7 @@ body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
   max-width: 100%;
   flex: 0 1 auto;
 }
@@ -234,6 +236,7 @@ body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
   cursor: ew-resize;
   touch-action: none;
   right: -3px;
+  transition: background-color var(--t-fast) var(--ease);
 }
 
 .split::after,
@@ -245,7 +248,7 @@ body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
 
 .split:hover,
 #verticalSplit:hover {
-  background: color-mix(in srgb, var(--mint) 40%, transparent);
+  background: color-mix(in srgb, var(--mint) 48%, transparent);
 }
 
 aside .split {
@@ -272,6 +275,11 @@ main {
   overflow: hidden;
   touch-action: none;
   background-color: var(--bg-base);
+  background-image: radial-gradient(var(--dither-dot) 1px, transparent 1px),
+    var(--mesh-stage);
+  background-size:
+    10px 10px,
+    100% 100%;
   container-type: inline-size;
 }
 
@@ -389,15 +397,11 @@ main {
   }
 }
 
-@media (max-width: 1250px) {
+@media (max-width: 1320px) {
   :root {
-    --rail: 86px;
+    --rail: 78px;
     --l: clamp(220px, 20vw, 268px);
-    --r: clamp(256px, 24vw, 320px);
-  }
-
-  #rail button {
-    font-size: 10px;
+    --r: clamp(260px, 24vw, 324px);
   }
 
   header {
@@ -410,7 +414,7 @@ main {
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   #app > header .shortcut {
     font-size: 0;
     gap: 0;
@@ -426,8 +430,8 @@ main {
 @media (max-width: 960px) {
   :root {
     --rail: 58px;
-    --l: 252px;
-    --r: 268px;
+    --l: 256px;
+    --r: 272px;
   }
 
   .wide,
@@ -449,8 +453,7 @@ main {
   }
 
   #rail button {
-    font-size: 10px;
-    height: 54px;
+    height: 52px;
   }
 }
 
@@ -483,7 +486,7 @@ main {
   }
 
   #app > header {
-    padding: 0 4px;
+    padding: 0 6px;
     gap: 4px;
   }
 
@@ -503,48 +506,47 @@ main {
   }
 
   #app > header button {
-    height: 26px;
+    height: 28px;
   }
 
   #app > header button.ico,
   #app > header .shortcut {
-    width: 26px;
-    padding: 0;
-    gap: 0;
-    font-size: 0;
-  }
-
-  #app > header [data-act='export'] {
     width: 28px;
     padding: 0;
     gap: 0;
     font-size: 0;
   }
 
+  #app > header [data-act='export'] {
+    width: 30px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+
   #app .layouts {
-    padding: 2px;
-    gap: 1px;
+    gap: 2px;
   }
 
   #app .layouts button {
-    height: 24px;
+    height: 26px;
     padding: 0 6px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
 
   #app .wordmark {
-    font-size: 14px;
+    font-size: var(--fs-sm);
     padding-right: 6px;
     gap: 4px;
   }
 
   #app > footer {
-    padding: 0 4px;
+    padding: 0 6px;
     gap: 4px;
   }
 
   #app #transport {
-    gap: 1px;
+    gap: 2px;
   }
 
   #app #transport button,
@@ -561,7 +563,7 @@ main {
 
   #app #clock {
     min-width: 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
 
   #app .ruler {
@@ -629,7 +631,7 @@ main {
 
   .section {
     gap: 8px;
-    padding: 9px 12px;
+    padding: 10px 14px;
   }
 }
 
@@ -643,7 +645,7 @@ main {
   }
 
   #inspector .section {
-    gap: 5px;
-    padding: 7px 12px;
+    gap: 6px;
+    padding: 8px 12px;
   }
 }

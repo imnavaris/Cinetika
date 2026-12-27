@@ -1,8 +1,8 @@
 const PREF_DEFAULTS = {
-  theme: 'Orbit',
+  theme: 'Brut',
   accent: '',
   face: 'Archivo',
-  size: 15,
+  size: 14,
   motion: 'on',
   layout: 'monitor',
   pin: '1',

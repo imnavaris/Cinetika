@@ -16,7 +16,27 @@ function thumb(c = sheet) {
     q = ctx(a);
   if (!q) return '';
   q.drawImage(c, 0, 0, w, h);
-  return a.toDataURL('image/png');
+  let url = a.toDataURL('image/png');
+  a.width = 0;
+  a.height = 0;
+  return url;
+}
+
+function releaseCacheCanvases() {
+  for (const c of session.cache.values()) {
+    if (!c || typeof c !== 'object') continue;
+    for (const val of Object.values(c)) {
+      if (val && typeof val.getContext === 'function' && 'width' in val) {
+        val.width = 0;
+        val.height = 0;
+      }
+      if (val?.pic && typeof val.pic.getContext === 'function') {
+        val.pic.width = 0;
+        val.pic.height = 0;
+      }
+    }
+  }
+  session.cache.clear();
 }
 
 function isolated(p, fn) {
@@ -53,9 +73,9 @@ function isolated(p, fn) {
 }
 
 const galleryFrames = new Map(),
-  PREVIEW_W = 180,
-  PREVIEW_H = 154,
-  PREVIEW_FRAMES = 3;
+  PREVIEW_W = 200,
+  PREVIEW_H = 164,
+  PREVIEW_FRAMES = 6;
 
 function drawPreviewTile(tile, frame) {
   if (!tile || !frame?.width || !frame?.height) return;
@@ -82,6 +102,8 @@ async function previewFrames(
     ow = Math.max(1, round(W * z)),
     oh = Math.max(1, round(H * z)),
     frames = [],
+    source = canvas(W, H),
+    q = ctx(source),
     old = [
       session.project,
       session.frame,
@@ -99,29 +121,34 @@ async function previewFrames(
   session.timelineLoopIn = null;
   session.timelineLoopOut = null;
   try {
-    for (let f = 0; f < count; f++) {
-      session.frame = floor((f / count) * p.canvas.loopDuration * p.canvas.fps);
-      let v = run(f === 0),
-        source = canvas(W, H),
-        q = ctx(source),
-        paperNode = find(31);
-      if (!q) break;
-      if (paperNode) paper(q, paperNode.params, W, H, time());
-      else {
-        q.fillStyle = '#ffffff';
-        q.fillRect(0, 0, W, H);
+    if (q) {
+      for (let f = 0; f < count; f++) {
+        session.frame = floor(
+          (f / count) * p.canvas.loopDuration * p.canvas.fps,
+        );
+        let v = run(f === 0),
+          paperNode = find(31);
+        q.clearRect(0, 0, W, H);
+        if (paperNode) paper(q, paperNode.params, W, H, time());
+        else {
+          q.fillStyle = '#ebebe7';
+          q.fillRect(0, 0, W, H);
+        }
+        paint(q, v, W, H);
+        let small = canvas(ow, oh),
+          sq = ctx(small);
+        if (!sq) break;
+        sq.drawImage(source, 0, 0, ow, oh);
+        frames.push(small);
+        onFrame?.(small, f);
+        await wait(0);
+        if (token !== session.galleryToken || !dialog.open || !$('#ex0')) break;
       }
-      paint(q, v, W, H);
-      let small = canvas(ow, oh),
-        sq = ctx(small);
-      if (!sq) break;
-      sq.drawImage(source, 0, 0, ow, oh);
-      frames.push(small);
-      onFrame?.(small, f);
-      await wait(0);
-      if (token !== session.galleryToken || !dialog.open || !$('#ex0')) break;
     }
   } finally {
+    source.width = 0;
+    source.height = 0;
+    releaseCacheCanvases();
     [
       session.project,
       session.frame,
@@ -140,7 +167,13 @@ function libraryTabs(demos) {
   return (
     '<div class="row libraryTabs">' +
     btn('library', 'lib', 'Mis archivos', demos ? '' : 'on', 'Mis archivos') +
-    btn('gallery', 'grid', 'Demos', demos ? 'on' : '', 'Demos') +
+    btn(
+      'gallery',
+      'grid',
+      'Demos animados',
+      demos ? 'on' : '',
+      'Demos animados',
+    ) +
     '</div>'
   );
 }
@@ -154,8 +187,9 @@ const norm = (s) =>
 async function gallery() {
   modal(
     'Biblioteca',
-    libraryTabs(true) +
-      '<div class="row"><input class="grow" id="galq" placeholder="Buscar plantilla…" aria-label="Buscar plantilla"></div>' +
+    `<div class="gallery-hero"><h3>DEMOS EN MOVIMIENTO</h3><span>${titles.length} PIEZAS EXPERIMENTALES</span></div>` +
+      libraryTabs(true) +
+      '<div class="row"><input class="grow" id="galq" placeholder="Buscar demo animado…" aria-label="Buscar demo animado"></div>' +
       '<div class="grid" id="galleryGrid">' +
       titles
         .map(
@@ -163,7 +197,7 @@ async function gallery() {
             `<button class="col tile" data-ex="${j}" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${esc(s)}"></canvas><span>${esc(s)}</span></button>`,
         )
         .join('') +
-      '</div><p id="galEmpty" hidden>Sin plantillas que coincidan.</p>',
+      '</div><p id="galEmpty" hidden>Sin demos que coincidan.</p>',
     1080,
   );
   const qEl = $('#galq');
@@ -215,7 +249,7 @@ async function gallery() {
     }
     if (!animating) return;
     requestAnimationFrame(animate);
-    if (ts - last < 125) return;
+    if (ts - last < 110) return;
     last = ts;
     let list = visible.size ? visible : null;
     for (let j = 0; j < titles.length; j++) {

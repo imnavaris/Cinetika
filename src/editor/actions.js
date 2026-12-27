@@ -53,7 +53,14 @@ import {
   modes,
   formats,
 } from '../grafos.js';
-import { lab, showStep, stepInfo, checkTutorial } from './tutorial.js';
+import {
+  lab,
+  showStep,
+  stepInfo,
+  checkTutorial,
+  closeTutorial,
+  buildOperatorSnippet,
+} from './tutorial.js';
 import { play, seek, setTool } from './transport.js';
 import { refresh, selectNode } from './selection.js';
 import { undo, redo, historiaT, historial, saltarHistoria } from './history.js';
@@ -192,74 +199,60 @@ async function act(a, b, c, d) {
       doc(b == null ? idx(n) : i);
       break;
     case 'lab': {
-      const prevState = !session.tutorial
-        ? { guide: session.guide, tool: session.tool, grid: session.grid }
-        : session.tutorialState;
       lab(b == null ? idx(n) : i, +c || 0);
-      if (session.tutorial) session.tutorialState = prevState;
       break;
     }
-    case 'tutorialPlay':
-      play();
-      showStep();
+    case 'loadDocPreset': {
+      const opIdx = +b,
+        presetIdx = +c || 0,
+        list = presetsFor(opIdx),
+        preset = list[presetIdx];
+      if (!preset) break;
+      close();
+      if (session.tutorial) closeTutorial();
+      if (n && idx(n) === opIdx) {
+        push();
+        n.params = { ...n.params, ...copy(preset.params) };
+        if (opIdx === 33) {
+          if (preset.params.formato && formats?.[preset.params.formato]) {
+            const [w, h] = formats[preset.params.formato];
+            n.params.ancho = w;
+            n.params.alto = h;
+          }
+          Object.assign(session.project.canvas, {
+            width: n.params.ancho,
+            height: n.params.alto,
+            preset: n.params.formato,
+          });
+          position();
+        }
+        inspect();
+        changed();
+      } else {
+        const { project: built, ctx } = buildOperatorSnippet(
+          opIdx,
+          preset.params,
+        );
+        built.title = preset.nombre;
+        load(built);
+        selectNode(ctx.id);
+        play(true);
+      }
+      sound('ui_tick');
+      msg('Preset cargado: ' + preset.nombre);
       break;
+    }
     case 'step': {
-      let s = session.tutorial.step;
+      if (!session.tutorial) break;
+      const before = session.tutorial.step;
       stepInfo()?.[2]();
-      if (session.tutorial.step === s) checkTutorial();
-      refresh();
-      showStep();
+      checkTutorial();
+      if (session.tutorial && session.tutorial.step === before) showStep();
       session.dirty = true;
       break;
     }
     case 'return': {
-      if (!session.tutorial) break;
-      const { snapshot: back, restore: r } = session.tutorial;
-      const ts = session.tutorialState;
-      session.tutorialState = null;
-      show('#tutorial', false);
-      all('.target').forEach((el) => el.classList.remove('target'));
-      load(validProject(back) ? copy(back) : blankProject());
-      session.tutorial = null;
-      const guide = ts?.guide ?? r?.guide;
-      const grid = ts?.grid ?? r?.grid;
-      const tool = ts?.tool ?? r?.tool;
-      if (typeof guide === 'boolean') session.guide = guide;
-      if (typeof grid === 'boolean') session.grid = grid;
-      if (tool) session.tool = tool;
-      if (r) {
-        undo.length = 0;
-        redo.length = 0;
-        historiaT.length = 0;
-        if (Array.isArray(r.undo))
-          undo.push(...r.undo.filter(validProject).map((x) => copy(x)));
-        if (Array.isArray(r.redo))
-          redo.push(...r.redo.filter(validProject).map((x) => copy(x)));
-        if (Array.isArray(r.history)) historiaT.push(...r.history);
-        if (Number.isFinite(r.frame)) session.frame = Math.max(0, r.frame);
-        session.selected = node(r.selected) ? r.selected : nodes()[0]?.id;
-        if (Number.isFinite(r.gx)) session.gx = r.gx;
-        if (Number.isFinite(r.gy)) session.gy = r.gy;
-        if (Number.isFinite(r.gz)) session.gz = r.gz;
-        if (Number.isFinite(r.zoom)) session.zoom = r.zoom;
-        if (Number.isFinite(r.panX)) session.panX = r.panX;
-        if (Number.isFinite(r.panY)) session.panY = r.panY;
-        if (r.tab) session.tab = r.tab;
-        if (r.right) session.right = r.right;
-        if (r.bottom) session.bottom = r.bottom;
-        refresh();
-        overlay();
-        gTransform();
-        render(true);
-        play(Boolean(r.playing));
-        sync('FULL_STATE');
-        session.dirty = true;
-      } else if (ts) {
-        bars();
-        overlay();
-        render(true);
-      }
-
+      closeTutorial();
       break;
     }
     case 'theme':

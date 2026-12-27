@@ -4,11 +4,11 @@
   right: 12px;
   top: 12px;
   z-index: 300;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   background: var(--bg-panel);
   color: var(--fg-1);
-  border: 1px solid var(--border-2);
+  border: 1px solid var(--border-1);
   border-radius: 0;
   cursor: pointer;
 }
@@ -26,39 +26,40 @@ dialog {
   left: 50%;
   transform: translate(-50%, -50%);
   margin: 0;
-  width: min(94vw, 510px);
+  width: min(94vw, 540px);
   max-height: 88vh;
   padding: 0;
-  border: 1px solid var(--border-2);
+  border: 1px solid var(--border-1);
   border-radius: 0;
   color: var(--fg-1);
   background: var(--bg-panel);
-  box-shadow: 0 20px 70px #0008;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
 }
 
 dialog::backdrop {
-  background: #050609bb;
+  background: rgba(10, 10, 14, 0.62);
 }
 
 dialog .tabs {
   position: sticky;
   top: 0;
-  z-index: 2;
-  height: 44px;
-  padding: 0 14px;
+  z-index: 4;
+  height: 48px;
+  padding: 0 18px;
   color: var(--fg-1);
   background: var(--bg-panel);
   border-bottom: var(--line);
 }
 
 dialog .tabs h2 {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--face-display);
+  font-size: var(--fs-md);
+  font-weight: 400;
 }
 
 #content {
-  padding: 16px 18px;
-  line-height: 1.5;
+  padding: 18px 20px;
+  line-height: 1.55;
   overflow: auto;
 }
 
@@ -68,7 +69,7 @@ dialog .tabs h2 {
 
 #content p {
   color: var(--fg-2);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   user-select: text;
 }
 
@@ -79,40 +80,93 @@ dialog .tabs h2 {
   text-align: left;
 }
 
+/* Gallery / Biblioteca — Brutalist kinetic poster grid */
+.gallery-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 20px;
+  background-color: var(--bg-base);
+  background-image: radial-gradient(var(--dither-hero) 1px, transparent 1px),
+    var(--mesh-hero);
+  background-size:
+    6px 6px,
+    100% 100%;
+  border-bottom: var(--line);
+  margin: -18px -20px 6px;
+}
+
+.gallery-hero h3 {
+  font-family: var(--face-display);
+  font-size: var(--fs-lg);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--fg-1);
+}
+
+.gallery-hero span {
+  font-family: var(--face-cond);
+  font-size: var(--fs-md);
+  letter-spacing: 0.06em;
+  color: var(--mint);
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
 }
 
 .tile {
-  background: var(--bg-surface);
-  padding: 12px;
+  background: transparent;
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: var(--line-soft);
   border-radius: 0;
-  border: var(--line);
   text-align: left;
   cursor: pointer;
   white-space: normal;
   height: auto;
   align-items: stretch;
+  gap: 8px;
+  transition:
+    transform var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
 }
 
 .tile:hover {
-  border-color: var(--mint);
+  border-bottom-color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 6%, transparent);
+  transform: translateY(-2px);
 }
 
 .tile.sel {
-  border-color: var(--mint);
-  box-shadow: 0 0 0 1px var(--mint);
-  background: color-mix(in srgb, var(--mint) 10%, var(--bg-surface));
+  border-bottom-color: var(--mint);
+  box-shadow: inset 0 -2px var(--mint);
+  background: color-mix(in srgb, var(--mint) 10%, transparent);
 }
 
 .tile img,
 .tile canvas {
   width: 100%;
-  height: 150px;
+  height: 164px;
   max-width: 100%;
   object-fit: contain;
+  background: var(--bg-base);
+  border: 1px solid var(--border-soft);
+}
+
+.tile > span {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--fg-1);
+  line-height: 1.3;
+  padding: 0 4px;
 }
 
 .marquee {
@@ -131,45 +185,53 @@ dialog .tabs h2 {
 table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   user-select: text;
 }
 
 td,
 th {
-  padding: 6px;
+  padding: 8px 6px;
   text-align: left;
-  border-bottom: var(--line);
+  border-bottom: var(--line-soft);
+}
+
+th {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-2);
 }
 
 tr:hover {
-  background: var(--bg-surface);
+  background: color-mix(in srgb, var(--fg-1) 4%, transparent);
 }
 
 #commandMenu {
   position: fixed;
   z-index: 1000;
-  width: min(284px, 95vw);
+  width: min(300px, 95vw);
   background: var(--bg-panel);
   color: var(--fg-1);
-  border: 1px solid var(--border-2);
-  box-shadow: 0 16px 56px #0007;
+  border: 1px solid var(--border-1);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
   padding: 4px;
   border-radius: 0;
 }
 
 #commandMenu.finder {
-  width: min(530px, 95vw);
+  width: min(540px, 95vw);
 }
 
 #commandMenu input {
-  height: 40px;
+  height: 42px;
   background: var(--bg-control);
   width: 100%;
   padding: 0 12px;
   border: 0;
   border-bottom: var(--line);
-  font-size: 15px;
+  font-size: var(--fs-md);
 }
 
 .choices {
@@ -182,7 +244,7 @@ tr:hover {
   width: 100%;
   justify-content: flex-start;
   gap: 10px;
-  min-height: 34px;
+  min-height: 36px;
   padding: 6px 10px;
   color: var(--fg-1);
   text-align: left;
@@ -197,7 +259,7 @@ tr:hover {
 .choices button:hover,
 .choices button:focus-visible {
   color: var(--mint);
-  box-shadow: inset 2px 0 currentColor;
+  box-shadow: inset 3px 0 currentColor;
   background: var(--bg-surface);
 }
 
@@ -208,7 +270,7 @@ tr:hover {
 
 .choices kbd {
   margin-left: auto;
-  font: 500 12px var(--face);
+  font: 600 var(--fs-xs) var(--face);
   color: var(--fg-2);
 }
 
@@ -219,56 +281,60 @@ tr:hover {
     [data-command='borrarKey'],
     [data-command='disconnect']
   ) {
-  color: var(--fam-out, #e07a6a);
+  color: var(--fam-out);
 }
 
 .context
   .choices
   :is([data-command='delete'], [data-command='doc']):not(:first-child) {
-  border-top: var(--line);
+  border-top: var(--line-soft);
   margin-top: 4px;
 }
 
 .themes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 8px;
 }
 
 .themes button {
   background: var(--bg-control);
-  border: 1px solid var(--border-1);
-  height: 74px;
+  border: 1px solid var(--border-soft);
+  height: 76px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0;
   align-items: end;
   justify-content: start;
   padding: 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
   border-radius: 0;
 }
 
 .themes button i {
   width: 100%;
-  height: 30px;
+  height: 32px;
   grid-row: 1;
 }
 
 .themes button[aria-pressed='true'] {
   border-color: var(--mint);
+  box-shadow: 0 0 0 1px var(--mint);
   color: var(--mint);
 }
 
 .libraryTabs {
-  padding-bottom: 6px;
-  border-bottom: var(--line);
+  padding-bottom: 8px;
+  border-bottom: var(--line-soft);
 }
 
 .libraryTabs button {
   height: 34px;
+  font-weight: 700;
 }
 
+/* Fullscreen Editorial Brutalist Manual (Enciclopedia) */
 body:has(dialog.encyclopedia[open]) :is(#app, #rail) {
   visibility: hidden;
 }
@@ -285,101 +351,469 @@ dialog.encyclopedia {
   border: none;
   margin: 0;
   border-radius: 0;
-  background: var(--bg-panel);
+  background: var(--bg-base);
 }
 
 dialog.encyclopedia > .tabs {
   height: 54px;
   padding: 0 4vw;
+  background: var(--bg-panel);
+  border-bottom: var(--line);
 }
 
 dialog.encyclopedia #content {
   position: relative;
   z-index: 1;
-  background: var(--bg-panel);
-  width: min(1120px, 95vw);
+  background: var(--bg-base);
+  width: min(1140px, 96vw);
   margin: auto;
   max-height: calc(100dvh - 54px);
-  padding: 24px 20px;
-  gap: 16px;
+  padding: 28px 24px 48px;
+  gap: 24px;
   overflow: auto;
 }
 
 #refq {
-  height: 42px;
-  font-size: 15px;
-  padding: 8px 12px;
+  height: 46px;
+  font-size: var(--fs-md);
+  padding: 8px 14px;
+  background: var(--bg-control);
+  border: 1px solid var(--border-1);
+}
+
+.manual-banner {
+  position: relative;
+  padding: 24px 26px;
+  background-color: var(--bg-panel);
+  background-image: radial-gradient(var(--dither-hero) 1px, transparent 1px),
+    var(--mesh-hero);
+  background-size:
+    6px 6px,
+    100% 100%;
+  border: var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.manual-banner h1,
+.doc-hero-title {
+  margin: 0;
+  font-family: var(--face-display);
+  font-size: var(--fs-lg);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--fg-1);
+}
+
+.manual-banner p {
+  font-size: 16px !important;
+  color: var(--fg-1) !important;
+  max-width: 68ch;
+  line-height: 1.55;
 }
 
 #refList {
   max-height: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 10px 14px;
   overflow: visible;
 }
 
 #refList h3 {
   grid-column: 1 / -1;
-  font-size: 15px;
+  font-family: var(--face-cond);
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  margin: 18px 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid currentColor;
 }
 
 #refList button {
-  min-height: 48px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-1);
+  min-height: 64px;
+  background: var(--bg-panel);
+  border: 0;
+  border-left: 3px solid var(--c, var(--mint));
+  border-bottom: var(--line-soft);
   height: auto;
   text-align: left;
   white-space: normal;
   justify-content: start;
-  padding: 8px 12px;
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 10px 14px;
+  gap: 4px;
+}
+
+#refList button:hover {
+  background: color-mix(in srgb, var(--c, var(--mint)) 10%, var(--bg-panel));
+}
+
+#refList button .ref-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--fg-1);
+}
+
+#refList button .ref-row svg {
+  width: 18px;
+  height: 18px;
+  color: var(--c, var(--mint));
+}
+
+#refList button .ref-sub {
+  font-size: var(--fs-xs);
+  color: var(--fg-2);
+  line-height: 1.35;
+}
+
+/* Operator Documentation Page */
+.doc-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.95fr);
+  gap: 24px;
+  align-items: stretch;
+  padding: 24px;
+  background-color: var(--bg-panel);
+  background-image: radial-gradient(var(--dither-dot) 1px, transparent 1px),
+    var(--mesh-hero);
+  background-size:
+    8px 8px,
+    100% 100%;
+  border: var(--line);
+}
+
+.doc-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  justify-content: center;
+}
+
+.doc-family-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--face-cond);
+  font-size: var(--fs-md);
+  letter-spacing: 0.06em;
+  color: var(--c, var(--mint));
+}
+
+.doc-lead {
+  font-size: 16px !important;
+  line-height: 1.65 !important;
+  color: var(--fg-1) !important;
+}
+
+.doc-lead strong {
+  color: var(--c, var(--mint));
+}
+
+.doc-tip {
+  font-size: var(--fs-sm) !important;
+  line-height: 1.6 !important;
+  color: var(--fg-2) !important;
+  padding-left: 12px;
+  border-left: 3px solid var(--c, var(--mint));
+}
+
+.doc-preview-frame {
+  position: relative;
+  min-height: 210px;
+  background: var(--bg-base);
+  border: var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.doc-preview-frame img {
+  width: 100%;
+  height: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  display: block;
+}
+
+.doc-preview-caption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 4px 10px;
+  background: var(--bg-panel);
+  border-top: var(--line);
+  border-right: var(--line);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c, var(--mint));
+  pointer-events: none;
+}
+
+.doc-section-title {
+  font-family: var(--face-cond);
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  color: var(--fg-1);
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--c, var(--mint));
+}
+
+.doc-ports {
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
-#refList button svg {
-  width: 20px;
-  height: 20px;
+.port-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--bg-panel);
+  border-left: 4px solid var(--pc, var(--mint));
+  font-size: var(--fs-sm);
+  color: var(--fg-1);
 }
 
-#refList button small {
-  display: none;
+.port-pill strong {
+  color: var(--pc, var(--mint));
+  font-weight: 700;
+}
+
+.doc-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.doc-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  height: auto;
+  padding: 14px 16px;
+  background: var(--bg-panel);
+  border: 0;
+  border-left: 4px solid var(--pc, var(--mint));
+  border-bottom: var(--line-soft);
+  text-align: left;
+  white-space: normal;
+  transition:
+    transform var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+
+.doc-preset:hover {
+  background: color-mix(in srgb, var(--pc, var(--mint)) 12%, var(--bg-panel));
+  transform: translateY(-2px);
+}
+
+.doc-preset-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--pc, var(--mint));
+}
+
+.doc-preset-note {
+  font-size: var(--fs-sm);
+  color: var(--fg-2);
+  line-height: 1.45;
+}
+
+.doc-preset-cta {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--fg-1);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.manual-article {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.manual-diagram {
+  width: 100%;
+  background: var(--bg-panel);
+  border: var(--line);
+  padding: 16px;
+  overflow: hidden;
+}
+
+.manual-diagram svg {
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  display: block;
+}
+
+.manual-body p {
+  font-size: 16px !important;
+  line-height: 1.7 !important;
+  color: var(--fg-1) !important;
+  max-width: 72ch;
+}
+
+.manual-body p + p {
+  margin-top: 12px;
+}
+
+.hl-blue {
+  color: var(--fam-gen);
+  font-weight: 700;
+}
+
+.hl-violet {
+  color: var(--fam-geo);
+  font-weight: 700;
+}
+
+.hl-green {
+  color: var(--fam-mod);
+  font-weight: 700;
+}
+
+.hl-orange {
+  color: var(--fam-comp);
+  font-weight: 700;
+}
+
+.hl-pink {
+  color: var(--fam-expr);
+  font-weight: 700;
+}
+
+.hl-red {
+  color: var(--fam-out);
+  font-weight: 700;
 }
 
 dialog.encyclopedia table {
   width: 100%;
   border-collapse: collapse;
+  background: var(--bg-panel);
 }
 
 dialog.encyclopedia td,
 dialog.encyclopedia th {
   text-align: left;
-  padding: 10px 8px;
-  border-bottom: var(--line);
+  padding: 12px 12px;
+  border-bottom: var(--line-soft);
   overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
 }
 
+dialog.encyclopedia td strong {
+  color: var(--c, var(--mint));
+  font-size: 15px;
+}
+
+.param-desc {
+  color: var(--fg-2);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+@media (max-width: 780px) {
+  .doc-hero {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  dialog.encyclopedia #content {
+    padding: 16px 14px 36px;
+  }
+}
+
+/* Toast & Interactive Tutorial Overlay */
 #toast,
 #tutorial {
   position: fixed;
   z-index: 40;
-  border: 1px solid var(--border-2);
+  border: 1px solid var(--border-1);
   border-radius: 0;
-  background: var(--bg-surface);
-  box-shadow: 0 6px 26px #0006;
-  padding: 12px 14px;
+  background: var(--bg-panel);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.22);
 }
 
 #toast {
-  bottom: 34px;
+  bottom: 38px;
   left: 50%;
   transform: translateX(-50%);
+  padding: 10px 16px;
+  font-weight: 600;
   pointer-events: none;
 }
 
 #tutorial {
-  bottom: 38px;
+  bottom: 42px;
   left: 16px;
-  width: min(376px, calc(100vw - 24px));
+  width: min(368px, calc(100vw - 24px));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  transition:
+    left var(--t-med) var(--ease),
+    top var(--t-med) var(--ease),
+    opacity var(--t-fast) var(--ease);
+}
+
+.tut-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--bg-base);
+  background-image: radial-gradient(var(--dither-hero) 1px, transparent 1px),
+    var(--mesh-hero);
+  background-size:
+    6px 6px,
+    100% 100%;
+  border-bottom: var(--line);
+  cursor: move;
+}
+
+.tut-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--face-display);
+  font-size: var(--fs-md);
+  color: var(--fg-1);
+  cursor: move;
+}
+
+.tut-counter {
+  font-family: var(--face-cond);
+  font-size: var(--fs-md);
+  letter-spacing: 0.05em;
+  color: var(--on-accent);
+  background: var(--mint);
+  padding: 2px 8px;
+  line-height: 1.2;
+}
+
+.tut-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
 }
 
 #tutorial .row {
@@ -392,37 +826,60 @@ dialog.encyclopedia th {
   overflow-wrap: anywhere;
 }
 
-#tutorial h2 {
-  cursor: move;
+#tutorial p {
+  font-size: var(--fs-sm);
+  color: var(--fg-1);
+  line-height: 1.5;
+}
+
+.tut-step-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--mint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .tutorial-tabs {
   display: flex;
   align-items: center;
   gap: 4px;
-  border-bottom: var(--line);
-  padding-bottom: 6px;
+  border-bottom: var(--line-soft);
+  padding-bottom: 8px;
 }
 
 .tutorial-tabs button {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 11px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
   color: var(--fg-2);
-  background: var(--bg-control);
-  border: 1px solid var(--border-1);
+  background: transparent;
+  border: 1px solid var(--border-soft);
 }
 
 .tutorial-tabs button.selected,
 .tutorial-tabs button[aria-selected='true'] {
-  color: var(--mint);
+  color: var(--on-accent);
   border-color: var(--mint);
-  background: color-mix(in srgb, var(--mint) 12%, transparent);
+  background: var(--mint);
+}
+
+.tut-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
 }
 
 .target {
-  outline: 1px solid var(--mint) !important;
+  outline: 2px solid var(--mint) !important;
   outline-offset: 3px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--mint) 18%, transparent);
+  transition:
+    outline-color var(--t-fast) var(--ease),
+    box-shadow var(--t-med) var(--ease);
 }
 
 .warn {
