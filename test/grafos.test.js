@@ -19,13 +19,14 @@ import {
   label,
   fam,
   colors,
+  familyOf,
 } from '../src/grafos.js';
-test('registry 36/36/36', () => {
-  assert.equal(registry.length, 36);
-  assert.equal(names.length, 36);
-  assert.equal(types.length, 36);
-  assert.equal(ports.length, 36);
-  assert.equal(schemas.length, 36);
+test('registry 50/50/50', () => {
+  assert.equal(registry.length, 50);
+  assert.equal(names.length, 50);
+  assert.equal(types.length, 50);
+  assert.equal(ports.length, 50);
+  assert.equal(schemas.length, 50);
 });
 test('portId sufijo B en duplicados', () => {
   assert.equal(portId('G', 0), 'glyphs');
@@ -86,10 +87,40 @@ test('colors/fam', () => {
   assert.deepEqual(fam, ['GEN', 'GEO', 'MOD', 'COMP', 'EXPR', 'OUT']);
 });
 test('zip types/names/ports/schemas alineados', () => {
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 50; i++) {
     assert.ok(types[i] && names[i] && ports[i] && schemas[i], 'índice ' + i);
+    assert.equal(registry[i].family, familyOf(types[i]));
     for (let [a, b] of [ports[i].split(':')]) {
       for (let ch of (a || '') + (b || '')) assert.ok(portNames[ch], ports[i]);
+    }
+  }
+});
+test('operadores 36..49 tienen rangos explícitos y defaults válidos', () => {
+  assert.deepEqual(range('velocidad', 36), [0, 1000, 5, 'px/s']);
+  assert.equal(types[36], 'gen_particles');
+  assert.equal(types[49], 'out_frame_matte');
+  for (let i = 0; i < 50; i++) {
+    const d = defaults(i);
+    for (const [k, val] of Object.entries(d)) {
+      assert.ok(label(k).length > 0, `label faltante: ${i}.${k}`);
+      if (typeof val === 'number') {
+        const [min, max, step] = range(k, i);
+        assert.ok(
+          min < max && step > 0,
+          `rango inválido en ${i}.${k}: ${min}..${max}`,
+        );
+        assert.ok(
+          val >= min && val <= max,
+          `default fuera de rango en ${i}.${k}: ${val} no está en [${min}, ${max}]`,
+        );
+        if (i >= 36) {
+          assert.notDeepEqual(
+            [min, max, step],
+            [-2000, 2000, 1],
+            `rango genérico en ${types[i]}.${k}`,
+          );
+        }
+      }
     }
   }
 });

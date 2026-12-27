@@ -75,7 +75,10 @@ const MIRROR = 'cinetika:last';
 
 function mirror(s) {
   try {
-    localStorage.setItem(MIRROR, JSON.stringify(s));
+    if (!s || typeof s !== 'object') return;
+    const sinMiniatura = { ...s };
+    delete sinMiniatura.thumbnailDataUrl;
+    localStorage.setItem(MIRROR, JSON.stringify(sinMiniatura));
   } catch {}
 }
 

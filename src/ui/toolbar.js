@@ -14,6 +14,7 @@ import {
 import { session } from '../session.js';
 import { seek } from '../editor/transport.js';
 import { push, changed } from '../editor/persistence.js';
+import { setPref } from '../editor/preferences.js';
 import { catalog } from './catalogue.js';
 import { time, duracion } from '../engine/graph.js';
 import { clamp } from '../primitivas.js';
@@ -116,11 +117,15 @@ function bars() {
     '#views',
     btn('left', 'panel', 'Operadores', 'mobile') +
       btn(
-        'pixel',
         'grid',
-        'Vista de cuadrícula de píxeles',
-        session.pixelView ? 'active on' : '',
-      ) +
+        'grid',
+        'Cuadrícula de referencia de píxeles',
+        session.grid ? 'active on' : '',
+        '<span class="wide">Retícula</span>',
+      ).replace('<button ', `<button aria-pressed="${session.grid}" `) +
+      (session.grid
+        ? `<button class="gridStep" data-act="gridSize" title="Espaciado de la cuadrícula">${session.gridSize} px</button>`
+        : '') +
       btn('right', 'panelR', 'Parámetros', 'mobile'),
   );
   html(
@@ -152,7 +157,7 @@ function bars() {
   html(
     '#zoom',
     btn('minus', 'minus', 'Reducir') +
-      '<button data-act="fit" id="zl"></button>' +
+      '<button data-act="fit" id="zl" title="Encuadrar lienzo"></button>' +
       btn('plus', 'plus', 'Ampliar') +
       sep +
       btn('fit', 'fit', 'Encuadrar · Mayús+1'),
@@ -166,25 +171,24 @@ function bars() {
   }[session.tool];
   for (let b of all('#tools button,#guides button'))
     b.setAttribute('aria-pressed', String(b.classList.contains('on')));
-  let tabs = (a, arr, v) =>
-    arr
-      .map((s) =>
-        btn(a + ':' + s, '', s, v === s ? 'selected' : '').replace(
-          '<button ',
-          `<button role="tab" aria-selected="${v === s}" `,
-        ),
-      )
-      .join('');
+  const tabBtn = (a, s, selected, controls, icName = '') =>
+    btn(a, icName, s, selected ? 'selected' : '', icName ? s : '').replace(
+      '<button ',
+      `<button role="tab" aria-selected="${selected}" aria-controls="${controls}" tabindex="${selected ? '0' : '-1'}" `,
+    );
+  const leftList =
+    session.view === 'Nodos'
+      ? ['Operadores', 'Recursos']
+      : ['Pila', 'Recursos'];
   html(
     '#leftTabs',
-    tabs(
-      'tab',
-      session.view === 'Nodos'
-        ? ['Operadores', 'Recursos']
-        : ['Pila', 'Recursos'],
-      session.tab,
-    ) +
-      btn('pin', 'pin', 'Fijar biblioteca') +
+    leftList
+      .map((s) => tabBtn('tab:' + s, s, session.tab === s, 'catalog'))
+      .join(''),
+  );
+  html(
+    '#leftActions',
+    btn('pin', 'pin', 'Fijar biblioteca') +
       btn('left', 'panel', 'Contraer panel'),
   );
   $('[data-act=pin]')?.setAttribute(
@@ -193,61 +197,93 @@ function bars() {
   );
   html(
     '#rightTabs',
-    tabs('rightTab', ['Parámetros', 'Datos'], session.right) +
+    ['Parámetros', 'Datos']
+      .map((s) => tabBtn('rightTab:' + s, s, session.right === s, 'inspector'))
+      .join(''),
+  );
+  html(
+    '#rightActions',
+    '<span class="legend" title="◆ cuadro clave · ↯ parámetro vinculado a una señal"><i>◆</i> clave <i>↯</i> señal</span>' +
       btn('right', 'panelR', 'Contraer panel'),
   );
   html(
     '#bottomTabs',
-    btn(
+    tabBtn(
+      'graph',
+      'Grafo nodal',
+      session.bottom === 'Grafo nodal',
       'graph',
       'nodes',
-      'Grafo nodal',
-      session.bottom === 'Grafo nodal' ? 'selected' : '',
-      'Grafo nodal',
-    ).replace(
-      '<button ',
-      `<button role="tab" aria-selected="${session.bottom === 'Grafo nodal'}" `,
     ) +
-      btn(
+      tabBtn(
+        'timeline',
+        'Línea de tiempo',
+        session.bottom === 'Línea de tiempo',
         'timeline',
         'time',
-        'Línea de tiempo',
-        session.bottom === 'Línea de tiempo' ? 'selected' : '',
-        'Línea de tiempo',
-      ).replace(
-        '<button ',
-        `<button role="tab" aria-selected="${session.bottom === 'Línea de tiempo'}" `,
-      ) +
-      '<div class="bar end">' +
-      (session.bottom === 'Grafo nodal'
-        ? btn('gminus', 'minus', 'Reducir grafo') +
-          '<button id="gz" data-act="gfit" title="Zoom del grafo · clic para encuadrar" aria-label="Zoom del grafo, encuadrar"></button>' +
-          btn('gplus', 'plus', 'Ampliar grafo') +
-          btn('gfit', 'fit', 'Encuadrar grafo') +
-          sep +
-          btn(
-            'multiEntradas',
-            'nodes',
-            'Acumular conexiones en una entrada · Mayús al soltar',
-            session.multiEntradas ? 'on' : '',
-            'Múltiples',
-          ) +
-          btn(
-            'quick',
-            'plus',
-            'Añadir operador (Mayús+A)',
-            'border',
-            'Operador',
-          )
-        : '') +
-      btn('collapse', 'down', 'Contraer panel') +
-      '</div>',
+      ),
   );
+  html(
+    '#bottomActions',
+    (session.bottom === 'Grafo nodal'
+      ? btn('gminus', 'minus', 'Reducir grafo') +
+        '<button id="gz" data-act="gfit" title="Zoom del grafo · clic para encuadrar" aria-label="Zoom del grafo, clic para encuadrar"></button>' +
+        btn('gplus', 'plus', 'Ampliar grafo') +
+        sep +
+        btn('autoLayout', 'grid', 'Ordenar grafo') +
+        btn(
+          'graphSnap',
+          'guide',
+          'Ajustar nodos a la grilla',
+          session.graphSnap ? 'on' : '',
+        ).replace(
+          '<button ',
+          `<button aria-pressed="${Boolean(session.graphSnap)}" `,
+        ) +
+        btn('alignNodes:x', '', 'Alinear horizontalmente', 'ico', 'X') +
+        btn('alignNodes:y', '', 'Alinear verticalmente', 'ico', 'Y') +
+        sep +
+        btn(
+          'multiEntradas',
+          'nodes',
+          'Acumular conexiones en una entrada · Mayús al soltar',
+          session.multiEntradas ? 'on' : '',
+          '<span class="wide">Acumular</span>',
+        ).replace(
+          '<button ',
+          `<button aria-pressed="${Boolean(session.multiEntradas)}" `,
+        ) +
+        btn('quick', 'plus', 'Añadir operador (Mayús+A)', 'border', 'Operador')
+      : '') + btn('collapse', 'down', 'Contraer panel'),
+  );
+  const app = $('#app');
+  for (const [act, on] of [
+    ['left', app.classList.contains('pinned')],
+    ['right', $('aside').clientWidth > 42],
+  ])
+    document
+      .querySelector(`header [data-act="${act}"]`)
+      ?.setAttribute('aria-pressed', String(on));
+  document
+    .querySelector('footer [data-act="timeline"]')
+    ?.setAttribute(
+      'aria-pressed',
+      String(
+        session.bottom !== 'Grafo nodal' && session.bottomHeight !== '40px',
+      ),
+    );
   show('#graph', session.bottom === 'Grafo nodal');
   show('#timeline', session.bottom !== 'Grafo nodal');
   $('#app').classList.toggle('tracksOpen', session.bottom !== 'Grafo nodal');
   if (session.bottom !== 'Grafo nodal') timeline();
   $('#app').style.setProperty('--b', session.bottomHeight || '');
+  if (!session.tutorial && session._booted) {
+    setPref('grid', session.grid);
+    setPref('gridSize', session.gridSize);
+    setPref('guide', session.guide);
+    setPref('rules', session.rules);
+    setPref('multiEntradas', session.multiEntradas);
+  }
   gTransform();
   position();
 }

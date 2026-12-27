@@ -3,7 +3,7 @@ import { leerLink } from '../automatizacion.js';
 import { session } from '../session.js';
 import { esc } from './base.js';
 import { label, def } from '../grafos.js';
-import { resumenLink } from './mapping.js';
+import { resumenLink, signalOrigin } from './mapping.js';
 import { btn } from '../components/controls.js';
 import { modal } from '../components/dialog.js';
 
@@ -34,9 +34,9 @@ function paramMenu(k) {
       tr ? 'Añadir cuadro clave' : 'Crear pista',
     ) +
     `<div class="row">${btn('paramCopy:' + k, 'copy', 'Copiar valor', 'border grow', 'Copiar')}${btn('paramPaste:' + k, '', 'Pegar valor', 'border grow', 'Pegar')}${btn('paramReset:' + k, 'reset', 'Restablecer valor', 'border grow', 'Restablecer')}</div>` +
-    btn('learn:' + k, '', 'Asignar control MIDI', 'border') +
-    ((l || midi) &&
-      btn('unlink:' + k, '', 'Desvincular señal y MIDI', 'border'));
+    btn('learn:' + k, '', 'Asignar control MIDI', 'border');
+  if (l || midi)
+    body += btn('unlink:' + k, '', 'Desvincular señal y MIDI', 'border');
   let sigs = nodes().filter(
     (v) =>
       v.id !== n.id && [...def(v).outputs].includes('S') && v.id !== l?.source,
@@ -49,7 +49,7 @@ function paramMenu(k) {
           btn(
             'link:' + k + ':' + v.id,
             '',
-            'Vincular · ' + def(v).name,
+            'Vincular · ' + def(v).name + ' · ' + signalOrigin(v),
             'border',
           ),
         )

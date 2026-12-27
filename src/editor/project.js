@@ -8,6 +8,8 @@ import { resetTracks } from '../components/timeline.js';
 import { normalizarTimeline, normalizarEnlaces } from '../automatizacion.js';
 import {
   def,
+  defaults,
+  idx,
   inputIndex,
   outIndex,
   inputsOf,
@@ -20,6 +22,27 @@ import { fitGraph } from '../ui/graph.js';
 import { render } from '../ui/canvas.js';
 import { sync } from '../media/projection.js';
 
+function syncLoopBounds(canvas) {
+  const dur = canvas?.loopDuration || 10;
+  const rawIn = canvas?.loopIn;
+  const rawOut = canvas?.loopOut;
+  const validIn =
+    rawIn != null && Number.isFinite(rawIn) && rawIn >= 0 && rawIn < dur
+      ? rawIn
+      : null;
+  const validOut =
+    rawOut != null && Number.isFinite(rawOut) && rawOut > 0 && rawOut <= dur
+      ? rawOut
+      : null;
+  if (validIn != null && validOut != null && validIn >= validOut) {
+    session.timelineLoopIn = null;
+    session.timelineLoopOut = null;
+  } else {
+    session.timelineLoopIn = validIn;
+    session.timelineLoopOut = validOut;
+  }
+}
+
 function history(back) {
   let a = back ? undo : redo,
     b = back ? redo : undo;
@@ -28,6 +51,7 @@ function history(back) {
   if (back) historiaT.pop();
   else historiaT.push(now());
   session.project = a.pop();
+  syncLoopBounds(session.project?.canvas);
   if (!sel()) session.selected = nodes()[0]?.id;
   session.selection = [];
   session.graphSel.clear();
@@ -44,10 +68,31 @@ function load(p) {
   clearTimeout(session.auto);
   if (!session.tutorial) resetTracks();
   session.project = p;
+  p.charOverrides =
+    p.charOverrides &&
+    typeof p.charOverrides === 'object' &&
+    !Array.isArray(p.charOverrides)
+      ? p.charOverrides
+      : {};
+  p.timeline =
+    p.timeline && Array.isArray(p.timeline.tracks)
+      ? p.timeline
+      : { tracks: [] };
+  syncLoopBounds(p?.canvas);
   session.project.timeline = normalizarTimeline(
-    session.project.timeline,
+    p.timeline,
     session.project.canvas.loopDuration,
   );
+  for (const n of nodes()) {
+    const i = idx(n);
+    if (i >= 0) {
+      const existing =
+        n.params && typeof n.params === 'object' && !Array.isArray(n.params)
+          ? n.params
+          : {};
+      n.params = { ...defaults(i), ...existing };
+    }
+  }
   session.project.timeline.tracks = session.project.timeline.tracks.filter(
     (tr) => {
       let n = session.project.graph.nodes.find((v) => v.id === tr.nodeId);
@@ -112,7 +157,10 @@ function load(p) {
   if (fixed) msg(fixed + ' conexiones obsoletas reparadas');
   if (!order()) msg('El grafo cargado es cíclico o está incompleto');
   session.playing = false;
-  session.frame = 0;
+  session.frame =
+    session.timelineLoopIn != null
+      ? Math.round(session.timelineLoopIn * (p.canvas.fps || 60))
+      : 0;
   session.cache.clear();
   undo.length = redo.length = historiaT.length = 0;
   session.selection = [];

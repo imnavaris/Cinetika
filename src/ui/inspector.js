@@ -1,13 +1,14 @@
 import { sel, pistaDe, time, duracion } from '../engine/graph.js';
-import { html, all, round, $ } from './base.js';
-import { idx, names, font, schemas, formats } from '../grafos.js';
+import { html, all, round, $, esc } from './base.js';
+import { idx, names, font, defaults, formats } from '../grafos.js';
+import { presetsFor } from '../editor/presets.js';
 import { session } from '../session.js';
 import { btn, ic } from '../components/controls.js';
 import { color, symbols, fonts } from '../engine/fonts.js';
 import { dataPanel } from './data.js';
 import { hex } from '../color.js';
 import { control, section } from './fields.js';
-import { connectionPanel, mappingPanel } from './mapping.js';
+import { connectionPanel, mappingPanel, signalOrigin } from './mapping.js';
 import { clamp } from '../primitivas.js';
 import { gesture } from '../editor/gestures.js';
 import { push, changed } from '../editor/persistence.js';
@@ -19,7 +20,10 @@ import { sound } from '../media/audio.js';
 function inspect() {
   let n = sel();
   if (!n) {
-    html('#inspector', '');
+    html(
+      '#inspector',
+      '<div class="empty">Elegí un nodo del grafo para ver sus parámetros, entradas y mapeos.</div>',
+    );
     html('#help', '');
     return;
   }
@@ -76,20 +80,56 @@ function inspect() {
   if (!chars) body += connectionPanel(n) + mappingPanel(n);
   if (i === 29)
     body += section(
-      '',
-      btn('mic', '', 'Activar micrófono', 'border') +
-        btn('midi', '', 'Conectar MIDI', 'border'),
+      'Origen de la señal',
+      `<div class="source-line"><span class="dot ${session.micStream ? 'live' : ''}"></span>${esc(
+        signalOrigin(n),
+      )}</div>` +
+        btn(
+          'mic',
+          '',
+          session.micStream ? 'Apagar micrófono' : 'Activar micrófono',
+          'border',
+        ) +
+        btn('midi', '', 'Conectar MIDI', 'border') +
+        '<small>Audio de interfaz: assets/ui_click.ogg · Kenney · Interface Sounds · CC0. Las bandas de frecuencia usan el micrófono del navegador.</small>',
     );
   if (i === 34)
     body += section('', btn('projection', '', 'Proyección', 'border'));
   if (i === 3)
     body += section('', btn('uploadImage', '', 'Cargar imagen', 'border'));
+  let presets = !chars ? presetsFor(n.type) : [],
+    presetBar = presets.length
+      ? `<div class="preset-bar row pad" aria-label="Presets del nodo"><span class="dim">Presets</span><div class="row grow" style="flex-wrap:wrap;gap:4px">${presets
+          .map((pr, idxP) => {
+            const on = Object.entries(pr.params || {}).every(
+              ([pk, pv]) =>
+                JSON.stringify(n.params?.[pk]) === JSON.stringify(pv),
+            );
+            return `<button class="border${on ? ' on' : ''}" data-act="applyPreset:${idxP}" aria-pressed="${on}" title="${esc(pr.nota || pr.nombre)}">${esc(pr.nombre)}</button>`;
+          })
+          .join('')}</div></div>`
+      : '';
   if (i === 20 || chars)
-    body += section('', btn('clear', '', 'Restablecer selección', 'border'));
+    body += section(
+      '',
+      btn('clear', '', 'Borrar ediciones por carácter', 'border'),
+    );
   html(
     '#inspector',
-    title + body + '<div class="pad warn" id="error" aria-live="polite"></div>',
+    title +
+      presetBar +
+      body +
+      '<div class="pad warn" id="error" aria-live="polite"></div>',
   );
+  const charBaseValue = (k) => {
+    if (k === 'alpha' || k === 'dScaleX' || k === 'dScaleY') return 1;
+    if (k === 'size') return n?.params?.tamaño ?? 24;
+    if (k === 'color') return n?.params?.color ?? '#111111';
+    if (k === 'fuente') return n?.params?.fuente ?? 'Archivo';
+    if (k === 'trazoColor') return '#000000';
+    if (k === 'pinned') return false;
+    return 0;
+  };
   all('#inspector [data-key]').forEach((el) => {
     let k = el.dataset.key;
     el.oninput = () => {
@@ -111,8 +151,10 @@ function inspect() {
       setParam(k, v, el);
     };
     if (typeof p[k] === 'number') {
-      el.ondblclick = () =>
-        setParam(k, schemas[i]?.[k] ?? (k.includes('Scale') ? 1 : 0));
+      el.ondblclick = () => {
+        const dv = i === -1 ? charBaseValue(k) : defaults(i)?.[k];
+        if (dv !== undefined) setParam(k, dv);
+      };
 
       if (el.type === 'number') {
         let target = el.closest('.field').firstElementChild;
@@ -122,7 +164,7 @@ function inspect() {
             v0 = +el.value,
             editing = false;
           gesture(e, (x, y, ev) => {
-            if (!editing && Math.abs(ev.clientX - x0) < 4) return;
+            if (!editing && Math.abs(ev.clientX - x0) <= 3) return;
             if (!editing) {
               editing = true;
               push();
@@ -144,10 +186,17 @@ function inspect() {
           });
         });
         target.onpointerdown = (e) => {
+          if (e.button !== 0) return;
           e.preventDefault();
-          push();
-          let init = +el.value;
-          gesture(e, (x, y, ev) =>
+          let x0 = e.clientX,
+            init = +el.value,
+            editing = false;
+          gesture(e, (x, y, ev) => {
+            if (!editing && Math.abs(ev.clientX - x0) <= 3) return;
+            if (!editing) {
+              editing = true;
+              push();
+            }
             setParam(
               k,
               clamp(
@@ -160,8 +209,8 @@ function inspect() {
               ),
               null,
               true,
-            ),
-          );
+            );
+          });
         };
 
         target.ondblclick = el.ondblclick;
@@ -172,6 +221,7 @@ function inspect() {
     (el) =>
       (el.oninput = () => {
         push('stop');
+        el.style.background = el.value;
         n.params.paradas[el.dataset.stop] = el.value;
         changed();
       }),
@@ -221,12 +271,27 @@ function setParam(k, v, el, skip = false) {
       if (a.type === 'checkbox') a.checked = v;
       else a.value = Array.isArray(v) ? JSON.stringify(v) : v;
     }
-    if (a.type === 'range')
+    if (a.type === 'color') a.style.background = String(v);
+    if (a.type === 'range') {
+      let span = +a.max - +a.min;
       a.style.setProperty(
         '--fill',
-        (100 * (v - a.min)) / (a.max - a.min) + '%',
+        (span > 0 ? clamp((v - +a.min) / span) * 100 : 0) + '%',
       );
+    }
   });
+  const resetBtn = $(`#inspector [data-key="${k}"]`)
+    ?.closest('.field')
+    ?.querySelector('.field-reset');
+  if (resetBtn) {
+    const dv = session.selection.length ? null : defaults(i)?.[k];
+    resetBtn.hidden = session.selection.length
+      ? !Object.hasOwn(
+          session.project.charOverrides[session.selection[0]] || {},
+          k,
+        )
+      : dv === undefined || JSON.stringify(v) === JSON.stringify(dv);
+  }
   if (i === 33 && ['formato', 'ancho', 'alto'].includes(k)) {
     let p = n.params;
     if (k === 'formato' && formats[v]) [p.ancho, p.alto] = formats[v];

@@ -1,4 +1,4 @@
-import { $, stage, round, ctx, abs, now, canvas, setText } from './base.js';
+import { $, stage, round, ctx, abs, now, setText } from './base.js';
 import { session } from '../session.js';
 import { cssv } from '../engine/fonts.js';
 import { T } from '../primitivas.js';
@@ -12,22 +12,45 @@ import { stageStyle } from '../media/projection.js';
 import { minis } from './previews.js';
 import { dataPanel } from './data.js';
 import { updateTime } from './toolbar.js';
+import { drawReferenceGrid } from './reference-grid.js';
 
 const sheet = $('#sheet'),
   over = $('#overlay'),
   main = $('main'),
   graphEl = $('#graph');
 
+function effectiveDpr() {
+  const nativeDpr =
+    typeof devicePixelRatio === 'number' && Number.isFinite(devicePixelRatio)
+      ? devicePixelRatio
+      : 1;
+  if (session.renderDpr === '1' || session.renderDpr === 1) return 1;
+  if (session.renderDpr === '2' || session.renderDpr === 2) return 2;
+  return Math.min(Math.max(1, nativeDpr), 2);
+}
+
 function position() {
   if (!session.project || stage) return;
   let w = main.clientWidth,
     h = main.clientHeight,
-    { width: W, height: H } = session.project.canvas;
-  session.scale =
-    Math.min((w - (w <= 580 ? 116 : 40)) / W, (h - 126) / H) * session.zoom;
+    vw = typeof innerWidth === 'number' ? innerWidth : 1280,
+    { width: W, height: H } = session.project.canvas,
+    verticalTools = w <= 580 || vw <= 960,
+    toolsEl = $('#tools'),
+    toolsRight =
+      verticalTools && toolsEl?.offsetWidth
+        ? toolsEl.offsetLeft + toolsEl.offsetWidth + 8
+        : 56,
+    leftPad = verticalTools ? Math.max(56, toolsRight) : 20,
+    rightPad = 20,
+    topPad = 52,
+    bottomPad = 52,
+    availW = Math.max(32, w - leftPad - rightPad),
+    availH = Math.max(32, h - topPad - bottomPad);
+  session.scale = Math.min(availW / W, availH / H) * session.zoom;
   session.scale = Math.max(0.01, session.scale);
-  session.ox = (w - W * session.scale) / 2 + session.panX;
-  session.oy = (h - H * session.scale) / 2 + session.panY;
+  session.ox = leftPad + (availW - W * session.scale) / 2 + session.panX;
+  session.oy = topPad + (availH - H * session.scale) / 2 + session.panY;
   Object.assign(sheet.style, {
     left: session.ox + 'px',
     top: session.oy + 'px',
@@ -42,7 +65,7 @@ function overlay() {
   if (!session.project || stage) return;
   let w = main.clientWidth,
     h = main.clientHeight,
-    dpr = Math.min(devicePixelRatio, 2),
+    dpr = effectiveDpr(),
     { width: W, height: H } = session.project.canvas;
   if (over.width !== w * dpr || over.height !== h * dpr) {
     over.width = w * dpr;
@@ -54,6 +77,8 @@ function overlay() {
   q.setTransform(1, 0, 0, 1, 0, 0);
   q.clearRect(0, 0, over.width, over.height);
   q.setTransform(dpr, 0, 0, dpr, 0, 0);
+  q.imageSmoothingEnabled = true;
+  q.imageSmoothingQuality = 'high';
   q.translate(session.ox, session.oy);
   q.scale(session.scale, session.scale);
   q.strokeStyle = cssv('--mint');
@@ -94,6 +119,8 @@ function overlay() {
     for (let x = 0; x < W; x += 100) q.fillText(x, x, -6 / session.scale);
     for (let y = 0; y < H; y += 100) q.fillText(y, -30 / session.scale, y);
   }
+  if (session.grid)
+    drawReferenceGrid(q, W, H, session.gridSize, session.scale, cssv('--mint'));
   let n = session.tool === 'P' ? find(6) : sel(),
     P = session.cache.get(n?.id)?.P;
   if (P && (session.tool === 'P' || session.normals)) {
@@ -136,6 +163,9 @@ function render(force) {
     position();
   }
   let q = ctx(sheet);
+  q.imageSmoothingEnabled = true;
+  q.imageSmoothingQuality = 'high';
+  if (sheet.dataset) sheet.dataset.dpr = String(effectiveDpr());
   q.clearRect(0, 0, W, H);
   if (v instanceof GlyphSet && !session.transparent) {
     const paperNode = find(31);
@@ -146,23 +176,6 @@ function render(force) {
     }
   }
   paint(q, v, W, H);
-  if (session.pixelView && !stage) {
-    let k = Math.min(96 / W, 96 / H),
-      pw = Math.max(1, round(W * k)),
-      ph = Math.max(1, round(H * k));
-    session.pixelBuf ??= canvas(pw, ph);
-    if (session.pixelBuf.width !== pw || session.pixelBuf.height !== ph) {
-      session.pixelBuf.width = pw;
-      session.pixelBuf.height = ph;
-    }
-    let bq = ctx(session.pixelBuf);
-    bq.clearRect(0, 0, pw, ph);
-    bq.drawImage(sheet, 0, 0, pw, ph);
-    q.imageSmoothingEnabled = false;
-    q.clearRect(0, 0, W, H);
-    q.drawImage(session.pixelBuf, 0, 0, W, H);
-    q.imageSmoothingEnabled = true;
-  }
   if (stage) {
     stageStyle();
     session.dirty = false;
@@ -177,7 +190,7 @@ function render(force) {
   if (force || now() - session.lastData > 220) {
     session.lastData = now();
     if (session.right === 'Datos') dataPanel();
-    $('#perf').textContent = session.project.canvas.fps + ' fps';
+    $('#perf').textContent = Math.round(session.actualFPS) + ' fps';
   }
   updateTime();
   session.dirty = false;

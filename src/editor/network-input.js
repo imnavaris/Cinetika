@@ -6,10 +6,12 @@ import {
   bez,
   graph,
   gTransform,
+  updateWiresFor,
+  renderMinimap,
 } from '../ui/graph.js';
 import { local, gesture, worldPos } from './gestures.js';
 import { quick } from '../components/dialog.js';
-import { node, edges, connect, nodes } from '../engine/graph.js';
+import { node, edges, connect, nodes, order } from '../engine/graph.js';
 import {
   resizeCard,
   cardWidth,
@@ -20,8 +22,15 @@ import { session } from '../session.js';
 import { push, changed } from './persistence.js';
 import { selectNode } from './selection.js';
 import { dataPanel } from '../ui/data.js';
-import { outputsOf, inputsOf, inputIndex } from '../grafos.js';
-import { all, msg } from '../ui/base.js';
+import {
+  outputsOf,
+  inputsOf,
+  inputIndex,
+  outIndex,
+  outType,
+  fits,
+} from '../grafos.js';
+import { all, msg, copy } from '../ui/base.js';
 import { sound } from '../media/audio.js';
 import { inspect } from '../ui/inspector.js';
 
@@ -31,20 +40,28 @@ function bindNetworkInput() {
     graphZoom(Math.exp(-e.deltaY * 0.0015), ...local(e, graphEl));
   };
   graphEl.ondblclick = (e) => {
-    if (!e.target.closest('.node')) quick();
+    if (!e.target.closest('.node')) {
+      const [wx, wy] = worldPos(e);
+      quick(wx, wy);
+    }
   };
   graphEl.onpointerdown = (e) => {
     if (e.button === 2) return;
-    let card = e.target.closest('.node'),
+    const card = e.target.closest('.node'),
       port = e.target.closest('.port'),
       edge = e.target.dataset.edge,
       n = node(card?.dataset.node);
     if (n && e.target.closest('.grip')) {
-      resizeCard(e, n, card, session.gz, { gesture, push, wires, changed });
+      resizeCard(e, n, card, session.gz, {
+        gesture,
+        push,
+        wires: () => updateWiresFor([n.id]),
+        changed,
+      });
       return;
     }
     if (edge) {
-      let a = edges().find((x) => x.id === edge);
+      const a = edges().find((x) => x.id === edge);
       if (!a) return;
       selectNode(a.fromNode, true);
       session.wire = edge;
@@ -55,7 +72,7 @@ function bindNetworkInput() {
     if (port) {
       if (!n) return;
       e.preventDefault();
-      let o = port.dataset.out != null,
+      const o = port.dataset.out != null,
         j = +(port.dataset.out ?? port.dataset.in),
         x = n.x + (o ? cardWidth(n) : 0),
         y = n.y + portY(n, o ? outputsOf(n) : inputsOf(n), j);
@@ -65,51 +82,76 @@ function bindNetworkInput() {
       gesture(
         e,
         (_, __, ev) => {
-          let [a, b] = worldPos(ev);
+          const [a, b] = worldPos(ev);
           tmpWire(true, o ? bez(x, y, a, b) : bez(a, b, x, y));
         },
         (ev) => {
           tmpWire(false);
-          let q = document
-              .elementFromPoint(ev.clientX, ev.clientY)
-              ?.closest('.port.valid'),
-            m = node(q?.closest('.node')?.dataset.node);
           if (ev.type === 'pointercancel') {
             graph();
             return;
           }
+          const dropEl = document.elementFromPoint(ev.clientX, ev.clientY);
+          const q = dropEl?.closest('.port.valid'),
+            m = node(q?.closest('.node')?.dataset.node);
           if (q) {
-            push();
-            if (
-              o
-                ? connect(
-                    n,
-                    m,
-                    +q.dataset.in,
-                    j,
-                    false,
-                    session.multiEntradas || ev.shiftKey,
-                  )
-                : connect(
-                    m,
-                    n,
-                    j,
-                    +q.dataset.out,
-                    false,
-                    session.multiEntradas || ev.shiftKey,
-                  )
-            )
+            const prevEdges = copy(edges());
+            const ok = o
+              ? connect(
+                  n,
+                  m,
+                  +q.dataset.in,
+                  j,
+                  false,
+                  session.multiEntradas || ev.shiftKey,
+                )
+              : connect(
+                  m,
+                  n,
+                  j,
+                  +q.dataset.out,
+                  false,
+                  session.multiEntradas || ev.shiftKey,
+                );
+            if (ok) {
+              const nextEdges = session.project.graph.connections;
+              session.project.graph.connections = prevEdges;
+              push();
+              session.project.graph.connections = nextEdges;
               changed();
-            else msg('No se encontró el puerto');
-          } else if (!o) {
+            } else {
+              session.project.graph.connections = prevEdges;
+              msg('No se encontró el puerto');
+            }
+          } else if (
+            !o &&
+            edges().some((a) => a.toNode === n.id && inputIndex(n, a) === j)
+          ) {
             push();
             session.project.graph.connections = edges().filter(
               (a) => a.toNode !== n.id || inputIndex(n, a) !== j,
             );
             changed();
+          } else if (
+            dropEl &&
+            graphEl.contains(dropEl) &&
+            !dropEl.closest('.node')
+          ) {
+            const [wx, wy] = worldPos(ev);
+            const kind = (o ? outputsOf(n) : inputsOf(n))[j];
+            graph();
+            quick(wx, wy, {
+              x: wx,
+              y: wy,
+              isOutput: o,
+              nodeId: n.id,
+              portIndex: j,
+              kind,
+            });
+            return;
           } else {
             sound('error_soft');
-            msg('Soltá sobre un puerto de entrada');
+            msg('Soltá sobre un puerto compatible o en el grafo');
           }
           graph();
         },
@@ -121,22 +163,22 @@ function bindNetworkInput() {
       (!n && e.button === 0 && !session.space) ||
       (n && e.button === 0 && !session.space && e.altKey)
     ) {
-      let x0 = e.clientX,
+      const x0 = e.clientX,
         y0 = e.clientY,
-        moved = false,
         base = e.shiftKey ? new Set(session.graphSel) : new Set(),
         marq = document.createElement('div');
+      let moved = false;
       marq.className = 'marquee';
       marq.style.display = 'none';
       document.body.appendChild(marq);
       gesture(
         e,
         (x, y, ev) => {
-          let dx = ev.clientX - x0,
+          const dx = ev.clientX - x0,
             dy = ev.clientY - y0;
           if (!moved && Math.hypot(dx, dy) < 4) return;
           moved = true;
-          let left = Math.min(x0, ev.clientX),
+          const left = Math.min(x0, ev.clientX),
             top = Math.min(y0, ev.clientY),
             w = Math.abs(dx),
             h = Math.abs(dy),
@@ -148,12 +190,12 @@ function bindNetworkInput() {
             width: w + 'px',
             height: h + 'px',
           });
-          let wx = (left - gr.left - session.gx) / session.gz,
+          const wx = (left - gr.left - session.gx) / session.gz,
             wy = (top - gr.top - session.gy) / session.gz,
             ww = w / session.gz,
             wh = h / session.gz;
-          let next = new Set(base);
-          for (let v of nodes())
+          const next = new Set(base);
+          for (const v of nodes())
             if (
               v.x < wx + ww &&
               v.x + cardWidth(v) > wx &&
@@ -185,12 +227,13 @@ function bindNetworkInput() {
           );
           inspect();
           wires();
+          renderMinimap();
         },
       );
       return;
     }
     if (!n || e.button === 1 || session.space) {
-      let a = session.gx,
+      const a = session.gx,
         b = session.gy;
       session.wire = null;
       wires();
@@ -213,6 +256,7 @@ function bindNetworkInput() {
             el.dataset.node === session.selected,
         ),
       );
+      renderMinimap();
       return;
     }
     if (!(session.graphSel.has(n.id) && session.graphSel.size > 1)) {
@@ -222,54 +266,108 @@ function bindNetworkInput() {
       session.selected = n.id;
       inspect();
     }
-    let ids = session.graphSel.size ? [...session.graphSel] : [n.id],
+    const ids = session.graphSel.size ? [...session.graphSel] : [n.id],
       starts = ids
         .map((id) => {
-          let v = node(id);
+          const v = node(id);
           return v && [v, v.x, v.y];
         })
-        .filter(Boolean),
-      moved = false;
+        .filter(Boolean);
+    let moved = false;
     gesture(
       e,
-      (x, y) => {
+      (x, y, ev) => {
+        if (!moved && Math.hypot(x, y) < 3) return;
         if (!moved) push();
         moved = true;
-        for (let [v, a, b] of starts) {
-          v.x = a + x / session.gz;
-          v.y = b + y / session.gz;
-          let el = document.querySelector(`.node[data-node="${v.id}"]`);
+        const snap = session.graphSnap && !ev.altKey;
+        const step = Math.max(4, session.graphGridSize || 20);
+        for (const [v, a, b] of starts) {
+          let nx = a + x / session.gz;
+          let ny = b + y / session.gz;
+          if (snap) {
+            nx = Math.round(nx / step) * step;
+            ny = Math.round(ny / step) * step;
+          }
+          v.x = nx;
+          v.y = ny;
+          const el = document.querySelector(`.node[data-node="${v.id}"]`);
           if (el) {
             el.style.left = v.x + 'px';
             el.style.top = v.y + 'px';
           }
         }
-        wires();
+        updateWiresFor(ids);
       },
       (ev) => {
         if (!moved) return;
         if (ids.length === 1) {
-          let hit = document
+          const hit = document
               .elementsFromPoint(ev.clientX, ev.clientY)
               .find((x) => x.dataset.edge),
             edge = edges().find((x) => x.id === hit?.dataset.edge);
           if (edge && ![edge.fromNode, edge.toNode].includes(n.id)) {
-            let old = edges(),
-              b = node(edge.toNode);
+            const fromNode = node(edge.fromNode),
+              toNode = node(edge.toNode),
+              srcOutIdx = fromNode ? outIndex(fromNode, edge) : -1,
+              srcKind = fromNode ? outType(fromNode, edge) : null,
+              dstInIdx = toNode ? inputIndex(toNode, edge) : -1,
+              dstKind = dstInIdx >= 0 ? inputsOf(toNode)[dstInIdx] : null,
+              nInputs = [...inputsOf(n)],
+              nOutputs = [...outputsOf(n)],
+              nInIdx =
+                srcKind && fits(srcKind, nInputs[0])
+                  ? 0
+                  : nInputs.findIndex((t) => srcKind && fits(srcKind, t)),
+              nOutIdx = nOutputs.findIndex((t) => dstKind && fits(t, dstKind));
             if (
-              !(
-                connect(node(edge.fromNode), n, 0) &&
-                connect(n, b, inputIndex(b, edge))
-              )
-            )
-              session.project.graph.connections = old;
+              fromNode &&
+              toNode &&
+              srcOutIdx >= 0 &&
+              dstInIdx >= 0 &&
+              nInIdx >= 0 &&
+              nOutIdx >= 0
+            ) {
+              const old = copy(edges());
+              session.project.graph.connections = old.filter(
+                (x) => x.id !== edge.id,
+              );
+              const ok =
+                connect(fromNode, n, nInIdx, srcOutIdx, true, false) &&
+                connect(n, toNode, dstInIdx, nOutIdx, true, false) &&
+                !!order();
+              if (ok) sound('node_connect');
+              else session.project.graph.connections = old;
+            }
           }
         }
         changed();
         wires();
+        renderMinimap();
       },
     );
   };
+  graphEl.addEventListener('keydown', (e) => {
+    const card = e.target.closest?.('.node');
+    if (!card || e.target !== card) return;
+    const n = node(card.dataset.node);
+    if (!n) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selectNode(n.id);
+      card.focus();
+    } else if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      push('nudge' + n.id);
+      const d = e.shiftKey ? 20 : 4;
+      n.x += e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0;
+      n.y += e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0;
+      card.style.left = n.x + 'px';
+      card.style.top = n.y + 'px';
+      updateWiresFor([n.id]);
+      changed();
+    }
+  });
 }
 
 export { bindNetworkInput };

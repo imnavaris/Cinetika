@@ -87,14 +87,15 @@ function dataPanel() {
       row('Sobre umbral', ((100 * over) / d.length).toFixed(1) + ' %') +
       '<canvas id="fieldPic" width="160" height="160"></canvas><canvas id="hist" width="160" height="64"></canvas>' +
       btn('heat', '', 'Mapa de calor', session.heat ? 'on' : 'border');
-  } else if (c.S != null)
+  } else if (c.S != null) {
+    const hist = Array.isArray(c.history) ? c.history : [];
     stats +=
       row('Señal', c.S.toFixed(4)) +
-      row('Mínimo', Math.min(...c.history).toFixed(4)) +
-      row('Máximo', Math.max(...c.history).toFixed(4)) +
+      row('Mínimo', (hist.length ? Math.min(...hist) : 0).toFixed(4)) +
+      row('Máximo', (hist.length ? Math.max(...hist) : 0).toFixed(4)) +
       '<canvas id="scope" width="160" height="64"></canvas>' +
-      btn('resetSignal', '', 'Restablecer rango', 'border');
-  else if (v)
+      btn('resetSignal', '', 'Borrar historial de señal', 'border');
+  } else if (v)
     stats +=
       row('Dimensiones', v.width + ' × ' + v.height + ' px') +
       row('Modo de fusión', n.params.modo || 'Normal');
@@ -106,27 +107,33 @@ function dataPanel() {
       e.target.blur();
       dataPanel();
     };
-  if ($('#scope')) scope(ctx($('#scope')), c.history);
+  if ($('#scope')) {
+    const q = ctx($('#scope'));
+    if (q) scope(q, c.history);
+  }
   if ($('#fieldPic')) {
     let q = ctx($('#fieldPic'));
-    paint(q, v, 160, 160);
-    if (session.heat) {
-      let a = q.getImageData(0, 0, 160, 160);
-      for (let i = 0; i < a.data.length; i += 4) {
-        let x = a.data[i];
-        a.data[i] = 2 * x;
-        a.data[i + 1] = 255 - abs(x - 128) * 2;
-        a.data[i + 2] = 255 - x;
+    if (q) {
+      paint(q, v, 160, 160);
+      if (session.heat) {
+        let a = q.getImageData(0, 0, 160, 160);
+        for (let i = 0; i < a.data.length; i += 4) {
+          let x = a.data[i];
+          a.data[i] = 2 * x;
+          a.data[i + 1] = 255 - abs(x - 128) * 2;
+          a.data[i + 2] = 255 - x;
+        }
+        q.putImageData(a, 0, 0);
       }
-      q.putImageData(a, 0, 0);
     }
     q = ctx($('#hist'));
-    let bars = new Uint32Array(32);
-    v.data.forEach((x) => bars[clamp(floor(x * 32), 0, 31)]++);
-    q.fillStyle = '#f59e0b';
-    bars.forEach((x, j) =>
-      q.fillRect(5 * j, 64, 4, (-64 * x) / Math.max(...bars)),
-    );
+    if (q) {
+      let bars = new Uint32Array(32);
+      v.data.forEach((x) => bars[clamp(floor(x * 32), 0, 31)]++);
+      const maxBar = Math.max(1, ...bars);
+      q.fillStyle = '#f59e0b';
+      bars.forEach((x, j) => q.fillRect(5 * j, 64, 4, (-64 * x) / maxBar));
+    }
   }
 }
 

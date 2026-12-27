@@ -7,23 +7,35 @@ const fields =
       ' ',
     ),
   metrics = new Map(),
-  measure = ctx(canvas(1, 1)),
+  CANONICAL_SIZE = 64,
   fontStr = (f, w, s) => `${w} ${s}px "${f}",Arial,sans-serif`;
 
-function width(c, p) {
-  let k = fontStr(p.fuente, p.peso, p.tamaño),
-    id = k + c;
-  if (!metrics.has(id)) {
-    measure.font = k;
-    if (metrics.size >= 8192) metrics.delete(metrics.keys().next().value);
-    metrics.set(
-      id,
-      p.fuente === 'Space Mono'
-        ? p.tamaño * 0.6
-        : safeMeasure(measure, c, p.tamaño),
-    );
+let measure;
+const getMeasure = () => (measure ??= ctx(canvas(1, 1)));
+
+function evictOldest(map, maxSize) {
+  if (map.size < maxSize) return;
+  const evict = Math.ceil(maxSize * 0.1);
+  const it = map.keys();
+  for (let i = 0; i < evict; i++) {
+    const k = it.next().value;
+    if (k === undefined) break;
+    map.delete(k);
   }
-  return metrics.get(id);
+}
+
+function width(c, p) {
+  if (p.fuente === 'Space Mono') return p.tamaño * 0.6;
+  const id = `${p.fuente}|${p.peso}|${c}`;
+  let unit = metrics.get(id);
+  if (unit === undefined) {
+    evictOldest(metrics, 8192);
+    const q = getMeasure();
+    q.font = fontStr(p.fuente, p.peso, CANONICAL_SIZE);
+    unit = safeMeasure(q, c, CANONICAL_SIZE) / CANONICAL_SIZE;
+    metrics.set(id, unit);
+  }
+  return unit * p.tamaño;
 }
 
 class GlyphSet {
@@ -91,7 +103,8 @@ class GlyphSet {
 }
 
 function ink(g, i, c, s = '') {
-  let v = parseInt(c.slice(1), 16);
+  const str = typeof c === 'string' && c ? c : '#000000';
+  let v = parseInt(str.startsWith('#') ? str.slice(1) : str, 16) || 0;
   g[s + 'r'][i] = v >> 16;
   g[s + 'g'][i] = v >> 8;
   g[s + 'b'][i] = v;

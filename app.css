@@ -1,10 +1,5 @@
-@import './styles/base.css';
-@import './styles/panels.css';
-@import './styles/monitor.css';
-@import './styles/graph.css';
+@import './styles/tokens.css';
+@import './styles/layout.css';
+@import './styles/components.css';
+@import './styles/graph-time.css';
 @import './styles/dialogs.css';
-@import './styles/responsive.css';
-@import './styles/workspace.css';
-@import './styles/network.css';
-@import './styles/time.css';
-@import './styles/overlays.css';

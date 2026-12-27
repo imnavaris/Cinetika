@@ -1,0 +1,649 @@
+body:has(#app):not(.full-comp, .full-graph, .clean) {
+  padding-left: var(--rail-offset);
+}
+
+body.rail-off:has(#app) {
+  --rail-offset: 0px;
+  padding-left: 0;
+}
+
+#rail {
+  display: flex;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  background: var(--bg-base);
+  color: var(--fg-2);
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 4px;
+  align-items: stretch;
+  border-right: var(--line);
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 6;
+}
+
+body.rail-off #rail {
+  display: none;
+}
+
+:is(.full-comp, .full-graph, .clean) #rail {
+  display: none;
+}
+
+#rail button {
+  display: flex;
+  height: 60px;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 500;
+  gap: 5px;
+  padding: 4px 2px;
+  color: var(--fg-2);
+  border: 1px solid transparent;
+  border-radius: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#rail svg {
+  width: 20px;
+  height: 20px;
+}
+
+#rail [data-act='theme'] {
+  margin-top: auto;
+}
+
+#rail button:last-child[data-act='rail'] {
+  margin-top: 0;
+}
+
+#rail button:hover,
+#rail button:focus-visible {
+  color: var(--fg-1);
+  background: var(--bg-surface);
+  border-color: var(--border-1);
+}
+
+body:has(.shelf [data-act='tab:Operadores'].selected) #rail button:first-child,
+body:has(.shelf [data-act='tab:Recursos'].selected) #rail button:nth-child(3) {
+  color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 10%, var(--bg-panel));
+  border-color: var(--border-1);
+  box-shadow: inset 2px 0 var(--mint);
+}
+
+#app {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  --left: 0px;
+  --right: min(var(--r), 34vw);
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+  grid-template-rows: var(--toolbar) minmax(0, 1fr) min(var(--b), 56vh) var(
+      --transport-h
+    );
+}
+
+body:not(.full-comp, .full-graph, .clean) #app.pinned.shelf {
+  --left: min(var(--l), 25vw);
+}
+
+#app > header {
+  grid-area: 1 / 1 / 2 / -1;
+}
+
+#app > footer {
+  grid-area: 4 / 1 / 5 / -1;
+}
+
+#app > main {
+  grid-area: 2 / 2 / 3 / 3;
+}
+
+#app > aside {
+  grid-area: 2 / 3 / 3 / 4;
+}
+
+#app > nav {
+  grid-area: 2 / 1 / 3 / 2;
+}
+
+#app > #lower {
+  grid-area: 3 / 1 / 4 / -1;
+}
+
+header,
+footer,
+aside,
+nav,
+#lower {
+  background: var(--bg-panel);
+  min-width: 0;
+  min-height: 0;
+}
+
+nav,
+aside,
+#lower {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+header {
+  border-bottom: var(--line);
+  padding: 0 12px;
+  gap: 8px;
+  z-index: 4;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+footer {
+  border-top: var(--line);
+  padding: 0 12px;
+  gap: 10px;
+  color: var(--fg-2);
+  font-size: 12px;
+  z-index: 4;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+nav {
+  border-right: var(--line);
+}
+
+aside {
+  border-left: var(--line);
+}
+
+#lower {
+  border-top: var(--line);
+  z-index: 1;
+}
+
+body:not(.rail-off) header [data-act='rail'] {
+  display: none;
+}
+
+#app:not(.shelf) > nav:not(.open) {
+  display: none;
+}
+
+body:not(.full-comp, .full-graph, .clean) #app.shelf:not(.pinned) > nav {
+  position: fixed;
+  inset: var(--toolbar) auto var(--transport-h) var(--rail-offset);
+  width: min(var(--l), 74vw);
+  background: var(--bg-panel);
+  opacity: 1;
+  z-index: 40;
+  box-shadow: 10px 0 24px #0005;
+}
+
+.tabs.tablist-wrap,
+.tablist-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  height: auto;
+  min-height: 38px;
+  flex-shrink: 0;
+  border-bottom: var(--line);
+  padding: 4px 8px;
+  background: var(--bg-panel);
+  overflow: visible;
+}
+
+.tablist-wrap [role='tablist'] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  height: auto;
+  min-height: 30px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.tablist-wrap .bar.end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+
+.split {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+  right: -3px;
+}
+
+.split::after,
+#verticalSplit::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.split:hover,
+#verticalSplit:hover {
+  background: color-mix(in srgb, var(--mint) 40%, transparent);
+}
+
+aside .split {
+  left: -3px;
+  right: auto;
+}
+
+#lower .split {
+  height: 6px;
+  width: 100%;
+  right: auto;
+  left: 0;
+  top: -3px;
+  cursor: ns-resize;
+}
+
+#verticalSplit {
+  display: none;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  touch-action: none;
+  background-color: var(--bg-base);
+  container-type: inline-size;
+}
+
+.clean #app,
+.full-comp #app {
+  grid-template-columns: 0 1fr 0;
+  grid-template-rows: 0 1fr 0 0;
+}
+
+.clean #app > :not(main),
+.clean .float,
+.full-comp #app > :not(main),
+.full-comp #app .float {
+  display: none !important;
+}
+
+.full-graph #app {
+  grid-template-columns: 0 1fr 0;
+  grid-template-rows: 0 0 1fr 0;
+}
+
+.full-graph #app > :not(#lower),
+.full-graph #app .float {
+  display: none !important;
+}
+
+.mobile {
+  display: none;
+}
+
+@media (min-width: 961px) {
+  body:not(.full-comp, .full-graph, .clean)
+    #app:is([data-layout='patch'], [data-layout='edit'])
+    > nav {
+    grid-row: 2 / 4;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] {
+    --right: min(var(--r), 40vw);
+    grid-template-rows:
+      var(--toolbar) minmax(0, 1fr) min(var(--b), 56vh)
+      var(--transport-h);
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] > main {
+    grid-area: 2 / 3 / 3 / 4;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] > aside {
+    grid-area: 3 / 3 / 4 / 4;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='patch'] > #lower {
+    grid-area: 2 / 2 / 4 / 3;
+    border-right: var(--line);
+  }
+
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch']
+    #lower
+    .split {
+    display: none;
+  }
+
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch']
+    aside
+    .split {
+    top: calc(-100dvh + var(--toolbar) + var(--transport-h) + 100%);
+    height: calc(100dvh - var(--toolbar) - var(--transport-h));
+  }
+
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch']
+    #verticalSplit {
+    display: block;
+    position: absolute;
+    top: -3px;
+    left: 0;
+    right: 0;
+    height: 6px;
+    cursor: ns-resize;
+    z-index: 8;
+  }
+
+  #app[data-layout='patch'].patchWide > aside {
+    display: none !important;
+  }
+
+  body:not(.full-comp, .full-graph, .clean)
+    #app[data-layout='patch'].patchWide
+    > main {
+    grid-area: 2 / 3 / 4 / 4;
+  }
+
+  #app[data-layout='patch'] #bottomActions [data-act='collapse'] {
+    display: none;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='edit'] > aside {
+    grid-row: 2 / 4;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app[data-layout='edit'] > #lower {
+    grid-area: 3 / 2 / 4 / 3;
+  }
+}
+
+@media (min-height: 840px) and (min-width: 961px) {
+  body:not(.clean, .full-graph, .full-comp)
+    #app.tracksOpen:not([data-layout='patch']):has(.bezier) {
+    grid-template-rows:
+      var(--toolbar) minmax(0, 1fr) clamp(400px, var(--b), 56vh)
+      var(--transport-h);
+  }
+}
+
+@media (max-width: 1250px) {
+  :root {
+    --rail: 86px;
+    --l: clamp(220px, 20vw, 268px);
+    --r: clamp(256px, 24vw, 320px);
+  }
+
+  #rail button {
+    font-size: 10px;
+  }
+
+  header {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .tablist-wrap [role='tablist'] {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 1100px) {
+  #app > header .shortcut {
+    font-size: 0;
+    gap: 0;
+    width: 30px;
+    padding: 0;
+  }
+
+  #app .layouts button {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 960px) {
+  :root {
+    --rail: 58px;
+    --l: 252px;
+    --r: 268px;
+  }
+
+  .wide,
+  #frame {
+    display: none;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app.pinned.shelf {
+    --left: 0px;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app.shelf > nav {
+    position: fixed;
+    inset: var(--toolbar) auto var(--transport-h) var(--rail-offset);
+    width: min(var(--l), 74vw);
+    background: var(--bg-panel);
+    opacity: 1;
+    z-index: 40;
+  }
+
+  #rail button {
+    font-size: 10px;
+    height: 54px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --rail: 46px;
+    --toolbar: 44px;
+    --transport-h: 46px;
+    --b: 32vh;
+  }
+
+  body:not(.full-comp, .full-graph, .clean) #app {
+    --left: 0px;
+    --right: 0px;
+  }
+
+  #rail button {
+    font-size: 0;
+    line-height: 0;
+    height: 46px;
+    gap: 0;
+  }
+
+  #rail button span {
+    display: none;
+  }
+
+  .mobile {
+    display: flex !important;
+  }
+
+  #app > header {
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  #app > header > .grow {
+    min-width: 0;
+    max-width: none;
+    flex: 0 0 auto;
+    margin-right: auto;
+  }
+
+  #app > header #title,
+  #app > header [data-act='fullCanvas'],
+  #app > header [data-act='fullGraph'],
+  #app #dims,
+  #app #perf {
+    display: none;
+  }
+
+  #app > header button {
+    height: 26px;
+  }
+
+  #app > header button.ico,
+  #app > header .shortcut {
+    width: 26px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+
+  #app > header [data-act='export'] {
+    width: 28px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+
+  #app .layouts {
+    padding: 2px;
+    gap: 1px;
+  }
+
+  #app .layouts button {
+    height: 24px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+
+  #app .wordmark {
+    font-size: 14px;
+    padding-right: 6px;
+    gap: 4px;
+  }
+
+  #app > footer {
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  #app #transport {
+    gap: 1px;
+  }
+
+  #app #transport button,
+  #app > footer button {
+    height: 26px;
+    min-width: 24px;
+    width: 24px;
+    padding: 0;
+  }
+
+  #app #play {
+    width: 30px;
+  }
+
+  #app #clock {
+    min-width: 0;
+    font-size: 11px;
+  }
+
+  #app .ruler {
+    min-width: 32px;
+  }
+
+  aside:not(.open) {
+    border-left: 0;
+    display: none !important;
+  }
+
+  #app:not(.shelf) > nav:not(.open) {
+    border-right: 0;
+    display: none !important;
+  }
+
+  #app > aside.open,
+  #app.shelf > nav,
+  #app > nav.open {
+    display: flex !important;
+    position: fixed;
+    top: var(--toolbar);
+    bottom: var(--transport-h);
+    width: min(300px, calc(100vw - var(--rail-offset) - 8px));
+    background: var(--bg-panel);
+    opacity: 1;
+    z-index: 40;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  #app > aside.open {
+    right: 0;
+  }
+
+  #app.shelf > nav,
+  #app > nav.open {
+    left: var(--rail-offset);
+  }
+}
+
+@media (max-width: 480px) {
+  #app #num,
+  #app .wordmark span {
+    display: none;
+  }
+
+  #app .wordmark {
+    padding-right: 4px;
+  }
+
+  #app > header > .grow {
+    display: none;
+  }
+
+  #app > header .layouts {
+    margin-right: auto;
+  }
+}
+
+@media (max-height: 760px) {
+  :root {
+    --b: clamp(188px, 28vh, 224px);
+  }
+
+  .section {
+    gap: 8px;
+    padding: 9px 12px;
+  }
+}
+
+@media (max-height: 560px) {
+  :root {
+    --b: 140px;
+  }
+
+  .tablist-wrap {
+    min-height: 34px;
+  }
+
+  #inspector .section {
+    gap: 5px;
+    padding: 7px 12px;
+  }
+}

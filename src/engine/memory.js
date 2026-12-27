@@ -1,5 +1,5 @@
-// History is scoped to a render cache, so thumbnails, export and live playback
-// cannot feed one another. Only the previous completed frame may be sampled.
+// El historial se limita a cada caché de render, de modo que miniaturas, exportación y reproducción
+// en vivo no se contaminen entre sí. Solo se puede muestrear el cuadro completo anterior.
 const history = new WeakMap();
 export function beginFrame(cache, frame, connections) {
   const delayed = connections.filter((e) => e.delayed && !e.patch);

@@ -1,9 +1,24 @@
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
 
-test('service worker precaches todos los módulos de la app', async () => {
+function listFiles(dir, ext) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listFiles(full, ext));
+    else if (entry.name.endsWith(ext)) out.push(full);
+  }
+  return out.sort();
+}
+
+test('service worker precaches todos los módulos, estilos y recursos de la app', async () => {
+  const root = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname),
+    '..',
+  );
   const listeners = {},
     cached = [],
     context = {
@@ -34,6 +49,34 @@ test('service worker precaches todos los módulos de la app', async () => {
   let pending;
   listeners.install({ waitUntil: (promise) => (pending = promise) });
   await pending;
-  for (const path of ['/app.js', '/src/proyecto.js', '/src/medidas.js', '/src/automatizacion.js', '/src/mp4.js'])
-    assert.ok(cached.includes(path), path);
+
+  const coreAssets = [
+    '/',
+    '/index.html',
+    '/manifest.webmanifest',
+    '/icon.svg',
+    '/app.css',
+    '/app.js',
+    '/fonts/fonts.css',
+    '/assets/icons/studio.svg',
+    '/assets/ui_click.ogg',
+  ];
+  const diskJs = listFiles(path.join(root, 'src'), '.js').map(
+    (f) => '/' + path.relative(root, f).replaceAll(path.sep, '/'),
+  );
+  const diskCss = listFiles(path.join(root, 'styles'), '.css').map(
+    (f) => '/' + path.relative(root, f).replaceAll(path.sep, '/'),
+  );
+  const expected = [...coreAssets, ...diskJs, ...diskCss];
+
+  for (const p of expected) {
+    assert.ok(cached.includes(p), `Falta en SHELL de pwa/sw.js: ${p}`);
+  }
+  const expectedSet = new Set(expected);
+  const stale = cached.filter(
+    (p) =>
+      (p.startsWith('/src/') || p.startsWith('/styles/')) &&
+      !expectedSet.has(p),
+  );
+  assert.deepEqual(stale, [], `Rutas obsoletas en SHELL: ${stale.join(', ')}`);
 });

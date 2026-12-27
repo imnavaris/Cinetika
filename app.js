@@ -8,9 +8,9 @@ import { bindAudio } from './src/media/audio.js';
 import { bindShortcuts } from './src/editor/shortcuts.js';
 import { bindDiagnostics } from './src/editor/diagnostics.js';
 import { session } from './src/session.js';
-import { pref } from './src/editor/preferences.js';
+import { pref, setPref } from './src/editor/preferences.js';
 import { stage, validProject } from './src/ui/base.js';
-import { initWorkspace } from './src/components/workspace.js';
+import { initWorkspace, applyPreferences } from './src/components/workspace.js';
 import { installCommands } from './src/components/commands.js';
 import { act } from './src/editor/actions.js';
 import { ic } from './src/components/controls.js';
@@ -18,7 +18,8 @@ import { selectNode } from './src/editor/selection.js';
 import { sel } from './src/engine/graph.js';
 import { idx } from './src/grafos.js';
 import { fitGraph } from './src/ui/graph.js';
-import { graphEl, sheet, position, main } from './src/ui/canvas.js';
+import { graphEl, sheet, position, main, render } from './src/ui/canvas.js';
+import { glyphBits } from './src/engine/raster.js';
 import { example } from './src/editor/examples.js';
 import { restoreMirror, store } from './src/editor/storage.js';
 import { stageStyle, channelInit } from './src/media/projection.js';
@@ -45,11 +46,12 @@ bindShortcuts();
 
 bindDiagnostics();
 
-session.muted = pref('mute') === 'true';
+if (!stage) initWorkspace();
+else applyPreferences();
+
+session.muted = pref('mute') !== null ? pref('mute') === 'true' : session.muted;
 
 session.volume = Number.isFinite(session.vol) ? session.vol : 0.25;
-
-if (!stage) initWorkspace();
 
 session.paletteMenu = stage
   ? null
@@ -82,6 +84,22 @@ if (stage) {
     session.project = example(0);
     load(session.project);
   }
+  applyPreferences();
+  session._booted = true;
+  window.addEventListener('pagehide', () => {
+    if (session.tutorial) return;
+    setPref('loop', session.loop);
+    setPref('grid', session.grid);
+    setPref('gridSize', session.gridSize);
+    setPref('guide', session.guide);
+    setPref('rules', session.rules);
+    setPref('multiEntradas', session.multiEntradas);
+    setPref('graphSnap', session.graphSnap);
+    setPref('graphGridSize', session.graphGridSize);
+    setPref('autoSave', session.autoSave);
+    setPref('autoSaveMs', session.autoSaveMs);
+    setPref('renderDpr', session.renderDpr);
+  });
   new ResizeObserver(position).observe(main);
   window.onresize = () => {
     position();
@@ -102,6 +120,11 @@ document.addEventListener('fullscreenchange', () => {
 channelInit();
 
 fontLoad();
+
+document.fonts?.ready?.then(() => {
+  glyphBits.clear();
+  if (session.project) render(true);
+});
 
 if ('serviceWorker' in navigator)
   navigator.serviceWorker

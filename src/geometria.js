@@ -592,6 +592,113 @@ export function ease(u, m) {
       return u;
   }
 }
+export function warpPath(pathSet, p, f, W, H, t = 0) {
+  const res = new PathSet();
+  if (!(pathSet instanceof PathSet) || !pathSet.paths.length) return res;
+  const amp = Number.isFinite(p.amplitud) ? p.amplitud : 40,
+    freq = Number.isFinite(p.frecuencia) ? p.frecuencia : 0.02,
+    vel = Number.isFinite(p.velocidad) ? p.velocidad : 1.5,
+    sem = Number.isFinite(p.semilla) ? p.semilla : 42,
+    modo = p.modo || 'Onda',
+    cx = W / 2,
+    cy = H / 2,
+    hasField = f && typeof f.sampleBilinear === 'function';
+
+  for (const path of pathSet.paths) {
+    const pts = path.points,
+      cum = path.cumLen,
+      n = pts.length >> 1;
+    if (n < 2) continue;
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const x = pts[k * 2],
+        y = pts[k * 2 + 1];
+      let nx = 0,
+        ny = 0;
+      if (modo === 'Onda' || (modo === 'Campo' && !hasField)) {
+        const kp = k > 0 ? k - 1 : path.closed && n > 2 ? n - 2 : 0,
+          kn = k < n - 1 ? k + 1 : path.closed && n > 2 ? 1 : n - 1,
+          tx = pts[kn * 2] - pts[kp * 2],
+          ty = pts[kn * 2 + 1] - pts[kp * 2 + 1],
+          len = hypot(tx, ty) || 1;
+        nx = -ty / len;
+        ny = tx / len;
+      }
+      let ox = x,
+        oy = y;
+      if (modo === 'Ruido') {
+        ox = x + noise(x * freq + sem, y * freq, t * vel) * amp;
+        oy = y + noise(x * freq + 31.7, y * freq + sem, t * vel) * amp;
+      } else if (modo === 'Campo' && hasField) {
+        const v = f.sampleBilinear(x / (W || 1), y / (H || 1)),
+          gx = (f.sampleBilinear((x + 4) / (W || 1), y / (H || 1)) - v) * 20,
+          gy = (f.sampleBilinear(x / (W || 1), (y + 4) / (H || 1)) - v) * 20;
+        ox = x + gx * amp;
+        oy = y + gy * amp;
+      } else if (modo === 'Torsión') {
+        const dx = x - cx,
+          dy = y - cy,
+          r = hypot(dx, dy),
+          ang = (r * freq * 0.25 + t * vel * 0.2) * (amp / 40),
+          ca = cos(ang),
+          sa = sin(ang);
+        ox = cx + dx * ca - dy * sa;
+        oy = cy + dx * sa + dy * ca;
+      } else {
+        const off = amp * sin(cum[k] * freq + t * vel + sem);
+        ox = x + nx * off;
+        oy = y + ny * off;
+      }
+      if (Number.isFinite(ox) && Number.isFinite(oy)) out.push([ox, oy]);
+    }
+    res.add(out, path.closed);
+  }
+  return res;
+}
+
+export function morphPaths(p1, p2, p = {}) {
+  const res = new PathSet(),
+    has1 = p1 instanceof PathSet && p1.paths.length > 0,
+    has2 = p2 instanceof PathSet && p2.paths.length > 0;
+  if (!has1 && !has2) return res;
+  if (!has1 || !has2) {
+    const src = has1 ? p1 : p2;
+    for (const path of src.paths) {
+      const pts = [];
+      for (let i = 0; i < path.points.length; i += 2)
+        pts.push([path.points[i], path.points[i + 1]]);
+      res.add(pts, !!(p.cerrar || path.closed));
+    }
+    return res;
+  }
+  const u = clamp(Number.isFinite(p.progreso) ? p.progreso : 0.5, 0, 1),
+    samples = clamp(
+      round(Number.isFinite(p.muestras) ? p.muestras : 256),
+      2,
+      2048,
+    ),
+    total = Math.max(p1.paths.length, p2.paths.length),
+    out1 = {},
+    out2 = {};
+  for (let j = 0; j < total; j++) {
+    const ia = j % p1.paths.length,
+      ib = j % p2.paths.length,
+      pa = p1.paths[ia],
+      pb = p2.paths[ib],
+      pts = [];
+    for (let k = 0; k <= samples; k++) {
+      const frac = k / samples;
+      p1.sampleAt(ia, frac * pa.totalLen, out1);
+      p2.sampleAt(ib, frac * pb.totalLen, out2);
+      const x = lerp(out1.x, out2.x, u),
+        y = lerp(out1.y, out2.y, u);
+      if (Number.isFinite(x) && Number.isFinite(y)) pts.push([x, y]);
+    }
+    res.add(pts, !!(p.cerrar || (pa.closed && pb.closed)));
+  }
+  return res;
+}
+
 export function wave(a, form) {
   let q = mod(a / T, 1);
   return form === 'Coseno'

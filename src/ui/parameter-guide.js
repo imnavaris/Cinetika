@@ -258,7 +258,93 @@ const notes = {
   suavizadoBordes: 'Atenuación hacia el límite del área proyectada.',
   título: 'Nombre visible de la anotación en el grafo.',
   cuerpo: 'Texto libre para documentar el propósito del grupo.',
-  colorBorde: 'Identificador visual de la anotación.',
+  colorBorde: 'Identificador visual del marco o anotación.',
+  cantidad: 'Número total de glifos o partículas generados por el operador.',
+  patrón:
+    'Distribución espacial o cinemática que ordena los puntos de emisión.',
+  dispersión:
+    'Apertura angular en grados alrededor de la dirección principal de emisión.',
+  gravedad:
+    'Aceleración vertical en píxeles por segundo al cuadrado aplicada a cada partícula.',
+  vida: 'Duración del ciclo de cada partícula antes de reaparecer en el emisor.',
+  colorRelleno: 'Tinta interior aplicada al polígono rasterizado.',
+  colorTrazo: 'Tinta del contorno vectorial rasterizado.',
+  grosorTrazo: 'Espesor del contorno en píxeles. Cero desactiva la línea.',
+  rellenar: 'Activa el relleno sólido dentro del contorno cerrado.',
+  suavizadoBorde:
+    'Desenfoque en píxeles aplicado al borde de la máscara rasterizada.',
+  cerrar: 'Conecta el último vértice con el primero antes de procesar.',
+  muestras: 'Cantidad de puntos remuestreados para emparejar ambos trazos.',
+  pasoPx: 'Distancia en píxeles entre copias consecutivas de la estela.',
+  escalaPaso:
+    'Variación incremental de escala aplicada en cada paso de la estela.',
+  opacidadInicio: 'Transparencia asignada a la primera copia de la estela.',
+  opacidadFin:
+    'Transparencia final hacia la cual convergen las copias más lejanas.',
+  colorFinal:
+    'Tinta destino con la que se interpola el color al final de la estela.',
+  sectores: 'Cantidad de cuñas radiales en las que se divide el caleidoscopio.',
+  reflejarAlternos:
+    'Invierte la simetría en los sectores impares para crear reflexión continua.',
+  torsión:
+    'Rotación progresiva aplicada en función de la distancia radial al centro.',
+  radioOffset:
+    'Desplazamiento radial desde el centro antes de duplicar por sector.',
+  fuerza: 'Intensidad del desplazamiento hacia el atractor o vórtice.',
+  rotarTangente:
+    'Giro adicional alineado con la tangente alrededor del atractor.',
+  escalarProximidad:
+    'Variación de tamaño aplicada según la cercanía al centro de influencia.',
+  ventana:
+    'Fracción del intervalo total que ocupa la animación individual de cada glifo.',
+  curva:
+    'Perfil de aceleración aplicado dentro de la ventana de cada elemento.',
+  orden: 'Secuencia según la cual los glifos inician su transición escalonada.',
+  desplazamientoY:
+    'Desplazamiento vertical inicial en píxeles antes de completar la cascada.',
+  escalaInicial: 'Escala de partida de cada glifo al comienzo de su ventana.',
+  rotaciónInicial:
+    'Ángulo inicial en grados antes de volver a la orientación final.',
+  opacidadInicial: 'Transparencia inicial del glifo al arrancar la transición.',
+  tamañoCelda:
+    'Paso de la retícula de trama en píxeles. Valores altos producen puntos gruesos.',
+  colorClaro: 'Tinta asignada a las luminancias altas del duotono o trama.',
+  colorOscuro: 'Tinta asignada a las luminancias bajas del duotono o trama.',
+  repeticionesX:
+    'Cantidad de repeticiones horizontales dentro del cuadro de salida.',
+  repeticionesY:
+    'Cantidad de repeticiones verticales dentro del cuadro de salida.',
+  desfase:
+    'Desplazamiento fraccional alternado entre filas o bandas del mosaico.',
+  ataque: 'Tiempo en segundos que tarda la envolvente en subir hasta el pico.',
+  sostenido:
+    'Nivel normalizado que mantiene la envolvente mientras dura el pulso.',
+  liberación: 'Tiempo en segundos de caída tras finalizar el sostenido.',
+  cicloBPM:
+    'Dispara la envolvente automáticamente siguiendo el tempo del proyecto.',
+  umbralDisparo:
+    'Nivel mínimo de la señal de entrada necesario para iniciar el ataque.',
+  entradaMin:
+    'Valor inferior esperado de la señal entrante antes de reescalar.',
+  entradaMax:
+    'Valor superior esperado de la señal entrante antes de reescalar.',
+  salidaMin: 'Límite inferior del intervalo de salida reescalado.',
+  salidaMax: 'Límite superior del intervalo de salida reescalado.',
+  suavizadoSubida:
+    'Inercia aplicada cuando la señal crece; evita saltos bruscos ascendentes.',
+  suavizadoBajada:
+    'Inercia aplicada cuando la señal cae; suaviza el retorno a cero.',
+  cuantizarPasos:
+    'Divide la salida en escalones discretos. Cero mantiene señal continua.',
+  modoFuera:
+    'Comportamiento cuando la entrada excede el intervalo configurado.',
+  margen:
+    'Ancho del marco o radio de recorte respecto a los bordes del lienzo.',
+  grosorBorde: 'Espesor de la línea interior del marco o máscara editorial.',
+  colorMarco: 'Tinta sólida que cubre la zona exterior del recorte editorial.',
+  marcasRegistro:
+    'Dibuja cruces de registro y marcas de corte en los márgenes.',
+  opacidad: 'Opacidad global aplicada al marco editorial sobre la composición.',
 };
 export function describeParameter(i, key) {
   if (key === 'formato' && i === 33)
@@ -267,5 +353,37 @@ export function describeParameter(i, key) {
     return 'Origen de la señal. Para el micrófono hay que conceder acceso al dispositivo.';
   if (key === 'frecuencia' && i === 27)
     return 'Ciclos por segundo del oscilador en modo Hz. Con BPM se usa la división del tempo.';
+  if (key === 'frecuencia' && i === 39)
+    return 'Densidad espacial de la deformación a lo largo del trazado.';
+  if (key === 'velocidad' && i === 36)
+    return 'Rapidez inicial de emisión en píxeles por segundo.';
+  if (key === 'velocidad' && i === 39)
+    return 'Velocidad de desplazamiento de fase en la deformación del trazo.';
+  if (key === 'decaimiento' && i === 47)
+    return 'Tiempo en segundos de caída desde el pico hasta el nivel sostenido.';
+  if (key === 'amplitud' && i === 39)
+    return 'Desplazamiento máximo en píxeles aplicado sobre el trazado.';
+  if (key === 'amplitud' && i === 47)
+    return 'Factor de escala aplicado al nivel resultante de la envolvente.';
+  if (key === 'copias' && i === 41)
+    return 'Número de ecos desplazados en el tiempo y el espacio detrás del original.';
+  if (key === 'ángulo' && i === 36)
+    return 'Dirección media de lanzamiento en grados dentro del plano.';
+  if (key === 'ángulo' && i === 41)
+    return 'Dirección de desplazamiento en grados entre copias sucesivas de la estela.';
+  if (key === 'ángulo' && i === 45)
+    return 'Inclinación en grados de la retícula de puntos o líneas de trama.';
+  if (key === 'patrón' && i === 37)
+    return 'Algoritmo geométrico que distribuye los puntos de la constelación.';
+  if (key === 'radio' && i === 37)
+    return 'Radio máximo en píxeles ocupado por la constelación tipográfica.';
+  if (key === 'radio' && i === 43)
+    return 'Radio de influencia en píxeles dentro del cual actúa el atractor.';
+  if (key === 'forma' && i === 49)
+    return 'Geometría de apertura del marco editorial sobre la imagen.';
+  if (key === 'división' && i === 47)
+    return 'Subdivisión rítmica respecto al tempo cuando el ciclo BPM está activo.';
+  if (key === 'rotación' && i === 46)
+    return 'Giro aplicado al conjunto de repeticiones del mosaico en grados.';
   return notes[key];
 }

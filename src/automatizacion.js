@@ -41,6 +41,7 @@ export function normalizarPista(tr, duracion = 10) {
     ...tr,
     curve: CURVAS.includes(tr.curve) ? tr.curve : 'Lineal',
     ...(tr.curve === 'Bézier' ? { handles: handles(tr.handles) } : {}),
+    ...(typeof tr.muted === 'boolean' ? { muted: tr.muted } : {}),
     keys: dedup,
   };
 }
@@ -60,6 +61,8 @@ export function normalizarTimeline(timeline, duracion = 10) {
           duracion,
         ).keys;
         if (tr.curve !== 'Lineal') prev.curve = tr.curve;
+        if (typeof tr.muted === 'boolean')
+          prev.muted = Boolean(prev.muted || tr.muted);
       }
     }
   return {
@@ -161,7 +164,7 @@ export function evaluarParametros(nodo, t, tracks = [], leerSenal = () => 0) {
   const p = { ...(nodo?.params || {}) };
   if (!nodo) return p;
   for (const tr of tracks)
-    if (tr && tr.nodeId === nodo.id && tr.key in p)
+    if (tr && !tr.muted && tr.nodeId === nodo.id && tr.key in p)
       p[tr.key] = evaluarPista(tr, t, p[tr.key]);
   for (const [k, raw] of Object.entries(nodo.links || {})) {
     const base = Number(p[k]);
@@ -177,6 +180,8 @@ export function evaluarParametros(nodo, t, tracks = [], leerSenal = () => 0) {
 
 export function valorBaseEn(nodo, key, t, tracks = []) {
   if (!nodo || typeof nodo.params?.[key] !== 'number') return 0;
-  const tr = tracks.find((x) => x.nodeId === nodo.id && x.key === key);
+  const tr = tracks.find(
+    (x) => x && !x.muted && x.nodeId === nodo.id && x.key === key,
+  );
   return tr ? evaluarPista(tr, t, nodo.params[key]) : nodo.params[key];
 }

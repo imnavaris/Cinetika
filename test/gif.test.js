@@ -293,3 +293,88 @@ test('GIF no confunde un color opaco con el índice transparente', () => {
   assert.notEqual(decoded[0], transparent);
   assert.equal(decoded[1], transparent);
 });
+
+test('múltiples cuadros animados con cambio parcial se decodifican correctamente', async () => {
+  const w = 64,
+    h = 48,
+    bits = 6,
+    colors = 1 << bits,
+    g = new Gif(w, h, 24, colors, false);
+  const f0 = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    f0[i * 4] = 240;
+    f0[i * 4 + 1] = 240;
+    f0[i * 4 + 2] = 240;
+    f0[i * 4 + 3] = 255;
+  }
+  const f1 = new Uint8ClampedArray(f0);
+  for (let y = 10; y < 20; y++) {
+    for (let x = 12; x < 28; x++) {
+      const idx = (y * w + x) * 4;
+      f1[idx] = 20;
+      f1[idx + 1] = 180;
+      f1[idx + 2] = 90;
+    }
+  }
+  g.frame(fakeCanvas(w, h, f0));
+  g.frame(fakeCanvas(w, h, f1));
+  g.frame(fakeCanvas(w, h, f1));
+  assert.equal(g.parts.length, 2);
+  const decoded = decodeLaterPart(g.parts[1], bits, colors);
+  assert.equal(decoded.length, 16 * 10);
+  const bytes = new Uint8Array(await g.blob().arrayBuffer());
+  assert.equal(String.fromCharCode(...bytes.slice(0, 6)), 'GIF89a');
+  assert.equal(bytes.at(-1), 59);
+});
+
+test('LE diff: cambio de RGB oculto en píxel transparente no escribe índice opaco/cero', () => {
+  const w = 8,
+    h = 8,
+    bits = 4,
+    colors = 1 << bits,
+    transparentIndex = colors - 1;
+
+  for (const dither of [false, true]) {
+    const g = new Gif(w, h, 12, colors, dither);
+    const f0 = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      f0[i * 4] = 40;
+      f0[i * 4 + 1] = 120;
+      f0[i * 4 + 2] = 200;
+      f0[i * 4 + 3] = 255;
+    }
+    // Píxel transparente en (1, 1) con RGB oculto inicial
+    const ti = (1 * w + 1) * 4;
+    f0[ti] = 10;
+    f0[ti + 1] = 20;
+    f0[ti + 2] = 30;
+    f0[ti + 3] = 0;
+
+    // Solo cambia RGB oculto del píxel transparente: debe considerarse idéntico
+    const fSame = new Uint8ClampedArray(f0);
+    fSame[ti] = 250;
+    fSame[ti + 1] = 240;
+    fSame[ti + 2] = 230;
+
+    // Cambian RGB oculto de (1, 1) Y píxeles opacos en (0, 0) y (2, 2)
+    const f1 = new Uint8ClampedArray(fSame);
+    f1[0] = 220;
+    f1[1] = 30;
+    f1[2] = 30;
+    const p22 = (2 * w + 2) * 4;
+    f1[p22] = 30;
+    f1[p22 + 1] = 220;
+    f1[p22 + 2] = 30;
+
+    g.frame(fakeCanvas(w, h, f0));
+    g.frame(fakeCanvas(w, h, fSame));
+    assert.equal(g.parts.length, 1);
+
+    g.frame(fakeCanvas(w, h, f1));
+    assert.equal(g.parts.length, 2);
+
+    const decoded = decodeLaterPart(g.parts[1], bits, colors);
+    assert.equal(decoded.length, 9);
+    assert.equal(decoded[1 * 3 + 1], transparentIndex);
+  }
+});

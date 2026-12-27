@@ -24,39 +24,49 @@ function add(i, x, y, dup) {
     paperNode = find(31),
     n = make(i, dup ? dup.params : {}),
     A = def(n).inputs,
+    outs = [...def(n).outputs],
     oldTarget = node(session.project.graph.displayNodeId);
   if (!dup && i !== 35) {
-    let downstream = edges().find(
+    const downstream = edges().find(
       (e) => e.fromNode === prev?.id && idx(node(e.toNode)) === 8,
     );
     if (downstream && A[0] === 'G' && i >= 12) prev = node(downstream.toNode);
     let inserted = false;
     for (let j = 0; j < A.length; j++) {
-      let a = [prev, ...nodes().slice().reverse()].find(
-        (a) =>
-          a &&
-          a !== n &&
-          [...def(a).outputs].some((t) => fits(t, A[j])) &&
-          !edges().some((e) => e.fromNode === a.id && e.toNode === n.id),
+      const a = [prev, ...nodes().slice().reverse()].find(
+        (v) =>
+          v &&
+          v !== n &&
+          [...def(v).outputs].some((t) => fits(t, A[j])) &&
+          !edges().some((e) => e.fromNode === v.id && e.toNode === n.id),
       );
       if (!a) continue;
-      let old = edges().filter((e) => e.fromNode === a.id);
+      const old = edges().filter((e) => e.fromNode === a.id);
       connect(a, n, j, null, true);
       if (!j)
-        for (let e of old) {
-          let b = node(e.toNode);
-          if (connect(n, b, inputIndex(b, e), null, true)) inserted = true;
+        for (const e of old) {
+          const b = node(e.toNode);
+          const inp = b ? inputIndex(b, e) : -1;
+          const inType = b && inp >= 0 ? def(b).inputs[inp] : '';
+          if (
+            inType &&
+            outs.some((t) => fits(t, inType)) &&
+            connect(n, b, inp, null, true)
+          )
+            inserted = true;
         }
     }
     if (!inserted && i !== 33 && i !== 34) {
-      let target =
+      const target =
         prev &&
         edges().find(
           (e) =>
             e.fromNode === prev.id &&
-            fits(
-              def(n).outputs[0],
-              def(node(e.toNode)).inputs[inputIndex(node(e.toNode), e)],
+            outs.some((t) =>
+              fits(
+                t,
+                def(node(e.toNode)).inputs[inputIndex(node(e.toNode), e)],
+              ),
             ),
         );
       if (!A && target)
@@ -67,14 +77,16 @@ function add(i, x, y, dup) {
           null,
           true,
         );
-      else if (def(n).outputs === 'G' && paperNode)
-        inserted = connect(n, paperNode, 0, null, true);
-      else if (['I', 'G'].includes(def(n).outputs) && end)
+      else if (outs.includes('G') && paperNode)
+        inserted = connect(n, paperNode, 0, 'G', true);
+      else if (outs.some((t) => t === 'G' || t === 'I') && end)
         inserted = connect(n, end, 0, null, true);
-      else if (def(n).outputs.includes('P') && find(8))
+      else if (outs.some((t) => t === 'G' || t === 'I') && paperNode)
+        inserted = connect(n, paperNode, 0, null, true);
+      else if (outs.includes('P') && find(8))
         inserted = connect(n, find(8), 1, 'P', true);
-      else if (def(n).outputs === 'F') {
-        let consumer = nodes().find(
+      else if (outs.includes('F')) {
+        const consumer = nodes().find(
           (v) => def(v).inputs.includes('F') && v !== n,
         );
         if (consumer)
@@ -90,7 +102,8 @@ function add(i, x, y, dup) {
     if (
       inserted &&
       end &&
-      (!oldTarget || !['G', 'I'].includes(def(oldTarget).outputs))
+      (!oldTarget ||
+        ![...def(oldTarget).outputs].some((t) => t === 'G' || t === 'I'))
     )
       session.project.graph.displayNodeId = end.id;
     else if (!inserted || i === 33) session.project.graph.displayNodeId = n.id;
@@ -115,19 +128,19 @@ function add(i, x, y, dup) {
 }
 
 function stackMove(n, dest) {
-  let before = copy(session.project.graph),
+  const before = copy(session.project.graph),
     list = order(),
-    start = list.indexOf(n),
-    index = list.indexOf(dest);
+    start = list ? list.indexOf(n) : -1,
+    index = list ? list.indexOf(dest) : -1;
   if (start < 0 || index < 0) return;
-  push();
   list.splice(start, 1);
   list.splice(index, 0, n);
   session.project.graph.nodes = list;
-  let paths = list.filter(
-    (v) => def(v).outputs === 'G' || def(v).outputs === 'I' || idx(v) === 33,
+  const paths = list.filter(
+    (v) =>
+      [...def(v).outputs].some((t) => t === 'G' || t === 'I') || idx(v) === 33,
   );
-  let rewired = new Set(
+  const rewired = new Set(
     paths
       .filter((v) => ['G', 'I', 'A'].includes(def(v).inputs[0]))
       .map((v) => v.id),
@@ -136,11 +149,16 @@ function stackMove(n, dest) {
     (e) => !rewired.has(e.toNode) || inputIndex(node(e.toNode), e) !== 0,
   );
   let prev;
-  for (let v of paths) {
-    if (rewired.has(v.id) && (!prev || !connect(prev, v, 0, null, true))) {
-      session.project.graph = before;
-      msg('Orden incompatible con los tipos de entrada');
-      return;
+  for (const v of paths) {
+    if (rewired.has(v.id)) {
+      const inType = def(v).inputs[0];
+      const compatible =
+        prev && inType && [...def(prev).outputs].some((t) => fits(t, inType));
+      if (!compatible || !connect(prev, v, 0, null, true)) {
+        session.project.graph = before;
+        msg('Orden incompatible con los tipos de entrada');
+        return;
+      }
     }
     prev = v;
   }
@@ -149,6 +167,10 @@ function stackMove(n, dest) {
     msg('Se rechazó un ciclo');
     return;
   }
+  const after = session.project.graph;
+  session.project.graph = before;
+  push();
+  session.project.graph = after;
   layout();
   refresh();
   fitGraph();

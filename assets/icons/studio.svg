@@ -35,6 +35,20 @@
   <symbol id="op33" viewBox="0 0 24 24"><path d="M2 4H22V18H2ZM8 21H16M12 18V21"/></symbol>
   <symbol id="op34" viewBox="0 0 24 24"><path d="M3 3L21 6V18L3 21ZM8 10H16L13 7M16 10L13 13"/></symbol>
   <symbol id="op35" viewBox="0 0 24 24"><path d="M5 3H19V15L13 21H5ZM13 21V15H19M8 8H16M8 11H12"/></symbol>
+  <symbol id="op36" viewBox="0 0 24 24"><path d="M12 20V11M12 11L7 5M12 11L17 5M6 14L4 10M18 14L20 10M6 4h.1M12 3h.1M18 4h.1M3 8h.1M21 8h.1"/></symbol>
+  <symbol id="op37" viewBox="0 0 24 24"><path d="M12 3L4 9L7 19H17L20 9ZM12 3V12M4 9L12 12M20 9L12 12M7 19L12 12M17 19L12 12"/></symbol>
+  <symbol id="op38" viewBox="0 0 24 24"><path d="M3 5L10 3L12 11L4 13ZM12 11H21V21H11V11ZM14 14H18M14 18H18"/></symbol>
+  <symbol id="op39" viewBox="0 0 24 24"><path d="M3 16C7 4 11 20 15 8C17 3 19 6 21 12M3 20H21M12 4V9M9 6L12 3L15 6"/></symbol>
+  <symbol id="op40" viewBox="0 0 24 24"><path d="M3 6H9V12H3ZM15 12A4 4 0 1 0 23 12A4 4 0 1 0 15 12M9 9H15M12 6L15 9L12 12"/></symbol>
+  <symbol id="op41" viewBox="0 0 24 24"><path d="M4 16L9 6L14 16M6 13H12M9 6L14 4L19 14M14 4L18 2L22 12"/></symbol>
+  <symbol id="op42" viewBox="0 0 24 24"><path d="M12 2V22M3.3 7L20.7 17M20.7 7L3.3 17M12 6L17.2 9V15L12 18L6.8 15V9Z"/></symbol>
+  <symbol id="op43" viewBox="0 0 24 24"><path d="M12 12a3 3 0 1 0 .01 0M3 12A9 9 0 0 1 12 3M21 12A9 9 0 0 1 12 21M12 3L9 6M12 21L15 18M4 6L8 8M20 18L16 16"/></symbol>
+  <symbol id="op44" viewBox="0 0 24 24"><path d="M3 6H11V9H3ZM7 11H16V14H7ZM11 16H21V19H11Z"/></symbol>
+  <symbol id="op45" viewBox="0 0 24 24"><path d="M5 5h.1M10 5h.1M15 5h.1M5 10h.1M10 10a1 1 0 1 0 .01 0M15 10a1.5 1.5 0 1 0 .01 0M5 15a1 1 0 1 0 .01 0M10 15a1.5 1.5 0 1 0 .01 0M15 15a2 2 0 1 0 .01 0M20 19a2.5 2.5 0 1 0 .01 0"/></symbol>
+  <symbol id="op46" viewBox="0 0 24 24"><path d="M3 3H21V21H3ZM12 3V21M3 12H21M6 6L10 10M18 6L14 10M6 18L10 14M18 18L14 14"/></symbol>
+  <symbol id="op47" viewBox="0 0 24 24"><path d="M2 19L6 4L10 11H16L22 19M6 4V19M16 11V19"/></symbol>
+  <symbol id="op48" viewBox="0 0 24 24"><path d="M3 18H7L17 6H21M3 6H21M3 18H21M12 9V15"/></symbol>
+  <symbol id="op49" viewBox="0 0 24 24"><path d="M4 4H20V20H4ZM7 7H17V17H7ZM12 1V4M12 20V23M1 12H4M20 12H23"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z"/></symbol>
   <symbol id="stop" viewBox="0 0 24 24"><path d="M5 5H19V19H5Z"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 4V20M16 4V20"/></symbol>

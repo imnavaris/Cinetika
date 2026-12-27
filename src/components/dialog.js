@@ -1,21 +1,31 @@
 import { $, html, esc } from '../ui/base.js';
 import { syncTrack } from './timeline.js';
 import { session } from '../session.js';
-import { btn } from './controls.js';
+import { btn, ic } from './controls.js';
 import { symbols } from '../engine/fonts.js';
-import { names } from '../grafos.js';
+import { names, registry, fits, inputsOf, outputsOf, def } from '../grafos.js';
+import { make, node, connect } from '../engine/graph.js';
+import { push, changed } from '../editor/persistence.js';
+import { selectNode } from '../editor/selection.js';
+import { add } from '../editor/operators.js';
+import { sound } from '../media/audio.js';
 
 const dialog = $('dialog');
 
-function modal(title, body, w = 480) {
-  dialog.classList.remove('encyclopedia');
+function modal(title, body, w = null, cls = '') {
+  dialog.className = cls ? String(cls) : '';
   syncTrack(0, false);
   session.dialogDelete = null;
   session.modalOk = session.modalCancel = null;
   $('#modalTitle').textContent = title;
   html('#content', body);
-  dialog.style.width = `min(94vw,${w}px)`;
+  dialog.style.width =
+    w && !dialog.classList.contains('encyclopedia') ? `min(94vw,${w}px)` : '';
   if (!dialog.open) dialog.showModal();
+  else
+    $(
+      '#content button, #content input, #content select, #content textarea',
+    )?.focus();
   dialog.scrollTop = 0;
 }
 
@@ -80,33 +90,127 @@ const askText = (title, label, value = '', ok = 'Aceptar') =>
 const confirmar = (title, message, ok = 'Aceptar') =>
   ask({ title, html: `<p>${esc(message)}</p>`, ok }).then((v) => v !== null);
 
-function searchList(title, items, action) {
+const clean = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+const snapCoord = (v) => {
+  if (!session.graphSnap) return Math.round(v);
+  const step = Math.max(4, session.graphGridSize || 20);
+  return Math.round(v / step) * step;
+};
+
+function quick(wx = null, wy = null, pendingWire = null) {
+  const pw = pendingWire
+    ? {
+        nodeId: pendingWire.nodeId,
+        isOutput:
+          pendingWire.isOutput !== undefined
+            ? Boolean(pendingWire.isOutput)
+            : pendingWire.portKind === 'out',
+        portIndex: pendingWire.portIndex ?? pendingWire.portIdx ?? 0,
+        kind: pendingWire.kind ?? pendingWire.type,
+        x: pendingWire.x ?? wx,
+        y: pendingWire.y ?? wy,
+        onPick: pendingWire.onPick,
+      }
+    : null;
+  const allowed = names.map((_, i) => {
+    if (!pw) return true;
+    const d = registry[i];
+    if (!d) return false;
+    return pw.isOutput
+      ? [...d.inputs].some((t) => fits(pw.kind, t))
+      : [...d.outputs].some((t) => fits(t, pw.kind));
+  });
   modal(
-    title,
+    pw ? 'Conectar operador' : 'Añadir operador',
     '<input id="filterList" placeholder="Buscar…" aria-label="Buscar"><div class="list" id="list"></div>',
   );
-  let input = $('#filterList'),
-    filter = () =>
-      html(
-        '#list',
-        items
-          .map((s, i) =>
-            s.toLowerCase().includes(input.value.toLowerCase())
-              ? btn(action + ':' + i, symbols[i], s, '', s)
-              : '',
-          )
-          .join(''),
-      );
+  const input = $('#filterList');
+  const pick = (i) => {
+    close();
+    if (pw?.onPick) {
+      pw.onPick(i);
+      return;
+    }
+    if (pw) {
+      const other = node(pw.nodeId);
+      const px = Number.isFinite(pw.x) ? snapCoord(pw.x) : 0;
+      const py = Number.isFinite(pw.y) ? snapCoord(pw.y) : 0;
+      push();
+      const n = make(i);
+      n.x = px;
+      n.y = py;
+      if (i === 33) {
+        n.params.ancho = session.project.canvas.width;
+        n.params.alto = session.project.canvas.height;
+        n.params.formato = session.project.canvas.preset;
+      }
+      if (other) {
+        if (pw.isOutput) {
+          const inIdx = [...inputsOf(n)].findIndex((t) => fits(pw.kind, t));
+          if (inIdx >= 0)
+            connect(
+              other,
+              n,
+              inIdx,
+              pw.portIndex,
+              false,
+              session.multiEntradas,
+            );
+        } else {
+          const outIdx = [...outputsOf(n)].findIndex((t) => fits(t, pw.kind));
+          if (outIdx >= 0)
+            connect(
+              n,
+              other,
+              pw.portIndex,
+              outIdx,
+              false,
+              session.multiEntradas,
+            );
+        }
+      }
+      if (
+        !session.project.graph.displayNodeId &&
+        [...def(n).outputs].some((t) => t === 'G' || t === 'I')
+      )
+        session.project.graph.displayNodeId = n.id;
+      selectNode(n.id);
+      changed();
+      sound('node_add');
+      return;
+    }
+    if (Number.isFinite(wx) && Number.isFinite(wy))
+      add(i, snapCoord(wx), snapCoord(wy));
+    else add(i);
+  };
+  const filter = () => {
+    const q = clean(input.value);
+    const items = names
+      .map((s, i) => {
+        if (!allowed[i]) return '';
+        if (!clean(s + ' ' + (registry[i]?.type || '')).includes(q)) return '';
+        return `<button data-quick-op="${i}" title="${esc(s)}" aria-label="${esc(s)}">${ic(symbols[i])}${esc(s)}</button>`;
+      })
+      .filter(Boolean);
+    html(
+      '#list',
+      items.join('') || '<div class="empty">Sin operadores compatibles.</div>',
+    );
+    for (const el of document.querySelectorAll('#list [data-quick-op]')) {
+      el.onclick = () => pick(+el.dataset.quickOp);
+    }
+  };
   input.oninput = filter;
   input.onkeydown = (e) => {
-    if (e.key === 'Enter') $('#list button')?.click();
+    if (e.key === 'Enter') $('#list [data-quick-op]')?.click();
   };
   filter();
   input.focus();
-}
-
-function quick() {
-  searchList('Añadir operador', names, 'add');
 }
 
 function bindDialog() {

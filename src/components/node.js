@@ -22,6 +22,14 @@ export function resizeCard(
       n.height = Math.round(Math.min(420, Math.max(112, h + y / zoom)));
       card.style.width = n.width + 'px';
       card.style.height = n.height + 'px';
+      const ins = [...card.querySelectorAll('.port[data-in]')];
+      const outs = [...card.querySelectorAll('.port[data-out]')];
+      ins.forEach((p, j) => {
+        p.style.top = portY(n, ins, j) - 7 + 'px';
+      });
+      outs.forEach((p, j) => {
+        p.style.top = portY(n, outs, j) - 7 + 'px';
+      });
       wires();
     },
     () => {

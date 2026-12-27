@@ -8,7 +8,7 @@ import { worldPos } from './gestures.js';
 
 function bindDrop() {
   $('#file').onchange = async (e) => {
-    for (let f of e.target.files) await asset(f);
+    for (const f of e.target.files) await asset(f);
     e.target.value = '';
   };
   document.ondragover = (e) => e.preventDefault();
@@ -19,15 +19,25 @@ function bindDrop() {
   document.ondrop = async (e) => {
     e.preventDefault();
     if (e.dataTransfer.files.length) {
-      for (let f of e.dataTransfer.files) await asset(f);
+      for (const f of e.dataTransfer.files) await asset(f);
     } else if (session.dragging != null) {
-      let n = node(session.dragging),
+      const n = node(session.dragging),
         dest = node(e.target.closest('[data-stack]')?.dataset.stack);
       if (n && dest && n !== dest) {
         stackMove(n, dest);
       } else if (!n && graphEl.contains(e.target)) {
-        let [x, y] = worldPos(e);
-        add(+session.dragging, x - 100, y - 54);
+        const opIndex = +session.dragging;
+        if (Number.isInteger(opIndex) && opIndex >= 0) {
+          let [x, y] = worldPos(e);
+          x -= 100;
+          y -= 54;
+          if (session.graphSnap && !e.altKey) {
+            const step = Math.max(4, session.graphGridSize || 20);
+            x = Math.round(x / step) * step;
+            y = Math.round(y / step) * step;
+          }
+          add(opIndex, x, y);
+        }
       }
     }
     session.dragging = null;

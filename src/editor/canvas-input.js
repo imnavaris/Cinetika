@@ -123,8 +123,12 @@ function bindCanvasInput() {
       );
       return;
     }
-    let g = session.finalG,
-      hit = -1,
+    let g = session.finalG;
+    if (!g) return;
+    session.selection = session.selection.filter(
+      (idx) => Number.isInteger(idx) && idx >= 0 && idx < g.count,
+    );
+    let hit = -1,
       min = Infinity,
       handle = '',
       j = session.selection[0];
@@ -210,7 +214,7 @@ function bindCanvasInput() {
             else if (handle === 'scale')
               o.dScaleX = o.dScaleY =
                 ((a.dScaleX || 1) * hypot(x + dx - cx, y + dy - cy)) /
-                hypot(x - cx, y - cy);
+                Math.max(1e-3, hypot(x - cx, y - cy));
             else {
               o.dx = (a.dx || 0) + dx;
               o.dy = (a.dy || 0) + dy;

@@ -24,9 +24,18 @@ function changed() {
   session.dirty = true;
   clearTimeout(session.auto);
   if (!session.tutorial && !stage) {
-    $('#save').title = 'Sin guardar';
-    $('#save').style.color = 'var(--fam-comp)';
-    session.auto = setTimeout(() => save(), 1500);
+    const saveEl = $('#save');
+    if (saveEl) {
+      saveEl.title = 'Sin guardar';
+      saveEl.style.color = 'var(--accent)';
+    }
+    if (session.autoSave !== false) {
+      const delay =
+        Number.isFinite(session.autoSaveMs) && session.autoSaveMs >= 300
+          ? session.autoSaveMs
+          : 1500;
+      session.auto = setTimeout(() => save(), delay);
+    }
   }
   syncFullThrottled();
   checkTutorial();
@@ -57,7 +66,8 @@ function flushSave() {
 }
 
 function bindPersistence() {
-  window.addEventListener('pagehide', flushSave);
+  if (typeof window !== 'undefined')
+    window.addEventListener('pagehide', flushSave);
 }
 
 export { changed, push, flushSave, bindPersistence };

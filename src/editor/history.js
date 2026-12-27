@@ -24,10 +24,10 @@ function diffProyecto(a, b) {
     na = new Map(a.graph.nodes.map((n) => [n.id, n])),
     nb = new Map(b.graph.nodes.map((n) => [n.id, n]));
   if (a.title !== b.title) out.push(`Título: «${a.title}» → «${b.title}»`);
-  for (let [id, n] of na)
-    if (!nb.has(id)) out.push('Eliminar nodo ' + names[idx(n)]);
-  for (let [id, n] of nb)
-    if (!na.has(id)) out.push('Añadir nodo ' + names[idx(n)]);
+  for (const [id, n] of na)
+    if (!nb.has(id)) out.push('Eliminar nodo ' + (names[idx(n)] || n.type));
+  for (const [id, n] of nb)
+    if (!na.has(id)) out.push('Añadir nodo ' + (names[idx(n)] || n.type));
   for (let [id, n] of na) {
     let m = nb.get(id);
     if (!m) continue;
@@ -92,6 +92,24 @@ function saltarHistoria(k) {
     snapshots = states.slice(0, k + 1).map(copy),
     times = historiaT.slice(0, k + 1);
   session.project = target;
+  const dur = target?.canvas?.loopDuration || 10;
+  const rawIn = target?.canvas?.loopIn;
+  const rawOut = target?.canvas?.loopOut;
+  const validIn =
+    rawIn != null && Number.isFinite(rawIn) && rawIn >= 0 && rawIn < dur
+      ? rawIn
+      : null;
+  const validOut =
+    rawOut != null && Number.isFinite(rawOut) && rawOut > 0 && rawOut <= dur
+      ? rawOut
+      : null;
+  if (validIn != null && validOut != null && validIn >= validOut) {
+    session.timelineLoopIn = null;
+    session.timelineLoopOut = null;
+  } else {
+    session.timelineLoopIn = validIn;
+    session.timelineLoopOut = validOut;
+  }
   undo.length = 0;
   undo.push(...snapshots);
   historiaT.length = 0;

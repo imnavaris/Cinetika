@@ -168,3 +168,84 @@ test('validProject rechaza un ciclo formado por enlaces de parámetro', () => {
   p.graph.nodes[1].links = { rotación: 'n1' };
   assert.equal(validProject(p, idx), false);
 });
+
+test('validProject valida canvas.loopIn / loopOut opcionales', () => {
+  const p = base();
+  p.canvas.loopIn = null;
+  p.canvas.loopOut = null;
+  assert.ok(validProject(p, idx));
+
+  p.canvas.loopIn = 1;
+  p.canvas.loopOut = 4;
+  assert.ok(validProject(p, idx));
+
+  p.canvas.loopIn = -0.5;
+  assert.equal(validProject(p, idx), false);
+
+  p.canvas.loopIn = 4;
+  p.canvas.loopOut = 4;
+  assert.equal(validProject(p, idx), false);
+
+  p.canvas.loopIn = 1;
+  p.canvas.loopOut = 6;
+  assert.equal(validProject(p, idx), false);
+
+  p.canvas.loopIn = NaN;
+  p.canvas.loopOut = 3;
+  assert.equal(validProject(p, idx), false);
+});
+
+test('validProject valida track.muted booleano', () => {
+  const p = base();
+  p.timeline.tracks.push({
+    nodeId: 'n1',
+    key: 'tamaño',
+    muted: true,
+    keys: [{ t: 0, v: 24 }],
+  });
+  assert.ok(validProject(p, idx));
+
+  p.timeline.tracks[0].muted = 'si';
+  assert.equal(validProject(p, idx), false);
+});
+
+test('validProject acepta índices de operador dinámicos (0..49) vía idx', () => {
+  const customIdx = (n) => (n?.type === 'out_frame_matte' ? 49 : idx(n));
+  const p = base();
+  p.graph.nodes.push({ id: 'n49', type: 'out_frame_matte', x: 100, y: 0 });
+  assert.ok(validProject(p, customIdx));
+  assert.ok(
+    validProject(
+      {
+        ...base(),
+        graph: {
+          nodes: [{ id: 'n49', type: 'out_frame_matte', x: 0, y: 0 }],
+          connections: [],
+        },
+      },
+      { out_frame_matte: 49 },
+    ),
+  );
+});
+
+test('validProject valida canvas.bpm y track.key', () => {
+  const valid = base();
+  valid.canvas.bpm = 128;
+  assert.ok(validProject(valid, idx));
+
+  for (const badBpm of [0, -10, NaN, Infinity, '120', null]) {
+    const p = base();
+    p.canvas.bpm = badBpm;
+    assert.equal(validProject(p, idx), false);
+  }
+
+  for (const badKey of ['', 123, null, undefined]) {
+    const p = base();
+    p.timeline.tracks.push({
+      nodeId: 'n1',
+      key: badKey,
+      keys: [{ t: 0, v: 10 }],
+    });
+    assert.equal(validProject(p, idx), false);
+  }
+});

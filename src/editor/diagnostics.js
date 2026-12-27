@@ -1,11 +1,14 @@
 import { isolated } from '../ui/gallery.js';
-import { example, titles } from './examples.js';
+import { example, titles, blank, finish } from './examples.js';
 import { run } from '../engine/render.js';
 import { session } from '../session.js';
 import { examplesExpr, descriptions } from '../ui/encyclopedia.js';
 import { compile } from '../expresiones.js';
 import { registry, names, idx, def, types } from '../grafos.js';
-import { labSteps } from './tutorial.js';
+import { tutorials, labSteps } from './tutorial.js';
+import { nodePresets, presetsFor } from './presets.js';
+import { PREF_DEFAULTS, getPref } from './preferences.js';
+import { loopFrameBounds } from '../engine/playback.js';
 import { find, nodes, make, node, connect } from '../engine/graph.js';
 import { round, now, floor, canvas, msg, copy } from '../ui/base.js';
 import { sounds } from '../media/audio.js';
@@ -15,48 +18,207 @@ import { refresh } from './selection.js';
 import { changed } from './persistence.js';
 import { removeSelected } from './delete.js';
 
+function releaseCacheCanvases() {
+  for (const c of session.cache.values()) {
+    if (!c || typeof c !== 'object') continue;
+    for (const val of Object.values(c)) {
+      if (val && typeof val.getContext === 'function' && 'width' in val) {
+        val.width = 0;
+        val.height = 0;
+      }
+      if (val?.pic && typeof val.pic.getContext === 'function') {
+        val.pic.width = 0;
+        val.pic.height = 0;
+      }
+    }
+  }
+  session.cache.clear();
+}
+
+function checkFiniteGlyphs(g) {
+  if (!g || !g.count) return true;
+  return ['x', 'y', 'rot', 'size'].every((k) =>
+    g[k].subarray(0, g.count).every(Number.isFinite),
+  );
+}
+
+function buildOperatorProject(i) {
+  const prev = session.project;
+  const p = blank('Diagnóstico · ' + names[i]);
+  session.project = p;
+  try {
+    const inputs = [];
+    for (const [j, k] of [...registry[i].inputs].entries()) {
+      if (k === 'G' || k === 'A')
+        inputs[j] = make(0, { texto: j ? 'FORMA' : 'TEXTO', tamaño: 48 });
+      else if (k === 'P')
+        inputs[j] = make(5, {
+          primitiva: j ? 'Estrella' : 'Lissajous',
+          radio: 260,
+        });
+      else if (k === 'I')
+        inputs[j] = make(31, {}, [make(0, { texto: 'IMG', tamaño: 64 })]);
+      else if (k === 'F') inputs[j] = make(4);
+      else if (k === 'S') inputs[j] = make(27);
+    }
+    const op = make(i, {}, inputs);
+    let out = op;
+    if (i === 10)
+      out = make(8, {}, [make(0, { texto: 'TRAZO ', repetir: true }), op]);
+    else if (i === 24)
+      out = make(23, {}, [make(1, { llenarLienzo: true }), op]);
+    else if ([27, 28, 29, 47, 48].includes(i))
+      out = make(26, { y: 'y + sig * 120' }, [
+        make(0, { texto: 'SEÑAL', tamaño: 48 }),
+        op,
+      ]);
+    else if (i === 39 || i === 40) out = make(38, { cerrar: true }, [op]);
+    else if (i === 35) out = make(0, { texto: 'NOTA', tamaño: 48 });
+
+    if (i === 33 || i === 34) {
+      p.graph.displayNodeId = op.id;
+    } else if (
+      def(out).outputs.includes('G') ||
+      def(out).outputs.includes('I')
+    ) {
+      finish(out);
+    } else {
+      p.graph.displayNodeId = op.id;
+    }
+  } finally {
+    session.project = prev;
+  }
+  return p;
+}
+
+function evaluateOperator(i) {
+  return isolated(buildOperatorProject(i), () => {
+    run(true);
+    const errors = [...session.cache.values()]
+      .map((c) => c.error)
+      .filter(Boolean);
+    const finite = checkFiniteGlyphs(session.finalG);
+    const glifos = session.finalG?.count ?? 0;
+    releaseCacheCanvases();
+    return {
+      indice: i,
+      tipo: types[i],
+      nombre: names[i],
+      glifos,
+      finito: finite,
+      errores: errors,
+      ok: errors.length === 0 && finite,
+    };
+  });
+}
+
+function checkLoopBounds() {
+  const normal = loopFrameBounds({ fps: 60, loopDuration: 10 }, 2, 5);
+  const invertido = loopFrameBounds({ fps: 60, loopDuration: 10 }, 8, 2);
+  const acotado = loopFrameBounds({ fps: 30, loopDuration: 6 }, 1, 6);
+  return (
+    normal.start === 120 &&
+    normal.end === 300 &&
+    invertido.start === 0 &&
+    invertido.end === 600 &&
+    acotado.start === 30 &&
+    acotado.end === 180
+  );
+}
+
+function checkPreferences() {
+  const keys = Object.keys(PREF_DEFAULTS);
+  const valid = keys.every((k) => {
+    const val = getPref(k);
+    return typeof val === typeof PREF_DEFAULTS[k];
+  });
+  return {
+    claves: keys,
+    total: keys.length,
+    ok: valid && keys.length >= 20,
+  };
+}
+
 function bindDiagnostics() {
   window.__ETN_DIAG__ = {
     runSmokeTests() {
-      let references = [];
-      for (let i = 0; i < 5; i++)
+      const references = [];
+      for (let i = 0; i < titles.length; i++) {
         references.push(
           isolated(example(i), () => {
             run(true);
+            const errors = [...session.cache.values()]
+              .map((c) => c.error)
+              .filter(Boolean);
+            const count = session.finalG?.count ?? 0;
+            const finite = checkFiniteGlyphs(session.finalG);
+            releaseCacheCanvases();
             return {
-              glyphCount: session.finalG.count,
-              ok:
-                session.finalG.count > 0 &&
-                ['x', 'y', 'rot', 'size'].every((k) =>
-                  session.finalG[k]
-                    .subarray(0, session.finalG.count)
-                    .every(Number.isFinite),
-                ) &&
-                [...session.cache.values()].every((c) => !c.error),
+              indice: i,
+              titulo: titles[i],
+              glyphCount: count,
+              ok: errors.length === 0 && finite,
             };
           }),
         );
-      let formulas = examplesExpr.map((s) => {
+      }
+
+      const operatorChecks = [];
+      for (let i = 0; i < registry.length; i++) {
+        operatorChecks.push(evaluateOperator(i));
+      }
+
+      const presetCounts = types.map((t) => presetsFor(t).length);
+      const totalPresets = Object.values(nodePresets).reduce(
+        (acc, list) => acc + list.length,
+        0,
+      );
+      const totalTutorials = tutorials.reduce(
+        (acc, list) => acc + list.length,
+        0,
+      );
+
+      const formulas = examplesExpr.map((s) => {
         try {
           return typeof compile(s) === 'function';
         } catch {
           return false;
         }
       });
+
+      const loopBoundsOk = checkLoopBounds();
+      const preferencias = checkPreferences();
+
+      const ok =
+        registry.length === 50 &&
+        descriptions.length === 50 &&
+        tutorials.length === 50 &&
+        labSteps.length === 50 &&
+        totalTutorials >= 100 &&
+        tutorials.every((v) => Array.isArray(v) && v.length >= 2) &&
+        Object.keys(nodePresets).length === 50 &&
+        totalPresets >= 150 &&
+        presetCounts.every((n) => n >= 3) &&
+        titles.length === 24 &&
+        formulas.every(Boolean) &&
+        references.every((r) => r.ok) &&
+        operatorChecks.every((r) => r.ok) &&
+        loopBoundsOk &&
+        preferencias.ok;
+
       return {
         operators: registry.length,
         docs: descriptions.length,
-        tutorials: labSteps.length,
+        presets: totalPresets,
+        tutorials: totalTutorials,
+        labSteps: labSteps.length,
         examples: titles.length,
         formulas,
         references,
-        ok:
-          registry.length === 36 &&
-          descriptions.length === 36 &&
-          labSteps.length === 36 &&
-          titles.length === 18 &&
-          formulas.every(Boolean) &&
-          references.every((r) => r.ok),
+        operatorChecks,
+        loopBoundsOk,
+        preferencias,
+        ok,
       };
     },
     profile(glyphCount = 3000) {

@@ -27,6 +27,39 @@ export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
       !Array.isArray(graph.connections)
     )
       return false;
+    if (
+      canvas.bpm !== undefined &&
+      (typeof canvas.bpm !== 'number' ||
+        !Number.isFinite(canvas.bpm) ||
+        canvas.bpm <= 0)
+    )
+      return false;
+    if (
+      canvas.loopIn != null &&
+      (!Number.isFinite(canvas.loopIn) ||
+        canvas.loopIn < 0 ||
+        canvas.loopIn >= canvas.loopDuration)
+    )
+      return false;
+    if (
+      canvas.loopOut != null &&
+      (!Number.isFinite(canvas.loopOut) ||
+        canvas.loopOut <= 0 ||
+        canvas.loopOut > canvas.loopDuration)
+    )
+      return false;
+    if (
+      canvas.loopIn != null &&
+      canvas.loopOut != null &&
+      canvas.loopIn >= canvas.loopOut
+    )
+      return false;
+
+    const resolveIdx = (n) => {
+      const v = typeof idx === 'function' ? idx(n) : idx?.[n?.type];
+      return Number.isInteger(v) && v >= 0 ? v : -1;
+    };
+
     const nodes = graph.nodes,
       connections = graph.connections,
       ids = new Set();
@@ -37,7 +70,7 @@ export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
         typeof n.id !== 'string' ||
         !/^[\w-]+$/.test(n.id) ||
         ids.has(n.id) ||
-        idx(n) < 0 ||
+        resolveIdx(n) < 0 ||
         !Number.isFinite(n.x) ||
         !Number.isFinite(n.y)
       )
@@ -87,22 +120,32 @@ export function validProject(p, idx = (n) => types.indexOf(n?.type)) {
       const a = nodes.find((n) => n.id === e.fromNode),
         b = nodes.find((n) => n.id === e.toNode);
       if (!a || !b) return false;
-      const output = outType(a, e),
+      const bDef = def(b),
+        output = outType(a, e),
         input = inputIndex(b, e);
       if (e.delayed !== undefined && typeof e.delayed !== 'boolean')
         return false;
       if (
+        !bDef ||
         !output ||
         input < 0 ||
-        (!fits(output, def(b).inputs[input]) && e.patch !== true)
+        (!fits(output, bDef.inputs[input]) && e.patch !== true)
       )
         return false;
     }
     if (!ordenar(nodes, connections)) return false;
     if (!timeline || !Array.isArray(timeline.tracks)) return false;
     for (const t of timeline.tracks) {
-      if (!t || typeof t !== 'object' || !Array.isArray(t.keys)) return false;
+      if (
+        !t ||
+        typeof t !== 'object' ||
+        !Array.isArray(t.keys) ||
+        typeof t.key !== 'string' ||
+        t.key.length === 0
+      )
+        return false;
       if (t.nodeId !== undefined && !ids.has(t.nodeId)) return false;
+      if (t.muted !== undefined && typeof t.muted !== 'boolean') return false;
       for (const k of t.keys)
         if (
           !k ||

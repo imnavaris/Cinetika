@@ -10,14 +10,14 @@ import { pref } from './preferences.js';
 import { load } from './project.js';
 import { sync } from '../media/projection.js';
 import { seek, play, setTool } from './transport.js';
-import { position, sheet } from '../ui/canvas.js';
+import { position } from '../ui/canvas.js';
 import { toggleFull } from '../ui/toolbar.js';
 import { graph } from '../ui/graph.js';
 import { inspect, refocus, setParam } from '../ui/inspector.js';
 
 function bindShortcuts() {
   document.addEventListener('click', (e) => {
-    let el = e.target.closest('[data-act]');
+    const el = e.target.closest('[data-act]');
     if (el) {
       sound();
       act(...el.dataset.act.split(':'));
@@ -25,22 +25,23 @@ function bindShortcuts() {
   });
   window.onkeydown = (e) => {
     if (stage || session.exporting) return;
-    let k = e.key.toLowerCase(),
+    const k = e.key.toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey;
+    if (k === 'tab') return;
     if (
       !dialog.open &&
       (k === 'arrowleft' || k === 'arrowright') &&
       e.target?.getAttribute?.('role') === 'tab'
     ) {
-      let list = [
+      const list = [
         ...(e.target
           .closest('[role="tablist"]')
           ?.querySelectorAll('[role="tab"]') || []),
       ];
-      let idx = list.indexOf(e.target);
+      const idx = list.indexOf(e.target);
       if (idx >= 0 && list.length > 1) {
         e.preventDefault();
-        let next =
+        const next =
           list[
             (idx + (k === 'arrowright' ? 1 : -1) + list.length) % list.length
           ];
@@ -100,7 +101,7 @@ function bindShortcuts() {
       e.preventDefault();
       return;
     } else if (e.shiftKey && ['b', 'f', 'i'].includes(k)) {
-      let prop = { b: 'blackout', f: 'freeze', i: 'invert' }[k];
+      const prop = { b: 'blackout', f: 'freeze', i: 'invert' }[k];
       session.project.projection[prop] = !session.project.projection[prop];
       sync('STAGE_FLAGS');
       msg(
@@ -111,7 +112,12 @@ function bindShortcuts() {
     } else if (e.shiftKey && e.code === 'Digit1') action = 'fit';
     else if (e.shiftKey && k === 'a') action = 'quick';
     else if (k === ' ') {
-      if (e.target.closest('button')) return;
+      if (
+        e.target.closest(
+          'button,a,summary,input,textarea,select,[role="button"],[tabindex]:not(#sheet)',
+        )
+      )
+        return;
       e.preventDefault();
       if (!session.space) {
         session.space = true;
@@ -123,27 +129,16 @@ function bindShortcuts() {
         }
       }
       return;
-    } else if (k === 'tab' && !e.shiftKey) {
-      if (document.body.classList.contains('clean')) {
-        e.preventDefault();
-        document.body.classList.remove('clean');
-        position();
-      } else if (
-        document.activeElement !== document.body &&
-        !e.target.closest('button,[tabindex]')
-      ) {
-        e.preventDefault();
-        document.body.classList.add('clean');
-        sheet.focus();
-        position();
-      }
-      return;
     } else if (k === 'escape') {
       if (session.fullMode) {
         toggleFull(session.fullMode);
         return;
       }
-      let f = document.activeElement;
+      if (document.body.classList.contains('clean')) {
+        document.body.classList.remove('clean');
+        position();
+      }
+      const f = document.activeElement;
       session.selection = [];
       session.graphSel.clear();
       session.wire = null;
@@ -152,8 +147,8 @@ function bindShortcuts() {
       graph();
       inspect();
       refocus(f);
-      $('nav').classList.remove('open');
-      $('aside').classList.remove('open');
+      $('nav')?.classList.remove('open');
+      $('aside')?.classList.remove('open');
       return;
     } else if (
       session.selection.length &&

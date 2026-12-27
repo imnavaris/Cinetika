@@ -1,8 +1,9 @@
-import { inputsOf, inputIndex, def, label } from '../grafos.js';
+import { inputsOf, inputIndex, def, label, idx } from '../grafos.js';
 import { section } from './fields.js';
 import { edges, node, order, nodes } from '../engine/graph.js';
 import { ptype } from '../engine/fonts.js';
 import { esc, copy, $ } from './base.js';
+import { session } from '../session.js';
 import { leerLink, escribirLink } from '../automatizacion.js';
 import { btn } from '../components/controls.js';
 
@@ -31,11 +32,26 @@ function connectionPanel(n) {
   );
 }
 
+function signalOrigin(v) {
+  if (!v) return 'Señal eliminada';
+  let i = idx(v),
+    f = v.params?.fuente || '';
+  if (i === 29) {
+    if (f === 'Web MIDI CC') return `Web MIDI · CC ${v.params.canalCC}`;
+    if (f.includes('Cursor')) return f;
+    return `Micrófono · ${f.replace(/^Micrófono\s*/, '')} (${
+      session.micStream ? 'en vivo' : 'sin activar'
+    })`;
+  }
+  if (i === 27) return `LFO · ${v.params?.forma || 'Seno'}`;
+  if (i === 28) return 'Puerta lógica';
+  return def(v).name;
+}
+
 function resumenLink(raw) {
   let l = leerLink(raw);
   if (!l) return '';
-  let src = node(l.source),
-    name = src ? def(src).name : 'Señal eliminada',
+  let name = signalOrigin(node(l.source)),
     n = (x) => (+x.toFixed(3)).toString();
   if (!l.enabled) return name + ' · desactivado';
   let amount = l.amount === 1 ? '' : n(l.amount) + ' × ',
@@ -65,11 +81,13 @@ function aplicarLink(target, key, raw) {
     return false;
   let prev = target.links ? copy(target.links) : null;
   (target.links ??= {})[key] = l;
-  if (!order()) l.delayed = true;
   if (!order()) {
-    if (prev) target.links = prev;
-    else delete target.links;
-    return false;
+    l.delayed = true;
+    if (!order()) {
+      if (prev) target.links = prev;
+      else delete target.links;
+      return false;
+    }
   }
   return true;
 }
@@ -105,7 +123,7 @@ function camposFuenteParam(target, selectedKey = '', selectedSource = '') {
       srcs
         .map(
           (v) =>
-            `<option value="${esc(v.id)}"${v.id === selectedSource ? ' selected' : ''}>${esc(def(v).name)}</option>`,
+            `<option value="${esc(v.id)}"${v.id === selectedSource ? ' selected' : ''}>${esc(def(v).name)} · ${esc(signalOrigin(v))}</option>`,
         )
         .join('') || '<option value="">Sin señales disponibles</option>'
     }</select></label>` +
@@ -159,6 +177,7 @@ function mappingPanel(n) {
 }
 
 export {
+  signalOrigin,
   resumenLink,
   connectionPanel,
   mappingPanel,

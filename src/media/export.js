@@ -12,8 +12,17 @@ function exportMenu() {
   );
   let update = () => {
     let i = $('#ext').selectedIndex,
-      field = (l, id, v) =>
-        `<label class="field"><span>${l}</span>${Array.isArray(v) ? `<select id="${id}">${opts(v)}</select>` : typeof v === 'number' ? `<input id="${id}" type="number" value="${v}">` : `<input type="checkbox" id="${id}">`}</label>`;
+      hasLoop =
+        session.timelineLoopIn != null || session.timelineLoopOut != null,
+      dur = session.project.canvas.loopDuration,
+      rangeDur = hasLoop
+        ? Math.max(
+            0.1,
+            (session.timelineLoopOut ?? dur) - (session.timelineLoopIn ?? 0),
+          )
+        : dur,
+      field = (l, id, v, sel) =>
+        `<label class="field"><span>${l}</span>${Array.isArray(v) ? `<select id="${id}">${opts(v, sel)}</select>` : typeof v === 'number' ? `<input id="${id}" type="number" value="${v}">` : `<input type="checkbox" id="${id}">`}</label>`;
     html(
       '#exportOptions',
       (i < 3 ? field('Escala', 'factor', ['1×', '2×', '3×']) : '') +
@@ -27,10 +36,12 @@ function exportMenu() {
               i === 6 ? ['12', '24', '30', '60'] : ['30', '24', '60'],
             ) +
             field(
-              'Duración (s)',
-              'seconds',
-              session.project.canvas.loopDuration,
+              'Rango',
+              'exportRange',
+              ['Todo el bucle', 'Rango de bucle'],
+              hasLoop ? 'Rango de bucle' : 'Todo el bucle',
             ) +
+            field('Duración (s)', 'seconds', hasLoop ? rangeDur : dur) +
             (i === 6
               ? field('Colores', 'colors', ['128', '256', '64']) +
                 field('Tramado Bayer', 'dither') +
@@ -39,6 +50,18 @@ function exportMenu() {
           : '') +
         (i === 8 ? field('Incluir recursos', 'pack') : ''),
     );
+    const rangeSel = $('#exportRange');
+    if (rangeSel) {
+      rangeSel.onchange = () => {
+        const sec = $('#seconds');
+        if (!sec) return;
+        const useLoop = rangeSel.value === 'Rango de bucle' && hasLoop;
+        sec.value = useLoop ? rangeDur : dur;
+        sec.disabled = useLoop;
+      };
+      if (hasLoop && rangeSel.value === 'Rango de bucle' && $('#seconds'))
+        $('#seconds').disabled = true;
+    }
     $('#exportInfo').textContent =
       session.project.canvas.width +
       ' × ' +

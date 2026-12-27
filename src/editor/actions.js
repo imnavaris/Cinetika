@@ -8,8 +8,11 @@ import {
   duracion,
   limpiarPistasVacias,
   find,
+  time,
+  pistaDe,
 } from '../engine/graph.js';
-import { graph, wires, fitGraph, graphZoom } from '../ui/graph.js';
+import * as graphUi from '../ui/graph.js';
+import { graph, wires, fitGraph, graphZoom, gTransform } from '../ui/graph.js';
 import { changed, push } from './persistence.js';
 import { recordAct, library } from '../ui/library.js';
 import {
@@ -20,9 +23,22 @@ import {
   confirmar,
 } from '../components/dialog.js';
 import { load, history } from './project.js';
-import { example, layout } from './examples.js';
+import { example, layout, blankProject } from './examples.js';
+import { presetsFor } from './presets.js';
+import { setPref } from './preferences.js';
 import { session } from '../session.js';
-import { $, uid, msg, show, round, copy, esc, all } from '../ui/base.js';
+import {
+  $,
+  uid,
+  msg,
+  show,
+  round,
+  copy,
+  esc,
+  all,
+  now,
+  validProject,
+} from '../ui/base.js';
 import { save, store } from './storage.js';
 import { gallery } from '../ui/gallery.js';
 import { reference, manual, examplesExpr, doc } from '../ui/encyclopedia.js';
@@ -35,6 +51,7 @@ import {
   defaults,
   rings,
   modes,
+  formats,
 } from '../grafos.js';
 import { lab, showStep, stepInfo, checkTutorial } from './tutorial.js';
 import { play, seek, setTool } from './transport.js';
@@ -71,6 +88,7 @@ import { removeSelected, clearOverrides } from './delete.js';
 import { dataPanel } from '../ui/data.js';
 import { control } from '../ui/fields.js';
 import { keyframe, timeline } from './timeline.js';
+import { copySelectedKeys, pasteKeys } from '../components/timeline.js';
 import { editorCurva } from '../ui/keyframe.js';
 import { clamp } from '../primitivas.js';
 import { midiStart } from '../media/midi.js';
@@ -110,8 +128,7 @@ async function act(a, b, c, d) {
       break;
     case 'new':
       close();
-      load(example(18));
-      session.project.title = 'Sin título';
+      load(blankProject());
       $('#title').value = session.project.title;
       break;
     case 'library':
@@ -128,6 +145,10 @@ async function act(a, b, c, d) {
       library(true);
       break;
     case 'newPreset': {
+      if (!n) {
+        msg('Seleccioná un nodo primero');
+        break;
+      }
       let name = await askText(
         'Guardar preset',
         'Nombre del preset',
@@ -170,9 +191,14 @@ async function act(a, b, c, d) {
     case 'doc':
       doc(b == null ? idx(n) : i);
       break;
-    case 'lab':
-      lab(i);
+    case 'lab': {
+      const prevState = !session.tutorial
+        ? { guide: session.guide, tool: session.tool, grid: session.grid }
+        : session.tutorialState;
+      lab(b == null ? idx(n) : i, +c || 0);
+      if (session.tutorial) session.tutorialState = prevState;
       break;
+    }
     case 'tutorialPlay':
       play();
       showStep();
@@ -187,30 +213,51 @@ async function act(a, b, c, d) {
       break;
     }
     case 'return': {
+      if (!session.tutorial) break;
       const { snapshot: back, restore: r } = session.tutorial;
+      const ts = session.tutorialState;
+      session.tutorialState = null;
       show('#tutorial', false);
-      load(back);
+      all('.target').forEach((el) => el.classList.remove('target'));
+      load(validProject(back) ? copy(back) : blankProject());
       session.tutorial = null;
+      const guide = ts?.guide ?? r?.guide;
+      const grid = ts?.grid ?? r?.grid;
+      const tool = ts?.tool ?? r?.tool;
+      if (typeof guide === 'boolean') session.guide = guide;
+      if (typeof grid === 'boolean') session.grid = grid;
+      if (tool) session.tool = tool;
       if (r) {
-        undo.push(...r.undo);
-        redo.push(...r.redo);
-        historiaT.push(...r.history);
-        ({
-          frame: session.frame,
-          selected: session.selected,
-          gx: session.gx,
-          gy: session.gy,
-          gz: session.gz,
-          zoom: session.zoom,
-          panX: session.panX,
-          panY: session.panY,
-          tab: session.tab,
-          right: session.right,
-          bottom: session.bottom,
-        } = r);
+        undo.length = 0;
+        redo.length = 0;
+        historiaT.length = 0;
+        if (Array.isArray(r.undo))
+          undo.push(...r.undo.filter(validProject).map((x) => copy(x)));
+        if (Array.isArray(r.redo))
+          redo.push(...r.redo.filter(validProject).map((x) => copy(x)));
+        if (Array.isArray(r.history)) historiaT.push(...r.history);
+        if (Number.isFinite(r.frame)) session.frame = Math.max(0, r.frame);
+        session.selected = node(r.selected) ? r.selected : nodes()[0]?.id;
+        if (Number.isFinite(r.gx)) session.gx = r.gx;
+        if (Number.isFinite(r.gy)) session.gy = r.gy;
+        if (Number.isFinite(r.gz)) session.gz = r.gz;
+        if (Number.isFinite(r.zoom)) session.zoom = r.zoom;
+        if (Number.isFinite(r.panX)) session.panX = r.panX;
+        if (Number.isFinite(r.panY)) session.panY = r.panY;
+        if (r.tab) session.tab = r.tab;
+        if (r.right) session.right = r.right;
+        if (r.bottom) session.bottom = r.bottom;
         refresh();
-        play(r.playing);
+        overlay();
+        gTransform();
+        render(true);
+        play(Boolean(r.playing));
+        sync('FULL_STATE');
         session.dirty = true;
+      } else if (ts) {
+        bars();
+        overlay();
+        render(true);
       }
 
       break;
@@ -235,6 +282,10 @@ async function act(a, b, c, d) {
       bars();
       catalog();
       break;
+    case 'clearQuery':
+      $('#query').value = '';
+      catalog();
+      break;
     case 'commands':
       session.paletteMenu();
       break;
@@ -248,7 +299,7 @@ async function act(a, b, c, d) {
     case 'audio':
       modal(
         'Audio de interfaz',
-        `<label class="field">Volumen <input id="vol" type="range" min="0" max="100" value="${session.volume * 100}" style="--fill:${session.volume * 100}%"><span id="volValue">${round(session.volume * 100)}%</span></label><label class="field">Silencio (M)<input type="checkbox" id="mute" ${session.muted ? 'checked' : ''}></label><small>Muestra: Kenney · Interface Sounds · CC0</small>`,
+        `<label class="field">Volumen <input id="vol" type="range" min="0" max="100" value="${session.volume * 100}" style="--fill:${session.volume * 100}%"><span id="volValue">${round(session.volume * 100)}%</span></label><label class="field">Silencio (M)<input type="checkbox" id="mute" ${session.muted ? 'checked' : ''}></label><small>Muestra: assets/ui_click.ogg · Kenney · Interface Sounds · CC0</small>`,
       );
       $('#vol').oninput = (e) => {
         session.volume = e.target.value / 100;
@@ -333,13 +384,21 @@ async function act(a, b, c, d) {
       catalog();
       inspect();
       break;
-    case 'pixel':
-      session.pixelView = !session.pixelView;
-      $('#sheet').classList.toggle('pixel', session.pixelView);
+    case 'grid':
+      session.grid = !session.grid;
       bars();
       session.dirty = true;
       render(true);
       break;
+    case 'gridSize': {
+      const sizes = [16, 32, 64, 128];
+      session.gridSize =
+        sizes[(sizes.indexOf(session.gridSize) + 1) % sizes.length];
+      bars();
+      session.dirty = true;
+      render(true);
+      break;
+    }
     case 'fullCanvas':
     case 'fullGraph':
       toggleFull(a === 'fullCanvas' ? 'comp' : 'graph');
@@ -388,20 +447,26 @@ async function act(a, b, c, d) {
         srcId = $('#mapSrc')?.value,
         dst = $('#mapDst')?.value,
         ajustes = leerAjustesLink();
-      close();
-      if (!target || !srcId || !dst || !ajustes) break;
-      push();
+      if (!target || !srcId || !dst || !ajustes) {
+        msg('Revisá la fuente y el parámetro de destino');
+        $('#mapSrc')?.focus();
+        break;
+      }
       let prev = target.links ? copy(target.links) : null,
         ok = aplicarLink(target, dst, { source: srcId, ...ajustes });
-      if (ok && oldKey && oldKey !== dst) delete target.links[oldKey];
+      if (prev) target.links = prev;
+      else delete target.links;
       if (!ok) {
-        if (prev) target.links = prev;
-        else delete target.links;
         msg('Revisá la fuente y el parámetro de destino');
-      } else {
-        if (!Object.keys(target.links || {}).length) delete target.links;
-        msg('Mapeo guardado: ' + def(node(srcId)).name + ' → ' + label(dst));
+        $('#mapAmount')?.focus();
+        break;
       }
+      push();
+      aplicarLink(target, dst, { source: srcId, ...ajustes });
+      if (oldKey && oldKey !== dst) delete target.links[oldKey];
+      if (!Object.keys(target.links || {}).length) delete target.links;
+      close();
+      msg('Mapeo guardado: ' + def(node(srcId)).name + ' → ' + label(dst));
       changed();
       wires();
       inspect();
@@ -447,12 +512,24 @@ async function act(a, b, c, d) {
         target = node($('#mapDstNode')?.value),
         dst = $('#mapDstParam')?.value,
         ajustes = leerAjustesLink();
-      close();
-      if (!src || !target || !dst || !ajustes) break;
+      if (!src || !target || !dst || !ajustes) {
+        msg('Revisá la fuente y el parámetro de destino');
+        $('#mapDstNode')?.focus();
+        break;
+      }
+      let prev = target.links ? copy(target.links) : null,
+        ok = aplicarLink(target, dst, { source: src.id, ...ajustes });
+      if (prev) target.links = prev;
+      else delete target.links;
+      if (!ok) {
+        msg('Revisá la fuente y el parámetro de destino');
+        $('#mapAmount')?.focus();
+        break;
+      }
       push();
-      if (aplicarLink(target, dst, { source: src.id, ...ajustes }))
-        msg('Mapeo creado: ' + def(src).name + ' → ' + label(dst));
-      else msg('Revisá la fuente y el parámetro de destino');
+      aplicarLink(target, dst, { source: src.id, ...ajustes });
+      close();
+      msg('Mapeo creado: ' + def(src).name + ' → ' + label(dst));
       changed();
       wires();
       inspect();
@@ -472,6 +549,82 @@ async function act(a, b, c, d) {
     case 'left':
     case 'right':
       togglePanel(a[0]);
+      break;
+    case 'rail': {
+      let off = document.body.classList.toggle('rail-off');
+      for (const el of document.querySelectorAll('[data-act="rail"]'))
+        el.setAttribute('aria-pressed', String(off));
+      position();
+      fitGraph();
+      break;
+    }
+    case 'autoLayout': {
+      const prevUndo = undo.length,
+        beforeSnap = copy(session.project),
+        beforePos = nodes()
+          .map((v) => `${v.id}:${v.x}:${v.y}`)
+          .join('|');
+      if (typeof graphUi.autoLayoutGraph === 'function')
+        graphUi.autoLayoutGraph();
+      else {
+        layout();
+        graph();
+        fitGraph();
+      }
+      const afterPos = nodes()
+        .map((v) => `${v.id}:${v.x}:${v.y}`)
+        .join('|');
+      if (beforePos !== afterPos && undo.length === prevUndo) {
+        undo.push(beforeSnap);
+        historiaT.push(now());
+        redo.length = 0;
+      }
+      changed();
+      break;
+    }
+    case 'alignNodes':
+    case 'alignX':
+    case 'alignY': {
+      const axis = a === 'alignY' || b === 'y' ? 'y' : 'x';
+      const ids = session.graphSel.size ? [...session.graphSel] : [];
+      if (ids.length < 2) {
+        msg('Seleccioná al menos 2 nodos para alinear');
+        break;
+      }
+      const prevUndo = undo.length,
+        beforeSnap = copy(session.project),
+        beforePos = nodes()
+          .map((v) => `${v.id}:${v.x}:${v.y}`)
+          .join('|');
+      if (typeof graphUi.alignSelectedNodes === 'function')
+        graphUi.alignSelectedNodes(axis);
+      else {
+        const list = ids.map((id) => node(id)).filter(Boolean);
+        const avg = list.reduce((s, v) => s + v[axis], 0) / list.length;
+        for (const v of list) v[axis] = Math.round(avg);
+        graph();
+      }
+      const afterPos = nodes()
+        .map((v) => `${v.id}:${v.x}:${v.y}`)
+        .join('|');
+      if (beforePos !== afterPos && undo.length === prevUndo) {
+        undo.push(beforeSnap);
+        historiaT.push(now());
+        redo.length = 0;
+      }
+      changed();
+      break;
+    }
+    case 'graphSnap':
+    case 'toggleGraphSnap':
+      session.graphSnap = !session.graphSnap;
+      setPref('graphSnap', session.graphSnap);
+      bars();
+      msg(
+        session.graphSnap
+          ? 'Ajuste a grilla del grafo activado'
+          : 'Ajuste a grilla del grafo desactivado',
+      );
       break;
     case 'collapse':
       togglePanel('b');
@@ -587,6 +740,7 @@ async function act(a, b, c, d) {
       removeSelected();
       break;
     case 'more':
+      if (!n) break;
       modal(
         def(n).name,
         btn('presets', '', 'Presets del nodo', 'border') +
@@ -634,10 +788,14 @@ async function act(a, b, c, d) {
       session.heat = !session.heat;
       dataPanel();
       break;
-    case 'resetSignal':
-      session.cache.get(session.selected).history = [];
+    case 'resetSignal': {
+      const entry = session.selected
+        ? session.cache.get(session.selected)
+        : null;
+      if (entry) entry.history = [];
       session.dirty = true;
       break;
+    }
     case 'clear':
       clearOverrides();
       break;
@@ -658,7 +816,15 @@ async function act(a, b, c, d) {
       }
       break;
     case 'paramReset':
-      if (p && b in p) {
+      if (session.selection.length) {
+        close();
+        push();
+        for (const j of session.selection)
+          if (session.project.charOverrides[j])
+            delete session.project.charOverrides[j][b];
+        inspect();
+        changed();
+      } else if (p && b in p) {
         let dv = defaults(idx(n))?.[b];
         close();
         if (dv !== undefined) {
@@ -668,6 +834,174 @@ async function act(a, b, c, d) {
         }
       }
       break;
+    case 'applyPreset': {
+      const target = c != null && node(b) ? node(b) : n,
+        presetIdx = c != null && node(b) ? +c : i,
+        list = target ? presetsFor(target.type) : [],
+        preset = list[presetIdx];
+      if (!target || !preset) break;
+      push();
+      target.params = { ...target.params, ...copy(preset.params) };
+      const opIdx = idx(target);
+      if (
+        [0, 1].includes(opIdx) &&
+        [
+          'texto',
+          'copias',
+          'separador',
+          'mayúsculas',
+          'filas',
+          'columnas',
+        ].some((k) => k in preset.params)
+      )
+        session.project.charOverrides = {};
+      if (opIdx === 33) {
+        if (preset.params.formato && formats?.[preset.params.formato]) {
+          const [w, h] = formats[preset.params.formato];
+          target.params.ancho = w;
+          target.params.alto = h;
+        }
+        Object.assign(session.project.canvas, {
+          width: target.params.ancho,
+          height: target.params.alto,
+          preset: target.params.formato,
+        });
+        position();
+      }
+      inspect();
+      changed();
+      sound('ui_tick');
+      msg('Preset aplicado: ' + preset.nombre);
+      break;
+    }
+    case 'toggleKey': {
+      if (!n || typeof p?.[b] !== 'number') break;
+      const t = clamp(time(), 0, duracion()),
+        tr = pistaDe(n.id, b),
+        hit = tr?.keys.findIndex((k) => Math.abs(k.t - t) <= 1e-4) ?? -1;
+      push();
+      if (hit >= 0) {
+        tr.keys.splice(hit, 1);
+        limpiarPistasVacias();
+      } else {
+        keyframe(b);
+      }
+      inspect();
+      if (session.bottom !== 'Grafo nodal') timeline();
+      changed();
+      break;
+    }
+    case 'timelineSnap':
+      session.timelineSnap = !session.timelineSnap;
+      setPref('timelineSnap', session.timelineSnap);
+      if (session.bottom !== 'Grafo nodal') timeline();
+      msg(
+        session.timelineSnap
+          ? 'Ajuste temporal activado'
+          : 'Ajuste temporal desactivado',
+      );
+      break;
+    case 'copyKeys': {
+      const count = copySelectedKeys(session.project.timeline.tracks);
+      msg(
+        count
+          ? `${count} ${count === 1 ? 'cuadro clave copiado' : 'cuadros clave copiados'}`
+          : 'Seleccioná cuadros clave primero',
+      );
+      break;
+    }
+    case 'pasteKeys': {
+      if (!session.timelineClip?.items?.length) {
+        msg('No hay cuadros clave copiados');
+        break;
+      }
+      push();
+      const count = pasteKeys(
+        session.project.timeline.tracks,
+        time(),
+        duracion(),
+        session.project.canvas.fps || 60,
+        node,
+      );
+      if (!count) {
+        undo.pop();
+        historiaT.pop();
+        msg('No hay pistas compatibles para pegar');
+        break;
+      }
+      if (session.bottom !== 'Grafo nodal') timeline();
+      changed();
+      msg(
+        `${count} ${count === 1 ? 'cuadro clave pegado' : 'cuadros clave pegados'}`,
+      );
+      break;
+    }
+    case 'setLoopIn': {
+      const cv = session.project.canvas,
+        dur = duracion(),
+        step = 1 / (cv.fps || 60),
+        val = clamp(
+          b != null && Number.isFinite(+b) ? +b : time(),
+          0,
+          Math.max(0, dur - step),
+        );
+      push();
+      cv.loopIn = +val.toFixed(4);
+      if (cv.loopOut != null && cv.loopOut <= cv.loopIn) delete cv.loopOut;
+      session.timelineLoopIn = cv.loopIn;
+      session.timelineLoopOut = cv.loopOut ?? null;
+      if (session.bottom !== 'Grafo nodal') timeline();
+      changed();
+      sync('TRANSPORT_SYNC');
+      break;
+    }
+    case 'setLoopOut': {
+      const cv = session.project.canvas,
+        dur = duracion(),
+        step = 1 / (cv.fps || 60),
+        val = clamp(
+          b != null && Number.isFinite(+b) ? +b : time(),
+          Math.min(dur, step),
+          dur,
+        );
+      push();
+      cv.loopOut = +val.toFixed(4);
+      if (cv.loopIn != null && cv.loopIn >= cv.loopOut) delete cv.loopIn;
+      session.timelineLoopIn = cv.loopIn ?? null;
+      session.timelineLoopOut = cv.loopOut;
+      if (session.bottom !== 'Grafo nodal') timeline();
+      changed();
+      sync('TRANSPORT_SYNC');
+      break;
+    }
+    case 'clearLoopRange': {
+      const cv = session.project.canvas;
+      if (
+        cv.loopIn == null &&
+        cv.loopOut == null &&
+        session.timelineLoopIn == null &&
+        session.timelineLoopOut == null
+      )
+        break;
+      push();
+      delete cv.loopIn;
+      delete cv.loopOut;
+      session.timelineLoopIn = null;
+      session.timelineLoopOut = null;
+      if (session.bottom !== 'Grafo nodal') timeline();
+      changed();
+      sync('TRANSPORT_SYNC');
+      break;
+    }
+    case 'toggleTrackMute': {
+      const tr = session.project.timeline.tracks[i];
+      if (!tr) break;
+      push();
+      tr.muted = !tr.muted;
+      if (session.bottom !== 'Grafo nodal') timeline();
+      changed();
+      break;
+    }
     case 'extra':
       push();
       if (b === 'paradas') {
@@ -728,11 +1062,13 @@ async function act(a, b, c, d) {
       keyframe(b);
       break;
     case 'editKey':
-      editorCurva(i, c);
+      editorCurva(Number(b), Number(c));
       break;
     case 'guardarKey': {
-      let t = session.project.timeline.tracks[i],
-        k = t?.keys[c],
+      const trackIdx = Number(b),
+        kIdx = Number(c);
+      let t = session.project.timeline.tracks[trackIdx],
+        k = t?.keys[kIdx],
         v = +$('#keyval').value,
         nt = +$('#keytime').value;
       if (!k) return close();
@@ -742,7 +1078,7 @@ async function act(a, b, c, d) {
       let curve = $('#keyCurve')?.value;
       if (curves.includes(curve)) t.curve = curve;
       t.keys = ponerClave(
-        t.keys.filter((_, j) => j !== c),
+        t.keys.filter((_, j) => j !== kIdx),
         clamp(nt, 0, duracion()),
         v,
         duracion(),
@@ -753,10 +1089,13 @@ async function act(a, b, c, d) {
       break;
     }
     case 'borrarKey': {
-      let t = session.project.timeline.tracks[i];
-      if (!t) return close();
+      const trackIdx = Number(b),
+        kIdx = Number(c);
+      let t = session.project.timeline.tracks[trackIdx];
+      if (!t || !Number.isInteger(kIdx) || kIdx < 0 || kIdx >= t.keys.length)
+        return close();
       push();
-      t.keys.splice(c, 1);
+      t.keys.splice(kIdx, 1);
       limpiarPistasVacias();
       close();
       timeline();

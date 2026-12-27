@@ -10,7 +10,7 @@
     <title>Cinetika · Estudio tipográfico</title>
     <link rel="stylesheet" href="fonts/fonts.css" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="theme-color" content="#101215" />
+    <meta name="theme-color" content="#0e0f11" />
     <link rel="stylesheet" href="app.css" />
   </head>
   <body>
@@ -19,7 +19,10 @@
     <div id="app">
       <header aria-label="Controles de composición"></header>
       <nav aria-label="Operadores">
-        <div class="tabs" id="leftTabs" role="tablist" aria-label="Vista"></div>
+        <div class="tabs tablist-wrap">
+          <div id="leftTabs" role="tablist" aria-label="Vista"></div>
+          <div id="leftActions" class="bar end"></div>
+        </div>
         <div id="filter" class="search"></div>
         <div id="catalog" class="scroll grow"></div>
         <div class="split" data-size="l"></div>
@@ -27,6 +30,7 @@
       <main aria-label="Lienzo">
         <canvas
           id="sheet"
+          role="img"
           tabindex="0"
           aria-label="Lienzo de composición. Herramientas: V seleccionar, P pluma, T texto, F campo, H mano. Escribir sobre la selección cambia caracteres."
         ></canvas
@@ -39,29 +43,36 @@
       </main>
       <aside aria-label="Inspector">
         <div id="verticalSplit" class="horizontalHandle" data-size="b"></div>
-        <div
-          class="tabs"
-          id="rightTabs"
-          role="tablist"
-          aria-label="Inspector"
-        ></div>
+        <div class="tabs tablist-wrap">
+          <div id="rightTabs" role="tablist" aria-label="Inspector"></div>
+          <div id="rightActions" class="bar end"></div>
+        </div>
         <div id="inspector" class="scroll grow"></div>
         <div id="help"></div>
         <div class="split" data-size="r"></div>
       </aside>
       <section id="lower" aria-label="Red de operadores">
         <div class="split" data-size="b"></div>
-        <div
-          class="tabs"
-          id="bottomTabs"
-          role="tablist"
-          aria-label="Red de operadores"
-        ></div>
+        <div class="tabs tablist-wrap">
+          <div
+            id="bottomTabs"
+            role="tablist"
+            aria-label="Red de operadores"
+          ></div>
+          <div id="bottomActions" class="bar end"></div>
+        </div>
         <div id="graph">
           <div id="world">
-            <svg id="wires"></svg>
+            <svg id="wires" viewBox="-2000 -2000 6000 6000"></svg>
             <div id="nodes"></div>
           </div>
+          <canvas
+            id="graphMinimap"
+            class="minimap"
+            width="160"
+            height="100"
+            aria-label="Minimapa del grafo"
+          ></canvas>
         </div>
         <div id="timeline" class="scroll hide"></div>
       </section>
@@ -77,6 +88,7 @@
     </button>
     <div id="tutorial" class="col hide" aria-live="polite"></div>
     <div id="toast" hidden role="status" aria-live="polite"></div>
+    <h1 class="sr-only">Cinetika, estudio tipográfico cinético</h1>
     <dialog aria-labelledby="modalTitle">
       <div class="tabs">
         <h2 id="modalTitle"></h2>

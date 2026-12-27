@@ -8,7 +8,6 @@ import { overlay, position } from '../ui/canvas.js';
 import { $ } from '../ui/base.js';
 
 function selectNode(id, data = false) {
-  let prev = session.selected;
   session.selected = id;
   session.selection = [];
   session.graphSel.clear();
@@ -18,11 +17,12 @@ function selectNode(id, data = false) {
   bars();
   catalog();
   inspect();
-  let oldEl = prev && document.querySelector(`.node[data-node="${prev}"]`),
-    newEl = id && document.querySelector(`.node[data-node="${id}"]`);
+  const newEl = id && document.querySelector(`.node[data-node="${id}"]`);
   if (!newEl) graph();
   else {
-    oldEl?.classList.remove('sel');
+    document
+      .querySelectorAll('#nodes .node.sel')
+      .forEach((el) => el.classList.remove('sel'));
     newEl.classList.add('sel');
     wires();
   }

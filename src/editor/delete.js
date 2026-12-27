@@ -8,28 +8,37 @@ import { confirmar } from '../components/dialog.js';
 import { inspect } from '../ui/inspector.js';
 
 function removeSelected() {
-  if (session.selection.length) {
-    clearOverrides();
+  const graphFocused = !!document.activeElement?.closest?.('#graph');
+  if (session.wire) {
+    push();
+    session.project.graph.connections = edges().filter(
+      (e) => e.id !== session.wire,
+    );
+    session.wire = null;
+    sound('node_disconnect');
+    refresh();
+    changed();
     return;
   }
   if (session.graphSel.size) {
-    let ids = new Set(session.graphSel);
+    const ids = new Set(session.graphSel);
     push();
     session.project.graph.nodes = nodes().filter((v) => !ids.has(v.id));
     session.project.graph.connections = edges().filter(
       (e) => !ids.has(e.fromNode) && !ids.has(e.toNode),
     );
-    for (let v of nodes())
+    for (const v of nodes())
       if (v.links)
-        for (let k in v.links)
+        for (const k in v.links)
           if (ids.has(linkSource(v.links[k]))) delete v.links[k];
     session.project.timeline.tracks = session.project.timeline.tracks.filter(
       (t) => !ids.has(t.nodeId),
     );
-    for (let id of ids) session.cache.delete(id);
+    for (const id of ids) session.cache.delete(id);
     if (ids.has(session.project.graph.displayNodeId))
       session.project.graph.displayNodeId = find(33)?.id || nodes().at(-1)?.id;
     session.graphSel.clear();
+    session.selection = [];
     session.wire = null;
     session.selected = nodes()[0]?.id;
     sound('node_disconnect');
@@ -37,33 +46,33 @@ function removeSelected() {
     changed();
     return;
   }
-  push();
-  if (session.wire) {
-    session.project.graph.connections = edges().filter(
-      (e) => e.id !== session.wire,
-    );
-    session.wire = null;
-  } else if (sel()) {
-    let n = sel(),
-      prev = node(edges().find((e) => e.toNode === n.id)?.fromNode),
-      targets = edges().filter((e) => e.fromNode === n.id);
-    session.project.graph.nodes = nodes().filter((v) => v !== n);
-    session.project.graph.connections = edges().filter(
-      (e) => e.fromNode !== n.id && e.toNode !== n.id,
-    );
-    for (let e of targets)
-      connect(prev, node(e.toNode), inputIndex(node(e.toNode), e), null, true);
-    for (let v of nodes())
-      for (let k in v.links)
-        if (linkSource(v.links[k]) === n.id) delete v.links[k];
-    session.project.timeline.tracks = session.project.timeline.tracks.filter(
-      (t) => t.nodeId !== n.id,
-    );
-    session.cache.delete(n.id);
-    if (session.project.graph.displayNodeId === n.id)
-      session.project.graph.displayNodeId = find(33)?.id || nodes().at(-1)?.id;
-    session.selected = prev?.id || nodes()[0]?.id;
+  if (session.selection.length && !graphFocused) {
+    clearOverrides();
+    return;
   }
+  const n = sel();
+  if (!n) return;
+  push();
+  const prev = node(edges().find((e) => e.toNode === n.id)?.fromNode),
+    targets = edges().filter((e) => e.fromNode === n.id);
+  session.project.graph.nodes = nodes().filter((v) => v !== n);
+  session.project.graph.connections = edges().filter(
+    (e) => e.fromNode !== n.id && e.toNode !== n.id,
+  );
+  for (const e of targets)
+    connect(prev, node(e.toNode), inputIndex(node(e.toNode), e), null, true);
+  for (const v of nodes())
+    for (const k in v.links)
+      if (linkSource(v.links[k]) === n.id) delete v.links[k];
+  session.project.timeline.tracks = session.project.timeline.tracks.filter(
+    (t) => t.nodeId !== n.id,
+  );
+  session.cache.delete(n.id);
+  if (session.project.graph.displayNodeId === n.id)
+    session.project.graph.displayNodeId = find(33)?.id || nodes().at(-1)?.id;
+  session.selection = [];
+  session.graphSel.clear();
+  session.selected = prev?.id || nodes()[0]?.id;
   sound('node_disconnect');
   refresh();
   changed();
@@ -78,7 +87,8 @@ async function clearOverrides() {
   ) {
     push();
     if (session.selection.length)
-      for (let j of session.selection) delete session.project.charOverrides[j];
+      for (const j of session.selection)
+        delete session.project.charOverrides[j];
     else session.project.charOverrides = {};
     session.selection = [];
     inspect();

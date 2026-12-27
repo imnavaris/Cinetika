@@ -1,4 +1,6 @@
 import { names } from '../grafos.js';
+import { session } from '../session.js';
+
 export function installCommands({ act, ic, selectNode, sel, idx }) {
   const popup = document.createElement('div');
   popup.id = 'commandMenu';
@@ -9,6 +11,12 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
   const base = [
     ['graph', 'Grafo nodal', 'nodes'],
     ['timeline', 'Línea de tiempo', 'time'],
+    ['autoLayout', 'Ordenar grafo', 'grid'],
+    ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
+    ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
+    ['graphSnap', 'Ajustar a grilla de nodos', 'grid'],
+    ['presets', 'Presets del nodo', 'lib'],
+    ['lab', 'Tutorial interactivo del nodo', 'help'],
     ['library', 'Biblioteca', 'lib'],
     ['reference', 'Enciclopedia', 'book'],
     ['theme', 'Preferencias', 'settings'],
@@ -34,14 +42,14 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
     origin?.focus?.({ preventScroll: true });
   }
   const shortcuts = {
-    save: 'Ctrl S',
-    undo: 'Ctrl Z',
-    redo: 'Ctrl Y',
-    copy: 'Ctrl D',
+    save: 'Ctrl+S',
+    undo: 'Ctrl+Z',
+    redo: 'Ctrl+Y / Ctrl+Shift+Z',
+    copy: 'Ctrl+D',
     delete: 'Supr',
     display: 'D',
     lock: 'L',
-    export: 'Ctrl E',
+    export: 'Ctrl+E',
   };
   function open(items, x, y, search = false) {
     if (!popup.hidden) hide();
@@ -115,6 +123,7 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
         return;
       }
       if (popup.hidden) return;
+      if (e.key === 'Tab') return;
       e.stopImmediatePropagation();
       const buttons = [...popup.querySelectorAll('button')],
         i = buttons.indexOf(document.activeElement);
@@ -126,9 +135,9 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
         e.preventDefault();
         buttons[0]?.click();
       }
-      if (['ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
-        const dir = e.key === 'ArrowUp' || e.shiftKey ? -1 : 1;
+        const dir = e.key === 'ArrowUp' ? -1 : 1;
         if (i === 0 && dir === -1 && popup.querySelector('input'))
           popup.querySelector('input').focus();
         else
@@ -166,14 +175,25 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
       let items;
       if (target.closest('dialog')) items = [['close', 'Cerrar', 'down']];
       else if (n) {
-        selectNode(n.dataset.node);
         const id = n.dataset.node;
+        const multi = session.graphSel.size > 1 && session.graphSel.has(id);
+        if (!multi) selectNode(id);
+        else session.selected = id;
+        const opIdx = idx(sel());
         items = [
           ['display:' + id, 'Ver salida', 'eye'],
           ['nodeInfo:' + id, 'Valores en vivo', 'info'],
           ['bypass:' + id, 'Omitir', 'loop'],
           ['lock:' + id, 'Congelar', 'pause'],
-          ['doc:' + idx(sel()), 'Ver documentación', 'book'],
+          ...(multi
+            ? [
+                ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
+                ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
+              ]
+            : []),
+          ['presets', 'Presets del nodo', 'lib'],
+          ['lab:' + opIdx, 'Tutorial interactivo', 'help'],
+          ['doc:' + opIdx, 'Ver documentación', 'book'],
           ['copy', 'Duplicar', 'copy'],
           ['delete', 'Eliminar', 'trash'],
         ];
@@ -206,6 +226,10 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
       else if (target.closest('#graph'))
         items = [
           ['quick', 'Añadir operador', 'plus'],
+          ['autoLayout', 'Ordenar grafo', 'grid'],
+          ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
+          ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
+          ['graphSnap', 'Ajustar a grilla de nodos', 'grid'],
           ['gfit', 'Encuadrar', 'fit'],
           ['fullGraph', 'Ampliar grafo', 'nodes'],
           ['undo', 'Deshacer', 'undo'],

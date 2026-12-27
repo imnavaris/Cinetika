@@ -1,8 +1,9 @@
 import { uid, copy, PI } from '../ui/base.js';
-import { corners, def } from '../grafos.js';
+import { corners, def, formats } from '../grafos.js';
 import { nodes, order, edges, make } from '../engine/graph.js';
 import { cardHeight } from '../components/node.js';
 import { session } from '../session.js';
+import { getPref } from './preferences.js';
 
 const titles = [
   'Ref. 1 — Curva continua con bucle',
@@ -23,6 +24,12 @@ const titles = [
   'Tres capas en modo Multiplicar',
   'Dos bloques en modo Diferencia con feedback',
   'Simulación de gravedad, resortes y retorno elástico',
+  'Fuente de partículas con estela',
+  'Constelación Voronoi con atractor y trama',
+  'Caleidoscopio tipográfico y mosaico espejado',
+  'Cascada temporal con envolvente ADSR',
+  'Morfología de trazos y forma rasterizada',
+  'Cartel duotono con marco editorial',
 ];
 
 function blank(title) {
@@ -360,6 +367,367 @@ function example(j) {
           }),
         ]);
         break;
+      case 18: {
+        let lfo = make(27, {
+          forma: 'Pulso',
+          modoFrecuencia: 'División BPM',
+          división: '1',
+          amplitud: 1,
+          offset: 0.2,
+        });
+        let noise = make(4, {
+          algoritmo: 'Simplex',
+          escalaX: 2.5,
+          escalaY: 2.5,
+          velocidad: 0.3,
+        });
+        let particles = make(
+          36,
+          {
+            texto: 'CINETIKA ',
+            patrón: 'Fuente',
+            cantidad: 84,
+            velocidad: 240,
+            gravedad: 160,
+            dispersión: 52,
+            vida: 3.2,
+            fuente: 'Archivo Black',
+            tamaño: 24,
+            color: '#f0f1f2',
+          },
+          [lfo, noise],
+        );
+        let echo = make(
+          41,
+          {
+            copias: 6,
+            pasoPx: 14,
+            ángulo: 110,
+            escalaPaso: -0.06,
+            opacidadInicio: 0.72,
+            opacidadFin: 0.08,
+            colorFinal: '#60e4cc',
+          },
+          [particles],
+        );
+        let paper = make(
+          31,
+          {
+            colorFondo: '#0e0f11',
+            textura: 'Grano fílmico',
+            opacidadTextura: 0.1,
+          },
+          [echo],
+        );
+        a = make(
+          49,
+          {
+            forma: 'Marco',
+            margen: 56,
+            grosorBorde: 2,
+            colorMarco: '#0e0f11',
+            colorBorde: '#60e4cc',
+            marcasRegistro: true,
+          },
+          [paper],
+        );
+        break;
+      }
+      case 19: {
+        let noise = make(4, {
+          algoritmo: 'Voronoi',
+          escalaX: 3.4,
+          escalaY: 3.4,
+          velocidad: 0.22,
+          contraste: 1.5,
+        });
+        let voronoi = make(
+          37,
+          {
+            texto: 'CONSTELACIÓN ',
+            patrón: 'Filotaxis',
+            cantidad: 140,
+            radio: 440,
+            umbral: 0.35,
+            fuente: 'Space Grotesk',
+            tamaño: 20,
+            peso: 700,
+            color: '#111111',
+          },
+          [noise],
+        );
+        let lfo = make(27, {
+          forma: 'Seno',
+          modoFrecuencia: 'Hz',
+          frecuencia: 0.4,
+          amplitud: 0.85,
+          offset: 0.15,
+        });
+        let attractor = make(
+          43,
+          {
+            modo: 'Vórtice',
+            radio: 380,
+            fuerza: 0.75,
+            rotarTangente: 48,
+            escalarProximidad: 0.5,
+          },
+          [voronoi, lfo],
+        );
+        let paper = make(
+          31,
+          {
+            colorFondo: '#f4efe6',
+            textura: 'Papel algodón',
+            opacidadTextura: 0.06,
+          },
+          [attractor],
+        );
+        a = make(
+          45,
+          {
+            modo: 'Puntos',
+            tamañoCelda: 10,
+            ángulo: 30,
+            colorClaro: '#f4efe6',
+            colorOscuro: '#111111',
+            contraste: 1.3,
+          },
+          [paper],
+        );
+        break;
+      }
+      case 20: {
+        let tNode = txt('ESPEJO · SIMETRÍA · ', 38, {
+          copias: 14,
+          fuente: 'Syne',
+          peso: 800,
+          color: '#60e4cc',
+          mayúsculas: true,
+        });
+        let kaleido = make(
+          42,
+          {
+            sectores: 8,
+            reflejarAlternos: true,
+            torsión: 24,
+            radioOffset: 90,
+          },
+          [tNode],
+        );
+        let paper = make(31, { colorFondo: '#111316', textura: 'Ninguna' }, [
+          kaleido,
+        ]);
+        let tile = make(
+          46,
+          {
+            modo: 'Espejo XY',
+            repeticionesX: 2,
+            repeticionesY: 2,
+            rotación: 0,
+            desfase: 0,
+          },
+          [paper],
+        );
+        a = make(
+          49,
+          {
+            forma: 'Círculo',
+            margen: 72,
+            grosorBorde: 2,
+            colorMarco: '#0e0f11',
+            colorBorde: '#60e4cc',
+            marcasRegistro: false,
+          },
+          [tile],
+        );
+        break;
+      }
+      case 21: {
+        let env = make(47, {
+          ataque: 0.08,
+          decaimiento: 0.28,
+          sostenido: 0.55,
+          liberación: 0.35,
+          cicloBPM: true,
+          división: '2',
+          amplitud: 1,
+        });
+        let cond = make(
+          48,
+          {
+            entradaMin: 0,
+            entradaMax: 1,
+            salidaMin: 0,
+            salidaMax: 1,
+            suavizadoSubida: 0.35,
+            suavizadoBajada: 0.78,
+            cuantizarPasos: 0,
+            modoFuera: 'Recortar',
+          },
+          [env],
+        );
+        let matrix = make(1, {
+          texto: 'PULSO CINÉTICO ',
+          filas: 14,
+          columnas: 18,
+          tamaño: 24,
+          interlineado: 38,
+          alineación: 'centro',
+          fuente: 'Archivo Black',
+          color: '#f0f1f2',
+        });
+        a = make(
+          44,
+          {
+            progreso: 0.5,
+            ventana: 0.35,
+            curva: 'Elástica',
+            orden: 'Centro',
+            desplazamientoY: 56,
+            escalaInicial: 0.2,
+            rotaciónInicial: 20,
+            opacidadInicial: 0,
+          },
+          [matrix],
+        );
+        a.links = {
+          progreso: {
+            source: cond.id,
+            amount: 1,
+            offset: 0,
+            mode: 'set',
+            enabled: true,
+          },
+        };
+        q = {
+          colorFondo: '#0e0f11',
+          textura: 'Líneas CRT',
+          opacidadTextura: 0.08,
+        };
+        break;
+      }
+      case 22: {
+        let shapeA = make(5, {
+          primitiva: 'Lissajous',
+          radio: 410,
+          paramA: 3,
+          paramB: 4,
+          resolución: 512,
+        });
+        let shapeB = make(5, {
+          primitiva: 'Estrella',
+          radio: 390,
+          lados: 8,
+          paramA: 2,
+          resolución: 512,
+        });
+        let noise = make(4, {
+          algoritmo: 'Simplex',
+          escalaX: 2,
+          escalaY: 2,
+          velocidad: 0.35,
+        });
+        let warped = make(
+          39,
+          {
+            modo: 'Onda',
+            amplitud: 28,
+            frecuencia: 0.02,
+            velocidad: 1.5,
+          },
+          [shapeA, noise],
+        );
+        let morph = make(40, { progreso: 0.45, cerrar: true, muestras: 256 }, [
+          warped,
+          shapeB,
+        ]);
+        let raster = make(
+          38,
+          {
+            colorRelleno: '#15171a',
+            colorTrazo: '#60e4cc',
+            grosorTrazo: 5,
+            rellenar: true,
+            suavizadoBorde: 2,
+            cerrar: true,
+          },
+          [morph],
+        );
+        let tNode = txt('MORFOLOGÍA VECTORIAL · ', 22, {
+          copias: 16,
+          fuente: 'Archivo',
+          peso: 700,
+          color: '#f0f1f2',
+        });
+        let onPath = path(tNode, morph, {
+          espaciado: 1.5,
+          alinearTangente: true,
+          compensarCurvatura: 0.7,
+          bucle: true,
+        });
+        a = make(22, { modo: 'Pantalla', opacidadB: 1 }, [raster, onPath]);
+        q = { colorFondo: '#0e0f11' };
+        break;
+      }
+      case 23: {
+        let voronoi = make(37, {
+          texto: 'DUOTONO ',
+          patrón: 'Hexagonal',
+          cantidad: 96,
+          radio: 420,
+          fuente: 'Bebas Neue',
+          tamaño: 44,
+          color: '#f4efe6',
+        });
+        let echo = make(
+          41,
+          {
+            copias: 5,
+            pasoPx: 16,
+            ángulo: 45,
+            escalaPaso: -0.05,
+            opacidadInicio: 0.75,
+            opacidadFin: 0.1,
+            colorFinal: '#60e4cc',
+          },
+          [voronoi],
+        );
+        let paper = make(
+          31,
+          {
+            colorFondo: '#111111',
+            gradiente: 'Radial',
+            colorSecundario: '#262a32',
+          },
+          [echo],
+        );
+        let halftone = make(
+          45,
+          {
+            modo: 'Duotono',
+            tamañoCelda: 8,
+            colorClaro: '#60e4cc',
+            colorOscuro: '#0e0f11',
+            contraste: 1.3,
+          },
+          [paper],
+        );
+        a = make(
+          49,
+          {
+            forma: 'Marco',
+            margen: 64,
+            grosorBorde: 2,
+            colorMarco: '#0e0f11',
+            colorBorde: '#f4efe6',
+            marcasRegistro: true,
+            opacidad: 1,
+          },
+          [halftone],
+        );
+        break;
+      }
       default:
         a = make(0);
     }
@@ -370,4 +738,27 @@ function example(j) {
   return p;
 }
 
-export { layout, example, titles, blank, finish };
+function blankProject(title = 'Sin título') {
+  let previous = session.project;
+  const p = blank(title);
+  const format = getPref('defaultFormat', '4:5');
+  const dims = formats[format];
+  if (Array.isArray(dims) && dims.length === 2) {
+    p.canvas.preset = format;
+    p.canvas.width = dims[0];
+    p.canvas.height = dims[1];
+  }
+  const fps = Number(getPref('defaultFps', 60));
+  if (Number.isFinite(fps) && fps > 0) p.canvas.fps = fps;
+  const bpm = Number(getPref('defaultBpm', 120));
+  if (Number.isFinite(bpm) && bpm > 0) p.canvas.bpm = bpm;
+  session.project = p;
+  try {
+    finish(make(0));
+  } finally {
+    session.project = previous;
+  }
+  return p;
+}
+
+export { layout, example, titles, blank, finish, blankProject };

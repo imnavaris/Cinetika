@@ -6,7 +6,7 @@ import { hypot, floor } from '../ui/base.js';
 import { noise } from '../ruido.js';
 
 function override(g, amount = 1) {
-  for (let [k, v] of Object.entries(session.project.charOverrides)) {
+  for (let [k, v] of Object.entries(session.project.charOverrides || {})) {
     let i = +k;
     if (i >= g.count) continue;
     g.x[i] += (v.dx || 0) * amount;
@@ -28,6 +28,7 @@ function override(g, amount = 1) {
 }
 
 function physics(g, p, c, f, W, H, dt, t) {
+  const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 1 / 60;
   let a = c.sim;
   if (!a || a.count !== g.count || session.frame === 0)
     a = c.sim = new GlyphSet().copyFrom(g);
@@ -39,7 +40,7 @@ function physics(g, p, c, f, W, H, dt, t) {
     ),
     key = (x, y) => ((x + 32768) << 16) | ((y + 32768) & 65535);
   for (let i = 0; i < g.count; i++) {
-    if (session.project.charOverrides[i]?.pinned) continue;
+    if (session.project.charOverrides?.[i]?.pinned) continue;
     let x = a.x[i],
       y = a.y[i],
       dx = x - session.mouse.x,
@@ -57,13 +58,15 @@ function physics(g, p, c, f, W, H, dt, t) {
       fy = p.gravedadY + dy * k + (g.y[i] - y) * p.retornoOrigen;
     if (p.turbulencia || f) {
       let m = (x, y) =>
-        f ? f.sampleBilinear(x / W, y / H) : noise(x * 0.005, y * 0.005, t);
+        f
+          ? f.sampleBilinear(x / (W || 1), y / (H || 1))
+          : noise(x * 0.005, y * 0.005, t);
       fx += (m(x, y + 2) - m(x, y - 2)) * (p.turbulencia || 400) * 30;
       fy -= (m(x + 2, y) - m(x - 2, y)) * (p.turbulencia || 400) * 30;
     }
     if (p.rigidezResortes)
       for (let j of [i - 1, i + 1])
-        if (g.lineIds[i] === g.lineIds[j]) {
+        if (j >= 0 && j < g.count && g.lineIds[i] === g.lineIds[j]) {
           let u = a.x[j] - x,
             v = a.y[j] - y,
             l = hypot(u, v) || 1,
@@ -74,18 +77,18 @@ function physics(g, p, c, f, W, H, dt, t) {
           fx += r * u;
           fy += r * v;
         }
-    a.vx[i] = (a.vx[i] + fx * dt) * p.amortiguación;
-    a.vy[i] = (a.vy[i] + fy * dt) * p.amortiguación;
-    a.x[i] += dt * a.vx[i];
-    a.y[i] += dt * a.vy[i];
+    a.vx[i] = (a.vx[i] + fx * safeDt) * p.amortiguación;
+    a.vy[i] = (a.vy[i] + fy * safeDt) * p.amortiguación;
+    a.x[i] += safeDt * a.vx[i];
+    a.y[i] += safeDt * a.vy[i];
     for (let axis of ['x', 'y']) {
       let l = axis === 'x' ? W : H;
       if (a[axis][i] < 0 || a[axis][i] > l) {
         if (p.límitesLienzo === 'rebote') {
-          a[axis][i] = clamp(a[axis][i], 0, l);
+          a[axis][i] = l > 0 ? clamp(a[axis][i], 0, l) : 0;
           a['v' + axis][i] *= -p.restitución;
         } else if (p.límitesLienzo === 'envolver')
-          a[axis][i] = mod(a[axis][i], l);
+          a[axis][i] = l > 0 ? mod(a[axis][i], l) : 0;
       }
     }
     if (p.colisiónGlifos && g.visible[i]) {
@@ -96,7 +99,7 @@ function physics(g, p, c, f, W, H, dt, t) {
   }
   if (cells.size)
     for (let i = 0; i < g.count; i++) {
-      if (!g.visible[i] || session.project.charOverrides[i]?.pinned) continue;
+      if (!g.visible[i] || session.project.charOverrides?.[i]?.pinned) continue;
       let x = floor(a.x[i] / cell),
         y = floor(a.y[i] / cell);
       for (let u = x - 1; u <= x + 1; u++)

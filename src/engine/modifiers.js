@@ -3,11 +3,18 @@ import { session } from '../session.js';
 import { rng, hash } from '../ruido.js';
 import { physics } from './physics.js';
 import { onPath } from './generate.js';
-import { contours, wave } from '../geometria.js';
+import { contours, wave, ease } from '../geometria.js';
 import { defaults } from '../grafos.js';
 import { fields, ink } from './glyphs.js';
 import { compile } from '../expresiones.js';
 import { lerp, R, clamp, T, mod } from '../primitivas.js';
+
+function hexRgb(hex) {
+  const clean =
+    typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#60e4cc';
+  const v = parseInt(clean.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
 
 function bbox(g) {
   let minX = Infinity,
@@ -27,17 +34,171 @@ function bbox(g) {
 }
 
 function modify(id, p, g, src, b, f, s, c, W, H, t) {
+  if (!g.count && id !== 21) return;
+  const fps = session.project?.canvas?.fps;
   let X = W / 2,
     Y = H / 2,
     n = g.count,
-    dt = 1 / session.project.canvas.fps,
-    pr = rng(p.semilla + (p.animarSemilla ? session.frame : 0)),
-    rand = () =>
-      p.distribución === 'Gaussiana' ? pr() + pr() + pr() - 1.5 : pr() * 2 - 1;
+    dt = fps > 0 ? 1 / fps : 1 / 60;
   if (id === 17) {
     physics(g, p, c, f, W, H, dt, t);
     return;
   }
+  if (id === 41) {
+    if (!src?.count) return;
+    const copies = clamp(round(p.copias ?? 6), 1, 60),
+      ang = (p.ángulo ?? 135) * R,
+      ux = cos(ang) * (p.pasoPx ?? 18),
+      uy = sin(ang) * (p.pasoPx ?? 18),
+      escalaPaso = p.escalaPaso ?? -0.06,
+      opIni = p.opacidadInicio ?? 0.7,
+      opFin = p.opacidadFin ?? 0.08,
+      [fr, fg, fb] = hexRgb(p.colorFinal);
+    g.clear();
+    for (let k = copies - 1; k >= 1 && g.count < 24000; k--) {
+      const start = g.count;
+      g.append(src);
+      const frac = k / Math.max(1, copies - 1),
+        alphaMul = lerp(opIni, opFin, frac),
+        scaleMul = Math.max(0.05, 1 + k * escalaPaso),
+        ox = ux * k,
+        oy = uy * k;
+      for (let i = start; i < g.count; i++) {
+        g.x[i] += ox;
+        g.y[i] += oy;
+        g.scaleX[i] *= scaleMul;
+        g.scaleY[i] *= scaleMul;
+        g.alpha[i] = clamp(g.alpha[i] * alphaMul);
+        g.r[i] = round(lerp(g.r[i], fr, frac));
+        g.g[i] = round(lerp(g.g[i], fg, frac));
+        g.b[i] = round(lerp(g.b[i], fb, frac));
+      }
+    }
+    if (g.count < 24000) g.append(src);
+    return;
+  }
+  if (id === 42) {
+    if (!src?.count) return;
+    const sectors = clamp(round(p.sectores ?? 6), 1, 36),
+      cx = W * (p.centroX ?? 0.5),
+      cy = H * (p.centroY ?? 0.5),
+      twist = (p.torsión || 0) * R,
+      radOff = p.radioOffset || 0,
+      mirrorAlt = !!p.reflejarAlternos;
+    for (let k = 1; k < sectors && g.count < 24000; k++) g.append(src);
+    for (let i = 0; i < g.count; i++) {
+      const k = floor(i / n),
+        ang = (k * T) / sectors + twist,
+        ca = cos(ang),
+        sa = sin(ang);
+      let dx = g.x[i] - cx,
+        dy = g.y[i] - cy;
+      if (radOff) {
+        const r = hypot(dx, dy) || 1;
+        dx += (dx / r) * radOff;
+        dy += (dy / r) * radOff;
+      }
+      if (mirrorAlt && k % 2 === 1) {
+        dx = -dx;
+        g.scaleX[i] *= -1;
+        g.rot[i] = -g.rot[i];
+      }
+      g.x[i] = cx + dx * ca - dy * sa;
+      g.y[i] = cy + dx * sa + dy * ca;
+      g.rot[i] += ang;
+    }
+    return;
+  }
+  if (id === 43) {
+    const cx = W * (p.centroX ?? 0.5),
+      cy = H * (p.centroY ?? 0.5),
+      rad = Math.max(1, p.radio ?? 360),
+      hasSig = s != null && Number.isFinite(s),
+      sigMul = hasSig ? s : 1,
+      force = (p.fuerza ?? 0.65) * sigMul,
+      tanRot = (p.rotarTangente || 0) * R * sigMul,
+      proxScale = p.escalarProximidad || 0,
+      modo = p.modo || 'Atraer';
+    for (let i = 0; i < g.count; i++) {
+      const dx = g.x[i] - cx,
+        dy = g.y[i] - cy,
+        dist = hypot(dx, dy);
+      if (dist >= rad) continue;
+      const tFall = 1 - dist / rad,
+        falloff = tFall * tFall * (3 - 2 * tFall),
+        w = falloff * force;
+      if (modo === 'Atraer') {
+        const pull = clamp(w, -2, 1);
+        g.x[i] -= dx * pull;
+        g.y[i] -= dy * pull;
+      } else if (modo === 'Repeler') {
+        const ux = dist > 1e-4 ? dx / dist : 1,
+          uy = dist > 1e-4 ? dy / dist : 0;
+        g.x[i] += ux * rad * 0.5 * w;
+        g.y[i] += uy * rad * 0.5 * w;
+      } else if (modo === 'Vórtice') {
+        const sw = w * Math.PI,
+          ca = cos(sw),
+          sa = sin(sw);
+        g.x[i] = cx + dx * ca - dy * sa;
+        g.y[i] = cy + dx * sa + dy * ca;
+      } else if (modo === 'Lente') {
+        const lens = 1 + w * 0.8;
+        g.x[i] = cx + dx * lens;
+        g.y[i] = cy + dy * lens;
+      }
+      g.rot[i] += falloff * tanRot;
+      const sc = Math.max(0.05, 1 + falloff * proxScale * sigMul);
+      g.scaleX[i] *= sc;
+      g.scaleY[i] *= sc;
+    }
+    return;
+  }
+  if (id === 44) {
+    const prog = clamp(p.progreso ?? 0.5, 0, 1),
+      win = clamp(p.ventana ?? 0.35, 0.01, 1),
+      curva = p.curva || 'Suave',
+      orden = p.orden || 'Índice',
+      dyOff = p.desplazamientoY ?? 48,
+      scIni = p.escalaInicial ?? 0.2,
+      rotIni = (p.rotaciónInicial ?? 25) * R,
+      opIni = p.opacidadInicial ?? 0;
+    let maxWord = 1;
+    if (orden === 'Palabra') {
+      for (let i = 0; i < n; i++)
+        if (g.wordIds[i] > maxWord) maxWord = g.wordIds[i];
+    }
+    for (let i = 0; i < n; i++) {
+      let rank = 0;
+      if (orden === 'Inverso') rank = n > 1 ? 1 - i / (n - 1) : 0;
+      else if (orden === 'Centro')
+        rank = n > 1 ? abs(i / (n - 1) - 0.5) * 2 : 0;
+      else if (orden === 'Aleatorio') rank = hash(i * 7919 + 42);
+      else if (orden === 'Palabra') rank = g.wordIds[i] / maxWord;
+      else rank = n > 1 ? i / (n - 1) : 0;
+      const start = rank * (1 - win),
+        localU = clamp((prog - start) / win, 0, 1),
+        eased = ease(localU, curva),
+        inv = 1 - eased,
+        sc = Math.max(0.01, lerp(scIni, 1, eased));
+      g.y[i] += dyOff * inv;
+      g.scaleX[i] *= sc;
+      g.scaleY[i] *= sc;
+      g.rot[i] += rotIni * inv;
+      g.alpha[i] = clamp(g.alpha[i] * lerp(opIni, 1, clamp(eased, 0, 1)));
+    }
+    return;
+  }
+  const needRng = id === 18 || id === 30,
+    pr = needRng
+      ? rng(p.semilla + (p.animarSemilla ? session.frame : 0))
+      : null,
+    rand = pr
+      ? () =>
+          p.distribución === 'Gaussiana'
+            ? pr() + pr() + pr() - 1.5
+            : pr() * 2 - 1
+      : null;
   if (id === 11 && p.modo === 'Solo contorno' && f) {
     onPath(
       g,
@@ -96,16 +257,19 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
             .filter(([k, v]) => k !== v)
             .map(([k, v]) => [k, compile(v)])
         : [],
-    env = {
-      t,
-      dt,
-      frame: session.frame,
-      n,
-      beat: (t * session.project.canvas.bpm) / 60,
-      mx: session.mouse.x / X - 1,
-      my: session.mouse.y / Y - 1,
-      sig: s || 0,
-    },
+    env =
+      id === 26
+        ? {
+            t,
+            dt,
+            frame: session.frame,
+            n,
+            beat: (t * (session.project?.canvas?.bpm || 120)) / 60,
+            mx: session.mouse.x / (X || 1) - 1,
+            my: session.mouse.y / (Y || 1) - 1,
+            sig: s || 0,
+          }
+        : null,
     group,
     luma = 0,
     wrappedSdf =
@@ -124,7 +288,7 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
       j = floor(i / n),
       r = hypot(a, d),
       theta = atan2(d, a),
-      v = f?.sampleBilinear(x / W, y / H) ?? 0,
+      v = f?.sampleBilinear(x / (W || 1), y / (H || 1)) ?? 0,
       h =
         p.granularidad === 'Palabra'
           ? word
@@ -148,7 +312,9 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
           g.weight[i] = round(200 + 700 * luma);
         } else if (p.modo === 'Envolver alrededor' && f) {
           let D = (x, y) =>
-              (f.sampleBilinear(x / W, y / H, wrappedSdf) * W) / 256,
+              (f.sampleBilinear(x / (W || 1), y / (H || 1), wrappedSdf) *
+                (W || 1)) /
+              256,
             k = p.margenEnvoltura - D(x, y);
           if (k > 0) {
             let l = D(x + 3, y) - D(x - 3, y),
@@ -246,8 +412,8 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
       }
       case 16:
         if (f) {
-          let l = (f.sampleBilinear((x + 4) / W, y / H) - v) * 20,
-            m = (f.sampleBilinear(x / W, (y + 4) / H) - v) * 20;
+          let l = (f.sampleBilinear((x + 4) / (W || 1), y / (H || 1)) - v) * 20,
+            m = (f.sampleBilinear(x / (W || 1), (y + 4) / (H || 1)) - v) * 20;
           dx =
             p.fuerzaX *
             (p.modoVector === 'Escalar'
@@ -276,28 +442,33 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
         g.scaleY[i] = g.scaleX[i];
         break;
       case 19: {
-        let z =
-            clamp(
-              {
-                Sólido: 0,
-                'Gradiente lineal':
-                  0.5 + (a * cos(p.ángulo * R) + d * sin(p.ángulo * R)) / W,
-                'Gradiente radial': r / X,
-                'Por índice u': u,
-                'Por palabra': hash(word),
-                'Por fila': hash(row),
-                'Por campo': v,
-              }[p.modo],
-            ) *
-            (p.paradas.length - 1),
-          m = Math.min(floor(z), p.paradas.length - 2);
-        ink(g, i, p.paradas[m]);
-        for (let [l, k] of ['r', 'g', 'b'].entries())
-          g[k][i] = lerp(
-            g[k][i],
-            parseInt(p.paradas[m + 1].slice(1 + l * 2, 3 + l * 2), 16),
-            z - m,
-          );
+        if (p.paradas?.length === 1) {
+          ink(g, i, p.paradas[0]);
+        } else if (p.paradas?.length >= 2) {
+          let z =
+              clamp(
+                {
+                  Sólido: 0,
+                  'Gradiente lineal':
+                    0.5 +
+                    (a * cos(p.ángulo * R) + d * sin(p.ángulo * R)) / (W || 1),
+                  'Gradiente radial': r / (X || 1),
+                  'Por índice u': u,
+                  'Por palabra': hash(word),
+                  'Por fila': hash(row),
+                  'Por campo': v,
+                }[p.modo],
+              ) *
+              (p.paradas.length - 1),
+            m = Math.min(floor(z), p.paradas.length - 2);
+          ink(g, i, p.paradas[m]);
+          for (let [l, k] of ['r', 'g', 'b'].entries())
+            g[k][i] = lerp(
+              g[k][i],
+              parseInt(p.paradas[m + 1].slice(1 + l * 2, 3 + l * 2), 16),
+              z - m,
+            );
+        }
         ink(g, i, p.trazoColor, 's');
         g.strokeWidth[i] = p.trazoGrosor;
         g.outline[i] = p.soloContorno;
@@ -338,8 +509,8 @@ function modify(id, p, g, src, b, f, s, c, W, H, t) {
           row,
           col,
           word,
-          nx: a / X,
-          ny: d / Y,
+          nx: a / (X || 1),
+          ny: d / (Y || 1),
           r,
           theta,
           luma: v,

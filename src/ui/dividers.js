@@ -17,6 +17,23 @@ function resizePanel(k, v) {
     let el = $(k === 'l' ? 'nav' : 'aside');
     el.style.overflow = v ? 'visible' : 'hidden';
   }
+  const btnAct = { l: 'left', r: 'right', b: 'timeline' }[k];
+  if (btnAct) {
+    const timelineOpen = !document
+      .querySelector('#timeline')
+      ?.classList.contains('hide');
+    if (k !== 'b' || timelineOpen) {
+      for (const selector of [
+        `header [data-act="${btnAct}"]`,
+        `footer [data-act="${btnAct}"]`,
+        `#views [data-act="${btnAct}"]`,
+      ]) {
+        document
+          .querySelector(selector)
+          ?.setAttribute('aria-pressed', String(v > 42));
+      }
+    }
+  }
   position();
   fitGraph();
 }
@@ -26,14 +43,18 @@ function togglePanel(k) {
     panelMode(!$('#app').classList.contains('shelf'));
     return;
   }
-  if ($('#app').dataset.layout === 'patch' && innerWidth > 960) {
-    $('#app').classList.toggle('patchWide');
+  const vw = globalThis.innerWidth ?? 1280;
+  if ($('#app').dataset.layout === 'patch' && vw > 960) {
+    const wide = $('#app').classList.toggle('patchWide');
+    document
+      .querySelector('header [data-act="right"]')
+      ?.setAttribute('aria-pressed', String(!wide));
     position();
     fitGraph();
     return;
   }
   let el = $(k === 'r' ? 'aside' : '#lower');
-  if (innerWidth <= 760 && k !== 'b') {
+  if (vw <= 760 && k !== 'b') {
     panelMode(false);
     const opening = !el.classList.contains('open');
 

@@ -1,4 +1,4 @@
-const CACHE = 'cinetika-studio-v2';
+const CACHE = 'cinetika-studio-v5';
 const SHELL = [
   '/',
   '/index.html',
@@ -41,6 +41,7 @@ const SHELL = [
   '/src/editor/operators.js',
   '/src/editor/persistence.js',
   '/src/editor/preferences.js',
+  '/src/editor/presets.js',
   '/src/editor/project.js',
   '/src/editor/resources.js',
   '/src/editor/selection.js',
@@ -86,40 +87,62 @@ const SHELL = [
   '/src/ui/parameter-guide.js',
   '/src/ui/parameter-menu.js',
   '/src/ui/previews.js',
+  '/src/ui/reference-grid.js',
   '/src/ui/toolbar.js',
-  '/styles/base.css',
+  '/styles/tokens.css',
+  '/styles/layout.css',
+  '/styles/components.css',
+  '/styles/graph-time.css',
   '/styles/dialogs.css',
-  '/styles/graph.css',
-  '/styles/monitor.css',
-  '/styles/network.css',
-  '/styles/overlays.css',
-  '/styles/panels.css',
-  '/styles/responsive.css',
-  '/styles/time.css',
-  '/styles/workspace.css',
 ];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(SHELL))
+      .then(() => self.skipWaiting()),
+  );
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith('cinetika-studio-') && k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches
+      .keys()
+      .then((ks) =>
+        Promise.all(
+          ks
+            .filter((k) => k.startsWith('cinetika-studio-') && k !== CACHE)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
 });
 
-self.addEventListener('fetch', e => {
+self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin)
+    return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('/index.html').then(r => r || Response.error())));
+    e.respondWith(
+      fetch(req).catch(() =>
+        caches.match('/index.html').then((r) => r || Response.error()),
+      ),
+    );
     return;
   }
   const path = new URL(req.url).pathname;
   if (!SHELL.includes(path) && !path.startsWith('/fonts/')) return;
-  e.respondWith(fetch(req).then(res => {
-    if (res.ok) { const c = res.clone(); caches.open(CACHE).then(x => x.put(req, c)); }
-    return res;
-  }).catch(() => caches.match(req).then(r => r || Response.error())));
+  e.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const c = res.clone();
+          caches.open(CACHE).then((x) => x.put(req, c));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((r) => r || Response.error())),
+  );
 });

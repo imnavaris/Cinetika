@@ -6,44 +6,84 @@ import { width } from './glyphs.js';
 const images = new Map(),
   custom = new Map();
 
-function analyze(c, p) {
-  let f = new Field2D(),
-    b = canvas(256, 256),
-    g = ctx(b);
-  g.filter = `blur(${p.desenfoque || 0}px)`;
+let fallbackAnalyzeCanvas = null;
+
+function analyze(c, p, cacheObj) {
+  const f = cacheObj?.F instanceof Field2D ? cacheObj.F : new Field2D(256, 256);
+  if (cacheObj) cacheObj.F = f;
+  const b = cacheObj
+    ? (cacheObj.analyzeCanvas ??= canvas(256, 256))
+    : (fallbackAnalyzeCanvas ??= canvas(256, 256));
+  const g = ctx(b);
+  g.clearRect(0, 0, 256, 256);
+  g.filter = p.desenfoque ? `blur(${p.desenfoque}px)` : 'none';
   g.drawImage(c, 0, 0, 256, 256);
-  let d = g.getImageData(0, 0, 256, 256).data;
+  g.filter = 'none';
+  const d = g.getImageData(0, 0, 256, 256).data,
+    inv = !!p.invertir,
+    con = p.contraste ?? 1,
+    bri = p.brillo || 0;
   for (let i = 0; i < f.data.length; i++) {
-    let j = i * 4,
+    const j = i * 4,
       v =
         ((0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]) * d[j + 3]) /
         65025;
-    f.data[i] = clamp(
-      ((p.invertir ? 1 - v : v) - 0.5) * (p.contraste ?? 1) +
-        0.5 +
-        (p.brillo || 0),
-    );
+    f.data[i] = clamp(((inv ? 1 - v : v) - 0.5) * con + 0.5 + bri);
   }
-  let a = f.data,
-    at = (x, y) => a[clamp(y, 0, 255) * 256 + clamp(x, 0, 255)];
-  f.gradX = new Float32Array(a.length);
-  f.gradY = new Float32Array(a.length);
-  f.edgeMap = new Float32Array(a.length);
-  for (let y = 0; y < 256; y++)
-    for (let x = 0; x < 256; x++) {
-      const i = y * 256 + x,
-        tl = at(x - 1, y - 1),
-        t = at(x, y - 1),
-        tr = at(x + 1, y - 1),
-        l = at(x - 1, y),
-        r = at(x + 1, y),
-        bl = at(x - 1, y + 1),
-        b = at(x, y + 1),
-        br = at(x + 1, y + 1);
-      f.gradX[i] = tr + 2 * r + br - tl - 2 * l - bl;
-      f.gradY[i] = bl + 2 * b + br - tl - 2 * t - tr;
-      f.edgeMap[i] = hypot(f.gradX[i], f.gradY[i]);
+  const a = f.data,
+    len = a.length;
+  if (!f.gradX || f.gradX.length !== len) f.gradX = new Float32Array(len);
+  if (!f.gradY || f.gradY.length !== len) f.gradY = new Float32Array(len);
+  if (!f.edgeMap || f.edgeMap.length !== len) f.edgeMap = new Float32Array(len);
+  const gx = f.gradX,
+    gy = f.gradY,
+    em = f.edgeMap;
+
+  for (let y = 1; y < 255; y++) {
+    const row = y * 256,
+      up = row - 256,
+      dn = row + 256;
+    for (let x = 1; x < 255; x++) {
+      const i = row + x,
+        tl = a[up + x - 1],
+        t = a[up + x],
+        tr = a[up + x + 1],
+        l = a[i - 1],
+        r = a[i + 1],
+        bl = a[dn + x - 1],
+        bv = a[dn + x],
+        br = a[dn + x + 1],
+        dx = tr + 2 * r + br - tl - 2 * l - bl,
+        dy = bl + 2 * bv + br - tl - 2 * t - tr;
+      gx[i] = dx;
+      gy[i] = dy;
+      em[i] = hypot(dx, dy);
     }
+  }
+  for (let y = 0; y < 256; y++) {
+    const ym = y > 0 ? y - 1 : 0,
+      yp = y < 255 ? y + 1 : 255;
+    for (let x = 0; x < 256; x += y === 0 || y === 255 ? 1 : 255) {
+      const xm = x > 0 ? x - 1 : 0,
+        xp = x < 255 ? x + 1 : 255,
+        i = y * 256 + x,
+        tl = a[ym * 256 + xm],
+        t = a[ym * 256 + x],
+        tr = a[ym * 256 + xp],
+        l = a[y * 256 + xm],
+        r = a[y * 256 + xp],
+        bl = a[yp * 256 + xm],
+        bv = a[yp * 256 + x],
+        br = a[yp * 256 + xp],
+        dx = tr + 2 * r + br - tl - 2 * l - bl,
+        dy = bl + 2 * bv + br - tl - 2 * t - tr;
+      gx[i] = dx;
+      gy[i] = dy;
+      em[i] = hypot(dx, dy);
+    }
+  }
+  f.sdf = null;
+  f.picDirty = true;
   return f;
 }
 
@@ -125,7 +165,7 @@ function generate(id, p, g, W, H, src) {
               ).join('')
             : row.texto),
         ],
-        r = q.radio,
+        r = Math.max(0.5, Number(q.radio) || 0),
         d = q.invertirLectura ? -1 : 1,
         t = (q.ánguloInicio + (p.rotaciónGlobal || 0)) * R;
       if (id === 2) t -= chars.reduce((a, c) => a + width(c, q), 0) / r / 2;
@@ -164,7 +204,7 @@ function generate(id, p, g, W, H, src) {
       id === 0
         ? lines.length
         : p.llenarLienzo
-          ? Math.ceil(H / p.interlineado) + 1
+          ? Math.ceil(H / Math.max(1, p.interlineado || 1)) + 1
           : p.filas,
     h = p.interlineado || p.tamaño * 1.25;
   for (let j = 0; j < rows && g.count < 24000; j++) {
@@ -175,7 +215,12 @@ function generate(id, p, g, W, H, src) {
       tracking = p.tracking || 0;
     if (p.llenarLienzo && a.length)
       a = Array.from(
-        { length: Math.min(500, Math.ceil((W * 3) / p.tamaño)) },
+        {
+          length: Math.min(
+            500,
+            Math.ceil((W * 3) / Math.max(1, p.tamaño || 1)),
+          ),
+        },
         (_, i) => a[i % a.length],
       );
     let ws = a.map((c) => width(c, p)),

@@ -212,3 +212,54 @@ test('valorBaseEn usa la pista activa o el parámetro base', () => {
   assert.equal(valorBaseEn(nodo, 'y', 5, tracks), 0);
   assert.ok(CURVAS.includes('Rebote'));
 });
+
+test('evaluarParametros y valorBaseEn omiten pistas silenciadas (muted)', () => {
+  const nodo = { id: 'n1', params: { x: 42, y: 7 } },
+    tracks = [
+      {
+        nodeId: 'n1',
+        key: 'x',
+        muted: true,
+        curve: 'Lineal',
+        keys: [
+          { t: 0, v: 0 },
+          { t: 10, v: 100 },
+        ],
+      },
+      {
+        nodeId: 'n1',
+        key: 'y',
+        muted: false,
+        curve: 'Lineal',
+        keys: [
+          { t: 0, v: 10 },
+          { t: 10, v: 20 },
+        ],
+      },
+    ];
+  const out = evaluarParametros(nodo, 5, tracks);
+  assert.equal(out.x, 42);
+  approx(out.y, 15);
+  assert.equal(valorBaseEn(nodo, 'x', 5, tracks), 42);
+  approx(valorBaseEn(nodo, 'y', 5, tracks), 15);
+});
+
+test('normalizarPista y normalizarTimeline preservan tr.muted', () => {
+  const tr = normalizarPista(
+    {
+      nodeId: 'n1',
+      key: 'x',
+      muted: true,
+      keys: [{ t: 1, v: 5 }],
+    },
+    10,
+  );
+  assert.equal(tr.muted, true);
+  const tl = normalizarTimeline(
+    {
+      tracks: [{ nodeId: 'n1', key: 'x', muted: true, keys: [{ t: 1, v: 5 }] }],
+    },
+    10,
+  );
+  assert.equal(tl.tracks[0].muted, true);
+});

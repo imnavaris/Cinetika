@@ -1,5 +1,5 @@
 import { sheet } from './canvas.js';
-import { round, canvas, ctx, floor, $ } from './base.js';
+import { round, canvas, ctx, floor, $, esc, all } from './base.js';
 import { session } from '../session.js';
 import { example, titles } from '../editor/examples.js';
 import { run } from '../engine/render.js';
@@ -12,8 +12,10 @@ import { btn } from '../components/controls.js';
 function thumb(c = sheet) {
   let w = 225,
     h = round((w * c.height) / c.width),
-    a = canvas(w, h);
-  ctx(a).drawImage(c, 0, 0, w, h);
+    a = canvas(w, h),
+    q = ctx(a);
+  if (!q) return '';
+  q.drawImage(c, 0, 0, w, h);
   return a.toDataURL('image/png');
 }
 
@@ -25,11 +27,15 @@ function isolated(p, fn) {
     session.finalG,
     session.output,
     session.preview,
+    session.timelineLoopIn,
+    session.timelineLoopOut,
   ];
   session.project = p;
   session.frame = 0;
   session.cache = new Map();
   session.preview = true;
+  session.timelineLoopIn = null;
+  session.timelineLoopOut = null;
   try {
     return fn();
   } finally {
@@ -40,6 +46,8 @@ function isolated(p, fn) {
       session.finalG,
       session.output,
       session.preview,
+      session.timelineLoopIn,
+      session.timelineLoopOut,
     ] = old;
   }
 }
@@ -56,6 +64,7 @@ function drawPreviewTile(tile, frame) {
     tile.height = frame.height;
   }
   let q = ctx(tile);
+  if (!q) return;
   q.clearRect(0, 0, tile.width, tile.height);
   q.drawImage(frame, 0, 0);
 }
@@ -80,11 +89,15 @@ async function previewFrames(
       session.finalG,
       session.output,
       session.preview,
+      session.timelineLoopIn,
+      session.timelineLoopOut,
     ];
   session.project = p;
   session.frame = 0;
   session.cache = new Map();
   session.preview = true;
+  session.timelineLoopIn = null;
+  session.timelineLoopOut = null;
   try {
     for (let f = 0; f < count; f++) {
       session.frame = floor((f / count) * p.canvas.loopDuration * p.canvas.fps);
@@ -92,14 +105,17 @@ async function previewFrames(
         source = canvas(W, H),
         q = ctx(source),
         paperNode = find(31);
+      if (!q) break;
       if (paperNode) paper(q, paperNode.params, W, H, time());
       else {
         q.fillStyle = '#ffffff';
         q.fillRect(0, 0, W, H);
       }
       paint(q, v, W, H);
-      let small = canvas(ow, oh);
-      ctx(small).drawImage(source, 0, 0, ow, oh);
+      let small = canvas(ow, oh),
+        sq = ctx(small);
+      if (!sq) break;
+      sq.drawImage(source, 0, 0, ow, oh);
       frames.push(small);
       onFrame?.(small, f);
       await wait(0);
@@ -113,6 +129,8 @@ async function previewFrames(
       session.finalG,
       session.output,
       session.preview,
+      session.timelineLoopIn,
+      session.timelineLoopOut,
     ] = old;
   }
   return frames;
@@ -127,20 +145,41 @@ function libraryTabs(demos) {
   );
 }
 
+const norm = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 async function gallery() {
   modal(
     'Biblioteca',
     libraryTabs(true) +
-      '<div class="grid">' +
+      '<div class="row"><input class="grow" id="galq" placeholder="Buscar plantilla…" aria-label="Buscar plantilla"></div>' +
+      '<div class="grid" id="galleryGrid">' +
       titles
         .map(
           (s, j) =>
-            `<button class="col tile" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${s}"></canvas><span>${s}</span></button>`,
+            `<button class="col tile" data-ex="${j}" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${esc(s)}"></canvas><span>${esc(s)}</span></button>`,
         )
         .join('') +
-      '</div>',
+      '</div><p id="galEmpty" hidden>Sin plantillas que coincidan.</p>',
     1080,
   );
+  const qEl = $('#galq');
+  if (qEl) {
+    qEl.oninput = () => {
+      const q = norm(qEl.value);
+      let shown = 0;
+      for (const el of all('#galleryGrid .tile[data-ex]')) {
+        const match = norm(titles[+el.dataset.ex]).includes(q);
+        el.hidden = !match;
+        if (match) shown++;
+      }
+      const emptyEl = $('#galEmpty');
+      if (emptyEl) emptyEl.hidden = shown > 0;
+    };
+  }
   let token = ++session.galleryToken,
     f = 0,
     visible = new Set();
@@ -187,7 +226,16 @@ async function gallery() {
     }
     f++;
   };
-  animating = true;
+  const still =
+    document.documentElement.classList.contains('no-motion') ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  animating = !still;
+  if (!animating) {
+    for (let j = 0; j < titles.length; j++) {
+      let frames = galleryFrames.get(j);
+      if (frames?.length) drawPreviewTile($('#ex' + j), frames[0]);
+    }
+  }
   requestAnimationFrame(animate);
   for (let j = 0; j < titles.length && token === session.galleryToken; j++) {
     if (galleryFrames.has(j)) continue;

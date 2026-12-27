@@ -1,5 +1,5 @@
 import { describeParameter } from './parameter-guide.js';
-import { modal, dialog } from '../components/dialog.js';
+import { modal } from '../components/dialog.js';
 import { $, html, esc } from './base.js';
 import { funcs, vars } from '../expresiones.js';
 import {
@@ -13,10 +13,12 @@ import {
   range,
   label,
   schemas,
+  portId,
 } from '../grafos.js';
 import { btn } from '../components/controls.js';
-import { families, symbols, blendOps } from '../engine/fonts.js';
+import { families, symbols, blendOps, ptype } from '../engine/fonts.js';
 import { signature } from './graph.js';
+import { presetsFor } from '../editor/presets.js';
 
 const descriptions = [
   'Convierte el texto en glifos Unicode y mide su avance con la fuente seleccionada. Las copias se concatenan antes de distribuir los caracteres.',
@@ -55,6 +57,20 @@ const descriptions = [
   'Define la resolución maestra, la transparencia y las guías de composición.',
   'Envía la composición a una ventana independiente con homografía de cuatro esquinas y controles en directo.',
   'Documenta una zona del grafo con título, cuerpo y color. No interviene en la evaluación visual.',
+  'Emite glifos como partículas con velocidad inicial, dispersión angular, gravedad y ciclo de vida. Una señal ajusta la tasa de emisión y un campo opcional desvía la trayectoria.',
+  'Distribuye glifos mediante secuencias de filotaxis, malla hexagonal, Halton o muestreo ponderado por campo dentro del radio definido.',
+  'Rasteriza un trazado vectorial en imagen RGBA y extrae su campo de luminancia en una segunda salida.',
+  'Desplaza los vértices de un trazado usando ondas periódicas, ruido espacial, un campo externo o torsión radial.',
+  'Remuestrea dos trazos a igual cantidad de puntos e interpola linealmente sus coordenadas según el progreso.',
+  'Duplica el conjunto de glifos en copias escalonadas con desplazamiento direccional, escala incremental e interpolación hacia el color final.',
+  'Divide los glifos en sectores angulares alrededor del centro, con reflexión alternada y torsión radial.',
+  'Deforma posición, orientación y escala de cada glifo respecto a un centro atractor, repulsor, vórtice o lente modulable por señal.',
+  'Anima entrada en cascada por índice, palabra o distancia al centro aplicando curva de aceleración dentro de una ventana temporal.',
+  'Convierte la imagen en trama de puntos, líneas, retícula cruzada o duotono mapeando luminancia entre dos tintas.',
+  'Repite la imagen en mosaico, espejo XY, caleidoscopio de cuadro o bandas horizontales con desfase.',
+  'Calcula una envolvente ADSR con fases de ataque, decaimiento, sostenido y liberación disparada por BPM o por umbral de señal.',
+  'Reescala, suaviza con inercia asimétrica de subida/bajada y cuantiza en pasos una señal continua.',
+  'Recorta o enmarca la imagen final con geometría rectangular, circular, en arco o en franjas, con marcas de registro opcionales.',
 ];
 
 const examplesExpr = [
@@ -78,8 +94,8 @@ function reference() {
     '<input id="refq" aria-label="Buscar en la referencia" placeholder="Buscar operador, parámetro o función…">' +
       '<div id="refList" class="list"></div>',
     660,
+    'encyclopedia',
   );
-  dialog.classList.add('encyclopedia');
   let input = $('#refq'),
     filter = () => {
       let q = input.value.toLowerCase(),
@@ -117,6 +133,7 @@ function reference() {
                     ...Object.keys(d.params).map((k) =>
                       describeParameter(i, k),
                     ),
+                    ...presetsFor(i).flatMap((pr) => [pr.nombre, pr.nota]),
                     ...Object.values(d.params),
                   ]
                     .join(' ')
@@ -147,25 +164,43 @@ function reference() {
 
 function doc(i) {
   let d = registry[i],
-    v = defaults(i);
+    v = defaults(i),
+    ins = [...(d.inputs || '')],
+    outs = [...(d.outputs || '')],
+    presets = presetsFor(i),
+    portList = (list, role) =>
+      list.length
+        ? list
+            .map(
+              (k, j) =>
+                `<li><strong>${esc(role)} ${j + 1} (${esc(portId(list.join(''), j))})</strong>: ${esc(ptype[k] || k)}</li>`,
+            )
+            .join('')
+        : '<li>Sin puertos dedicados (conexión libre disponible).</li>';
   modal(
     names[i],
-    `<div class="row spread">${btn('reference', 'book', 'Índice', 'border', 'Índice')}<small>${d.family} · ${d.type}</small></div><h3>${signature({ type: types[i] })}</h3><p>${descriptions[i]}</p>${btn('lab:' + i, 'play', 'Abrir tutorial interactivo', 'primary', 'Abrir tutorial interactivo')}<table><tr><th>Parámetro</th><th>Tipo o intervalo</th><th>Inicial</th></tr>${Object.entries(
+    `<div class="row spread">${btn('reference', 'book', 'Índice', 'border', 'Índice')}<small>${d.family} · ${d.type}</small></div><h3>${signature({ type: types[i] })}</h3><p>${descriptions[i]}</p><div class="row" style="gap:8px;flex-wrap:wrap">${btn('lab:' + i, 'play', 'Abrir tutorial interactivo', 'primary', 'Abrir tutorial interactivo')}<small>Incluye recorridos guiados paso a paso sobre parámetros y conexiones.</small></div><h3>Puertos</h3><ul>${portList(ins, 'Entrada')}${portList(outs, 'Salida')}</ul><table><tr><th>Parámetro</th><th>Tipo o intervalo</th><th>Inicial</th></tr>${Object.entries(
       v,
     )
       .map(([k, x]) => {
         let [a, b, , u] = range(k, i);
         return `<tr><td><strong>${label(k)}</strong><div>${esc(describeParameter(i, k))}</div></td><td>${typeof x === 'boolean' ? 'Lógico' : typeof x === 'number' ? `${a} … ${b} ${u || ''}` : Array.isArray(x) ? 'Lista' : String(schemas[i][k]).includes('|') ? esc(schemas[i][k].replaceAll('|', ' · ')) : i === 26 ? 'Expresión' : 'Texto'}</td><td>${Array.isArray(x) ? x.length : typeof x === 'boolean' ? (x ? 'Sí' : 'No') : esc(x)}</td></tr>`;
       })
-      .join('')}</table>`,
+      .join(
+        '',
+      )}</table><h3>Presets curados (${presets.length})</h3><ul>${presets
+      .map(
+        (pr) => `<li><strong>${esc(pr.nombre)}</strong>: ${esc(pr.nota)}</li>`,
+      )
+      .join('')}</ul>`,
     645,
+    'encyclopedia',
   );
-  dialog.classList.add('encyclopedia');
 }
 
 function manual(i) {
   let text = [
-    'Podés conectar cualquier par de nodos. Una conexión libre sin conversión se representa con rayas y no altera los datos. Al cerrar un ciclo, el cable de retorno lee el último fotograma completo. Los pulsos indican mapeos de parámetros. Arrastre desde una salida derecha hasta una entrada izquierda o use el botón + del inspector para elegir un origen compatible. La opción Múltiples acumula varias conexiones en una entrada; Mayús al soltar también la acumula. Glifos se concatenan, trazos se unen, campos se promedian, imágenes se componen y señales se suman. Círculo: glifos; rombo: trazo; cuadrado: campo; triángulo: señal; hexágono: imagen. B omite el operador, D visualiza la salida y L congela su cálculo. El inspector enumera cada entrada y permite quitar una conexión individual. El panel Datos muestra el resultado del nodo o cable seleccionado.',
+    'Podés conectar cualquier par de nodos. Una conexión libre sin conversión se representa con rayas y no altera los datos. Al cerrar un ciclo, el cable de retorno lee el último fotograma completo. Los pulsos indican mapeos de parámetros. Arrastre desde una salida derecha hasta una entrada izquierda o use el botón + del inspector para elegir un origen compatible. La opción Acumular entradas junta varias conexiones en una entrada; Mayús al soltar también la acumula. Glifos se concatenan, trazos se unen, campos se promedian, imágenes se componen y señales se suman. Círculo: glifos; rombo: trazo; cuadrado: campo; triángulo: señal; hexágono: imagen. B omite el operador, D visualiza la salida y L congela su cálculo. El inspector enumera cada entrada y permite quitar una conexión individual. El panel Datos muestra el resultado del nodo o cable seleccionado.',
     `Precedencia creciente: condicional ?:, ||, &&, igualdad, comparaciones, + −, * / %, potencia ^, operadores unarios y paréntesis. Constantes: PI, TAU, E, PHI.<br>Variables: ${vars.join(', ')}.<br>Funciones: ${Object.keys(funcs).join(', ')}.<br>u = i / max(1, n − 1). t se mide en segundos, rot en radianes. beat = t × BPM / 60.`,
     blends
       .split('|')
@@ -173,7 +208,7 @@ function manual(i) {
       .join('<br>') +
       '<br>AND exige ambas condiciones. NOT invierte la condición. XOR exige una sola condición verdadera.',
     'Abra Proyección y arrastre las cuatro esquinas. Haga doble clic en la ventana secundaria para entrar en pantalla completa. Use el menú contextual de un número para aprender un controlador MIDI. En Entrada Audio / MIDI active el micrófono y seleccione graves, medios, agudos o RMS. El navegador debe permitir el dispositivo. Exporte el proyecto como JSON para mantener nodos y pistas.',
-    'Espacio: reproducir o pausar. Mayús+Espacio: reiniciar. Coma y punto: cuadro anterior y siguiente. V: carácter. P: pluma. T: texto. F: fuerza. H: paneo. G: guías. Mayús+1: encuadrar. Tab: ocultar paneles. Mayús+A: añadir operador. Ctrl+S: guardar. Ctrl+E: exportar. Ctrl+D: duplicar. Ctrl+C/V: copiar y pegar nodos. Ctrl+Z: deshacer. Ctrl+Mayús+Z: rehacer. M: silencio. Mayús+B/F/I: apagón, congelación e inversión. Alt+1–9: escenas rápidas. Mayús al soltar una conexión: acumular entrada.',
+    'Espacio: reproducir o pausar. Mayús+Espacio: reiniciar. Coma y punto: cuadro anterior y siguiente. V: carácter. P: pluma. T: texto. F: fuerza. H: paneo. G: guías. Mayús+1: encuadrar. Esc: salir de vista limpia. Mayús+A: añadir operador. Ctrl+S: guardar. Ctrl+E: exportar. Ctrl+D: duplicar. Ctrl+C/V: copiar y pegar nodos. Ctrl+Z: deshacer. Ctrl+Mayús+Z: rehacer. M: silencio. Mayús+B/F/I: apagón, congelación e inversión. Alt+1–9: escenas rápidas. Mayús al soltar una conexión: acumular entrada.',
   ][i];
   modal(
     'Referencia técnica',
@@ -190,8 +225,8 @@ function manual(i) {
             .join('')
         : ''),
     640,
+    'encyclopedia',
   );
-  dialog.classList.add('encyclopedia');
 }
 
 export { reference, manual, examplesExpr, doc, descriptions };

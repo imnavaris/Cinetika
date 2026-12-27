@@ -2,7 +2,7 @@ import { session } from '../session.js';
 import { store } from '../editor/storage.js';
 import { sel } from '../engine/graph.js';
 import { modal, confirmar, close, askText } from '../components/dialog.js';
-import { def } from '../grafos.js';
+import { def, idx, defaults } from '../grafos.js';
 import { libraryTabs } from './gallery.js';
 import { btn } from '../components/controls.js';
 import { all, html, $, esc, msg, copy, validProject, uid } from './base.js';
@@ -28,17 +28,20 @@ async function library(preset = false) {
     all('#records .tile[data-rec]').forEach((el) =>
       el.classList.toggle('sel', libSel.has(el.dataset.rec)),
     );
+  const norm = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
   let list = () => {
+    const q = norm($('#libq')?.value || '');
     html(
       '#records',
       session.records
         .map((r, j) => {
           let name = preset ? r.name : r.title,
             s = ':' + j + ':' + +preset;
-          return [name, ...(r.tags || [])]
-            .join(' ')
-            .toLowerCase()
-            .includes($('#libq')?.value.toLowerCase() || '')
+          return norm([name, ...(r.tags || [])].join(' ')).includes(q)
             ? `<div class="tile col" data-rec="${esc(r.id)}">${preset ? '' : `<img alt="${esc(name)}" src="${esc(r.thumbnailDataUrl || '')}" data-act="open${s}">`}<button class="cut" data-act="open${s}">${esc(name)}</button><div class="row spread">${btn('rename' + s, 'pen', 'Renombrar') + btn('duplicate' + s, 'copy', 'Duplicar') + (preset ? btn('overwrite' + s, 'save', 'Sobrescribir') : btn('download' + s, 'export', 'Exportar JSON') + btn('slot' + s, 'screen', 'Asignar escena rápida')) + btn('delRecord' + s, 'trash', 'Eliminar')}</div></div>`
             : '';
         })
@@ -133,7 +136,9 @@ async function recordAct(action, j, preset) {
     close();
     if (preset) {
       push();
-      sel().params = p.params;
+      const target = sel();
+      if (target)
+        target.params = { ...defaults(idx(target)), ...copy(p.params) };
       inspect();
       changed();
     } else {

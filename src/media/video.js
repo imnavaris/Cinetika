@@ -1,6 +1,5 @@
 import { round, now } from '../ui/base.js';
 import { construirMp4 } from '../mp4.js';
-import { wait } from '../editor/storage.js';
 
 const codecsMp4 = [
   'avc1.420033',
@@ -12,7 +11,8 @@ const codecsMp4 = [
 ];
 
 async function elegirCodecMp4(width, height, fps, bitrate) {
-  if (typeof VideoEncoder === 'undefined') return null;
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined')
+    return null;
   for (let codec of codecsMp4) {
     let config = {
       codec,
@@ -28,6 +28,21 @@ async function elegirCodecMp4(width, height, fps, bitrate) {
     } catch {}
   }
   return null;
+}
+
+function esperarCuadro(targetMs) {
+  return new Promise((resolve) => {
+    const remaining = targetMs - now();
+    const raf =
+      typeof requestAnimationFrame === 'function'
+        ? (fn) => requestAnimationFrame(() => fn())
+        : (fn) => setTimeout(fn, 0);
+    if (remaining <= 2) {
+      raf(resolve);
+      return;
+    }
+    setTimeout(() => raf(resolve), Math.min(250, Math.max(0, remaining - 2)));
+  });
 }
 
 async function exportarMp4(c, fps, frames, bitrate, preparar, avanzar) {
@@ -108,6 +123,11 @@ async function grabarMediaRecorder(
   preparar,
   avanzar,
 ) {
+  if (
+    typeof MediaRecorder === 'undefined' ||
+    typeof c?.captureStream !== 'function'
+  )
+    throw Error('Grabación WebM no disponible en este navegador');
   let stream = c.captureStream(0),
     pista = stream.getVideoTracks()[0],
     chunks = [],
@@ -124,12 +144,13 @@ async function grabarMediaRecorder(
       if (e.data?.size) chunks.push(e.data);
     };
     rec.start();
+    const frameMs = 1000 / Math.max(1, fps);
     let start = now();
     for (let i = 0; i < frames; i++) {
       await preparar(i);
-      pista.requestFrame();
+      if (typeof pista?.requestFrame === 'function') pista.requestFrame();
       avanzar?.(i);
-      await wait(Math.max(0, start + ((i + 1) * 1000) / fps - now()));
+      await esperarCuadro(start + (i + 1) * frameMs);
     }
     rec.stop();
     return await done;

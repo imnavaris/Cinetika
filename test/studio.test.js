@@ -16,10 +16,14 @@ import {
   portId,
   inputIndex,
   outIndex,
+  range,
+  defaults,
 } from '../src/grafos.js';
 import { describeParameter } from '../src/ui/parameter-guide.js';
 import { validProject } from '../src/proyecto.js';
 import { portY, cardWidth, cardHeight } from '../src/components/node.js';
+import { nodePresets, presetsFor } from '../src/editor/presets.js';
+import { compile } from '../src/expresiones.js';
 import { readFileSync } from 'node:fs';
 
 test('Los puertos reales y virtuales se resuelven en todas las familias', () => {
@@ -124,10 +128,97 @@ test('Cada operador tiene un símbolo propio y una guía para cada campo', () =>
     'utf8',
   );
   const symbols = [...sprite.matchAll(/id="op(\d+)".*?<path d="([^"]+)"/g)];
+  assert.equal(symbols.length, 50);
   assert.equal(new Set(symbols.map((x) => x[2])).size, types.length);
   for (const [i, s] of schemas.entries()) {
     assert.equal(+symbols[i][1], i);
     for (const k of Object.keys(s))
-      assert(describeParameter(i, k)?.length > 18, k);
+      assert(describeParameter(i, k)?.length > 18, `${i}.${k}`);
+  }
+});
+
+test('Todos los 50 operadores tienen al menos 3 presets curados y válidos', () => {
+  assert.equal(Object.keys(nodePresets).length, 50);
+  for (let i = 0; i < 50; i++) {
+    const list = presetsFor(i);
+    assert(list.length >= 3, `${types[i]} tiene ${list.length} presets`);
+    assert.deepEqual(presetsFor(types[i]), list);
+    for (const preset of list) {
+      assert(
+        typeof preset.nombre === 'string' && preset.nombre.trim().length > 0,
+        `${types[i]} sin nombre`,
+      );
+      assert(
+        typeof preset.nota === 'string' && preset.nota.trim().length > 10,
+        `${types[i]}.${preset.nombre} sin nota`,
+      );
+      for (const [k, v] of Object.entries(preset.params)) {
+        assert(
+          k in schemas[i],
+          `clave desconocida ${types[i]}.${preset.nombre}.${k}`,
+        );
+        const defVal = defaults(i)[k];
+        if (typeof defVal === 'number') {
+          assert.equal(typeof v, 'number', `${types[i]}.${k}`);
+          const [min, max] = range(k, i);
+          assert(
+            v >= min && v <= max,
+            `${types[i]}.${preset.nombre}.${k}=${v} fuera de [${min}, ${max}]`,
+          );
+        } else if (typeof defVal === 'boolean') {
+          assert.equal(typeof v, 'boolean', `${types[i]}.${k}`);
+        } else if (
+          typeof schemas[i][k] === 'string' &&
+          schemas[i][k].includes('|')
+        ) {
+          assert(
+            schemas[i][k].split('|').includes(v),
+            `opción inválida ${types[i]}.${k}=${v}`,
+          );
+        }
+      }
+    }
+  }
+});
+
+test('examples.js ofrece blankProject y 24 plantillas válidas; encyclopedia.js cubre 50 operadores', async () => {
+  const prevLoc = globalThis.location;
+  const prevDoc = globalThis.document;
+  globalThis.location ??= { hash: '', search: '' };
+  globalThis.document ??= {
+    getElementById: () => null,
+    querySelector: () => ({ classList: { add() {}, remove() {} } }),
+    createElement: () => ({ style: {}, classList: { add() {}, remove() {} } }),
+  };
+  try {
+    const { titles, example, blankProject } = await import(
+      '../src/editor/examples.js'
+    );
+    const { descriptions, examplesExpr } = await import(
+      '../src/ui/encyclopedia.js'
+    );
+    assert.equal(descriptions.length, 50);
+    for (const d of descriptions) assert(d.length > 30);
+    for (const s of examplesExpr) assert.equal(typeof compile(s), 'function');
+
+    const blank = blankProject('Nuevo');
+    assert.equal(blank.title, 'Nuevo');
+    assert(validProject(blank));
+
+    assert.equal(titles.length, 24);
+    const usedNewTypes = new Set();
+    for (let j = 0; j < 24; j++) {
+      const p = example(j);
+      assert(validProject(p), `ejemplo ${j} inválido`);
+      for (const n of p.graph.nodes) {
+        if (types.indexOf(n.type) >= 36) usedNewTypes.add(n.type);
+      }
+    }
+    for (let i = 36; i < 50; i++) {
+      assert(usedNewTypes.has(types[i]), `operador ${types[i]} sin plantilla`);
+    }
+  } finally {
+    if (prevLoc === undefined) delete globalThis.location;
+    if (prevDoc === undefined) delete globalThis.document;
   }
 });
