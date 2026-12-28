@@ -1,7 +1,23 @@
-import { part1Demos } from './demos/part1.js';
-import { part2Demos } from './demos/part2.js';
-import { part3Demos } from './demos/part3.js';
+import { basicasDemos } from './demos/basicas.js';
+import { asciiYCodigoDemos } from './demos/ascii-y-codigo.js';
+import { proyecciones3dDemos } from './demos/3d-y-proyecciones.js';
+import { imagenYSiluetasDemos } from './demos/imagen-y-siluetas.js';
+import { grillasYSistemasDemos } from './demos/grillas-y-sistemas.js';
+import { fisicaYFlujoDemos } from './demos/fisica-y-flujo.js';
+import { ruidoYPostprocesoDemos } from './demos/ruido-y-postproceso.js';
+import { narrativaYEscenasDemos } from './demos/narrativa-y-escenas.js';
+import { algoritmicasYAudioDemos } from './demos/algoritmicas-y-audio.js';
 
-const DEMO_SPECS = [...part1Demos, ...part2Demos, ...part3Demos];
+const DEMO_SPECS = [
+  ...basicasDemos,
+  ...asciiYCodigoDemos,
+  ...proyecciones3dDemos,
+  ...imagenYSiluetasDemos,
+  ...grillasYSistemasDemos,
+  ...fisicaYFlujoDemos,
+  ...ruidoYPostprocesoDemos,
+  ...narrativaYEscenasDemos,
+  ...algoritmicasYAudioDemos,
+];
 
 export { DEMO_SPECS };

@@ -181,7 +181,7 @@ test('Todos los 50 operadores tienen al menos 3 presets válidos', () => {
   }
 });
 
-test('examples.js ofrece blankProject y 216 plantillas animadas válidas en 9 categorías; encyclopedia.js cubre 50 operadores', async () => {
+test('examples.js ofrece blankProject y 210 plantillas animadas válidas en 9 categorías; encyclopedia.js cubre 50 operadores', async () => {
   const prevLoc = globalThis.location;
   const prevDoc = globalThis.document;
   const makeMockCtx = (c) => ({
@@ -266,8 +266,8 @@ test('examples.js ofrece blankProject y 216 plantillas animadas válidas en 9 ca
     assert(validProject(blank));
 
     assert.equal(categories.length, 9);
-    assert.equal(titles.length, 216);
-    assert.equal(new Set(titles).size, 216, 'Hay títulos de demos duplicados');
+    assert.equal(titles.length, 210);
+    assert.equal(new Set(titles).size, 210, 'Hay títulos de demos duplicados');
     const topologySigs = new Set();
     const usedNewTypes = new Set();
     const snapshotState = (p) => {
@@ -359,8 +359,8 @@ test('examples.js ofrece blankProject y 216 plantillas animadas válidas en 9 ca
       }
     }
     assert(
-      topologySigs.size >= 140,
-      `Diversidad estructural baja: ${topologySigs.size} firmas únicas para 216 demos`,
+      topologySigs.size >= 150,
+      `Diversidad estructural baja: ${topologySigs.size} firmas únicas para 210 demos`,
     );
     for (let i = 36; i < 50; i++) {
       assert(usedNewTypes.has(types[i]), `operador ${types[i]} sin plantilla`);

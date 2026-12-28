@@ -918,21 +918,29 @@ function evaluate(n, c, p, A, t, W, H) {
           session.scratch32 = new Uint8ClampedArray(v.length);
         let orig = session.scratch32;
         orig.set(v);
+        const cx = RW * 0.5,
+          cy = RH * 0.5,
+          radAmp = p.aberraciónCromática * rz * 0.65,
+          dirX = xOffset * 0.55,
+          dirY = yOffset * 0.55,
+          invCx = cx > 0 ? 1 / cx : 0,
+          invCy = cy > 0 ? 1 / cy : 0;
         for (let y = 0; y < RH; y++) {
-          const ry =
-              y + yOffset < 0 ? 0 : y + yOffset >= RH ? RH - 1 : y + yOffset,
-            by = y - yOffset < 0 ? 0 : y - yOffset >= RH ? RH - 1 : y - yOffset,
+          const dyN = (y - cy) * invCy,
+            yShift = round(dirY + dyN * radAmp),
+            ry = y + yShift < 0 ? 0 : y + yShift >= RH ? RH - 1 : y + yShift,
+            by = y - yShift < 0 ? 0 : y - yShift >= RH ? RH - 1 : y - yShift,
             rRow = ry * RW,
             bRow = by * RW,
             row = y * RW,
             bayerRow = (y & 3) << 2;
           for (let x = 0; x < RW; x++) {
-            const i = row + x,
+            const dxN = (x - cx) * invCx,
+              xShift = round(dirX + dxN * radAmp),
+              i = row + x,
               p4 = i << 2,
-              rx =
-                x + xOffset < 0 ? 0 : x + xOffset >= RW ? RW - 1 : x + xOffset,
-              bx =
-                x - xOffset < 0 ? 0 : x - xOffset >= RW ? RW - 1 : x - xOffset,
+              rx = x + xShift < 0 ? 0 : x + xShift >= RW ? RW - 1 : x + xShift,
+              bx = x - xShift < 0 ? 0 : x - xShift >= RW ? RW - 1 : x - xShift,
               r = orig[(rRow + rx) << 2],
               bCh = orig[((bRow + bx) << 2) + 2];
             if (doThresh) {

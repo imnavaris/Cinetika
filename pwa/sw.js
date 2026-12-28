@@ -1,4 +1,4 @@
-const CACHE = 'cinetika-studio-v12';
+const CACHE = 'cinetika-studio-v13';
 const SHELL = [
   '/',
   '/index.html',
@@ -35,9 +35,15 @@ const SHELL = [
   '/src/editor/clipboard.js',
   '/src/editor/delete.js',
   '/src/editor/demo-catalog.js',
-  '/src/editor/demos/part1.js',
-  '/src/editor/demos/part2.js',
-  '/src/editor/demos/part3.js',
+  '/src/editor/demos/3d-y-proyecciones.js',
+  '/src/editor/demos/algoritmicas-y-audio.js',
+  '/src/editor/demos/ascii-y-codigo.js',
+  '/src/editor/demos/basicas.js',
+  '/src/editor/demos/fisica-y-flujo.js',
+  '/src/editor/demos/grillas-y-sistemas.js',
+  '/src/editor/demos/imagen-y-siluetas.js',
+  '/src/editor/demos/narrativa-y-escenas.js',
+  '/src/editor/demos/ruido-y-postproceso.js',
   '/src/editor/diagnostics.js',
   '/src/editor/drop.js',
   '/src/editor/examples.js',

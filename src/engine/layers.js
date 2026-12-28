@@ -35,18 +35,73 @@ function paper(q, p, W, H, t) {
         if (
           k === 'Cuadrícula' ||
           k === 'Líneas CRT' ||
-          k === 'Trama halftone'
+          k === 'Fósforo verde' ||
+          k === 'Trama halftone' ||
+          k === 'Halftone grueso' ||
+          k === 'Moiré fino' ||
+          k === 'Risografía'
         ) {
-          for (let i = 0; i < 256; i += k === 'Líneas CRT' ? 3 : 16) {
-            if (k === 'Trama halftone') {
-              for (let j = 0; j < 256; j += 8) {
+          if (k === 'Líneas CRT' || k === 'Fósforo verde') {
+            for (let i = 0; i < 256; i += 3) {
+              a.fillStyle =
+                k === 'Fósforo verde'
+                  ? 'rgba(0, 32, 12, 0.72)'
+                  : 'rgba(0, 0, 0, 0.58)';
+              a.fillRect(0, i, 256, 1.5);
+            }
+            for (let x = 0; x < 256; x += 6) {
+              a.fillStyle =
+                k === 'Fósforo verde'
+                  ? 'rgba(32, 255, 110, 0.08)'
+                  : 'rgba(255, 70, 70, 0.06)';
+              a.fillRect(x, 0, 1, 256);
+              a.fillStyle =
+                k === 'Fósforo verde'
+                  ? 'rgba(0, 180, 60, 0.05)'
+                  : 'rgba(70, 255, 110, 0.05)';
+              a.fillRect(x + 2, 0, 1, 256);
+              a.fillStyle =
+                k === 'Fósforo verde'
+                  ? 'rgba(0, 90, 30, 0.05)'
+                  : 'rgba(70, 120, 255, 0.06)';
+              a.fillRect(x + 4, 0, 1, 256);
+            }
+          } else if (k === 'Trama halftone' || k === 'Halftone grueso') {
+            let step = k === 'Halftone grueso' ? 18 : 8,
+              rad = k === 'Halftone grueso' ? 5 : 2;
+            for (let i = 0; i < 256; i += step) {
+              for (let j = 0; j < 256; j += step) {
                 a.beginPath();
-                a.arc(i + (j % 16), j, 2, 0, T);
+                a.arc(i + ((j / step) % 2) * (step / 2), j, rad, 0, T);
                 a.fill();
               }
-            } else {
+            }
+          } else if (k === 'Moiré fino') {
+            a.strokeStyle = 'rgba(0,0,0,0.45)';
+            a.lineWidth = 1;
+            for (let i = -256; i < 512; i += 6) {
+              a.beginPath();
+              a.moveTo(i, 0);
+              a.lineTo(i + 256, 256);
+              a.stroke();
+              a.beginPath();
+              a.moveTo(i + 1, 0);
+              a.lineTo(i + 140, 256);
+              a.stroke();
+            }
+          } else if (k === 'Risografía') {
+            for (let i = 0; i < 256; i += 8) {
+              for (let j = 0; j < 256; j += 8) {
+                a.fillStyle = 'rgba(0, 75, 220, 0.35)';
+                a.fillRect(i, j, 3, 3);
+                a.fillStyle = 'rgba(255, 55, 95, 0.3)';
+                a.fillRect((i + 3) % 256, (j + 2) % 256, 2, 2);
+              }
+            }
+          } else {
+            for (let i = 0; i < 256; i += 16) {
               a.fillRect(0, i, 256, 1);
-              if (k === 'Cuadrícula') a.fillRect(i, 0, 1, 256);
+              a.fillRect(i, 0, 1, 256);
             }
           }
         } else {
@@ -54,21 +109,59 @@ function paper(q, p, W, H, t) {
           let im = a.createImageData(256, 256),
             d = im.data;
           for (let i = 0; i < 65536; i++) {
-            let j = i * 4;
-            if (rand() > 0.5) d[j] = d[j + 1] = d[j + 2] = 255;
-            else if (k === 'Papel prensa') {
+            let j = i * 4,
+              r = rand();
+            if (k === 'Cianotipo') {
+              d[j] = r > 0.72 ? 215 : 18;
+              d[j + 1] = r > 0.72 ? 235 : 64;
+              d[j + 2] = r > 0.72 ? 255 : 140;
+              d[j + 3] = 45 + r * 120;
+            } else if (k === 'Diario viejo') {
+              d[j] = r > 0.45 ? 196 : 112;
+              d[j + 1] = r > 0.45 ? 174 : 84;
+              d[j + 2] = r > 0.45 ? 132 : 52;
+              d[j + 3] = r * 200;
+            } else if (k === 'Papel kraft') {
+              d[j] = 138 + r * 42;
+              d[j + 1] = 104 + r * 30;
+              d[j + 2] = 68 + r * 20;
+              d[j + 3] = 60 + r * 150;
+            } else if (r > 0.5) {
+              d[j] = d[j + 1] = d[j + 2] = 255;
+              d[j + 3] = r * 255;
+            } else if (k === 'Papel prensa') {
               d[j] = 117;
               d[j + 1] = 76;
               d[j + 2] = 44;
+              d[j + 3] = r * 255;
+            } else {
+              d[j + 3] = r * 255;
             }
-            d[j + 3] = rand() * 255;
           }
           a.putImageData(im, 0, 0);
-          if (k === 'Papel algodón')
-            for (let i = 0; i < 700; i++) {
-              a.globalAlpha = 0.3;
-              a.fillRect(rand() * 256, rand() * 256, rand() * 7, 1);
+          if (
+            k === 'Papel algodón' ||
+            k === 'Papel kraft' ||
+            k === 'Cianotipo'
+          ) {
+            a.fillStyle =
+              k === 'Cianotipo'
+                ? 'rgba(220,240,255,0.45)'
+                : k === 'Papel kraft'
+                  ? 'rgba(92,64,34,0.4)'
+                  : 'rgba(255,255,255,0.35)';
+            for (let i = 0; i < 850; i++) {
+              a.fillRect(rand() * 256, rand() * 256, rand() * 9 + 1, 1);
             }
+          }
+          if (k === 'Diario viejo') {
+            for (let i = 0; i < 18; i++) {
+              a.fillStyle = `rgba(98, 66, 30, ${0.08 + rand() * 0.14})`;
+              a.beginPath();
+              a.arc(rand() * 256, rand() * 256, 8 + rand() * 26, 0, T);
+              a.fill();
+            }
+          }
         }
         tiles.set(k, c);
       }

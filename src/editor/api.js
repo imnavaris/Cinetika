@@ -365,7 +365,7 @@ function createCinetikaAPI() {
         source: fromId,
         amount: opts.amount ?? 1,
         offset: opts.offset ?? 0,
-        mode: opts.mode || 'set',
+        mode: opts.mode === 'sum' || opts.mode === 'add' ? 'sum' : 'set',
         enabled: opts.enabled !== false,
       };
       commit(true);

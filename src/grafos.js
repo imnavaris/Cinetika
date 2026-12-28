@@ -341,7 +341,7 @@ export const schemas = [
     gradiente: 'Ninguno|Lineal|Radial',
     colorSecundario: '#999999',
     textura:
-      'Ninguna|Papel algodón|Papel prensa|Grano fílmico|Trama halftone|Líneas CRT|Cuadrícula',
+      'Ninguna|Papel algodón|Papel prensa|Diario viejo|Cianotipo|Risografía|Papel kraft|Grano fílmico|Trama halftone|Halftone grueso|Moiré fino|Líneas CRT|Fósforo verde|Cuadrícula',
     opacidadTextura: 0.08,
     escalaTextura: 1,
     viñeta: 0,
@@ -772,7 +772,7 @@ export function range(k, i) {
       trazoGrosor: [0, 20, 0.1],
       strokeWidth: [0, 20, 0.1],
       resplandor: [0, 2, 0.01],
-      aberraciónCromática: [0, 25, 1],
+      aberraciónCromática: [0, 60, 1],
       desenfoqueDireccional: [0, 20, 1],
       fundidoSeg: [0, 3, 0.1],
       suavizadoBordes: [0, 0.3, 0.01],
