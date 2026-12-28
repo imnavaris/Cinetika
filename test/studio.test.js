@@ -181,7 +181,7 @@ test('Todos los 50 operadores tienen al menos 3 presets válidos', () => {
   }
 });
 
-test('examples.js ofrece blankProject y 26 plantillas animadas válidas; encyclopedia.js cubre 50 operadores', async () => {
+test('examples.js ofrece blankProject y 34 plantillas animadas válidas; encyclopedia.js cubre 50 operadores', async () => {
   const prevLoc = globalThis.location;
   const prevDoc = globalThis.document;
   const makeMockCtx = (c) => ({
@@ -266,7 +266,7 @@ test('examples.js ofrece blankProject y 26 plantillas animadas válidas; encyclo
     assert.equal(blank.title, 'Nuevo');
     assert(validProject(blank));
 
-    assert.equal(titles.length, 26);
+    assert.equal(titles.length, 34);
     const usedNewTypes = new Set();
     const snapshotState = (p) => {
       const g = session.finalG;
@@ -307,7 +307,7 @@ test('examples.js ofrece blankProject y 26 plantillas animadas válidas; encyclo
       return gHash + '##' + dynHash;
     };
 
-    for (let j = 0; j < 26; j++) {
+    for (let j = 0; j < 34; j++) {
       const p = example(j);
       assert(validProject(p), `ejemplo ${j} inválido`);
       for (const n of p.graph.nodes) {

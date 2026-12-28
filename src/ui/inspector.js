@@ -97,24 +97,15 @@ function inspect() {
     body += section('', btn('projection', '', 'Proyección', 'border'));
   if (i === 3)
     body += section('', btn('uploadImage', '', 'Cargar imagen', 'border'));
-  const presetColors = [
-    'var(--fam-gen)',
-    'var(--fam-expr)',
-    'var(--fam-mod)',
-    'var(--fam-comp)',
-    'var(--fam-geo)',
-    'var(--fam-out)',
-  ];
   let presets = !chars ? presetsFor(n.type) : [],
     presetBar = presets.length
-      ? `<div class="preset-bar" aria-label="Presets del nodo"><span class="preset-bar-label">Presets</span><div class="row" style="flex-wrap:wrap;gap:6px">${presets
+      ? `<div class="preset-bar" aria-label="Presets del nodo"><span class="preset-bar-label">Presets</span><div class="preset-list">${presets
           .map((pr, idxP) => {
             const on = Object.entries(pr.params || {}).every(
               ([pk, pv]) =>
                 JSON.stringify(n.params?.[pk]) === JSON.stringify(pv),
             );
-            const pc = presetColors[idxP % presetColors.length];
-            return `<button class="border${on ? ' on' : ''}" style="--pc:${pc}" data-act="applyPreset:${idxP}" aria-pressed="${on}" title="${esc(pr.nota || pr.nombre)}">${esc(pr.nombre)}</button>`;
+            return `<button class="preset-chip${on ? ' on' : ''}" data-act="applyPreset:${idxP}" aria-pressed="${on}" title="${esc(pr.nota || pr.nombre)}">${esc(pr.nombre)}</button>`;
           })
           .join('')}</div></div>`
       : '';

@@ -20,7 +20,7 @@ const session = {
   view: 'Nodos',
   tab: 'Operadores',
   right: 'Parámetros',
-  bottom: 'Grafo nodal',
+  bottom: 'Grafo',
   prof: false,
   muted:
     pref('mute') !== null ? pref('mute') === 'true' : !getPref('uiSound', true),

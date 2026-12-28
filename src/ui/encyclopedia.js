@@ -430,59 +430,37 @@ function buildPortSection(ins, outs) {
 function reference() {
   modal(
     'Manual',
-    '<div class="manual-banner">' +
-      '<h1>Manual visual de Cinetika</h1>' +
-      '<p>Cada pieza se arma conectando bloques simples de izquierda a derecha: primero <span class="hl-blue">creás texto o formas</span>, después los <span class="hl-green">deformás o animás</span> y por último los <span class="hl-red">sacás al lienzo</span>. Elegí cualquier operador para ver su resultado, cargar un preset o abrir su tutorial paso a paso.</p>' +
+    '<div class="manual-intro">' +
+      '<p>Cada obra se arma conectando bloques de izquierda a derecha: <span class="hl-blue">generás</span>, <span class="hl-green">transformás</span> y <span class="hl-red">sacás al lienzo</span>.</p>' +
+      '<input id="refq" aria-label="Buscar en el manual" placeholder="Buscar operador, preset o función…">' +
       '</div>' +
-      '<input id="refq" aria-label="Buscar en el manual" placeholder="Buscá un operador, efecto, preset o función…">' +
       '<div id="refList" class="list"></div>',
     660,
     'encyclopedia',
   );
   let input = $('#refq'),
     guideCards = [
-      [
-        'Cómo funciona Cinetika desde cero',
-        'Qué es un nodo, cómo conectar cables y cómo leer cada color',
-        'var(--fam-gen)',
-      ],
-      [
-        'Expresiones y fórmulas animadas',
-        'Fórmulas listas para copiar con tiempo t, índice u y ritmo beat',
-        'var(--fam-expr)',
-      ],
-      [
-        'Mezcla de capas y lógica',
-        'Multiplicar, Pantalla, Diferencia y puertas AND / XOR',
-        'var(--fam-comp)',
-      ],
-      [
-        'Proyección en vivo, audio, MIDI y exportación',
-        'Mapping en cuatro esquinas, micrófono y exportación de alta calidad',
-        'var(--fam-out)',
-      ],
-      [
-        'Atajos de teclado esenciales',
-        'Todas las teclas rápidas para moverte sin fricción',
-        'var(--fam-mod)',
-      ],
+      ['Cómo funciona desde cero', 'var(--fam-gen)'],
+      ['Expresiones y fórmulas', 'var(--fam-expr)'],
+      ['Mezcla de capas y lógica', 'var(--fam-comp)'],
+      ['Proyección, audio y exportación', 'var(--fam-out)'],
+      ['Atajos de teclado', 'var(--fam-mod)'],
     ],
     filter = () => {
       let q = input.value.toLowerCase();
       html(
         '#refList',
-        `<h3 style="color:var(--mint)">Guías rápidas para empezar</h3>` +
+        `<h3 style="color:var(--mint)">Guías rápidas</h3>` +
           guideCards
-            .map(([title, sub, accent], i) =>
+            .map(([title, accent], i) =>
               [
                 title,
-                sub,
                 i === 1 ? Object.keys(funcs).join(' ') : i === 2 ? blends : '',
               ]
                 .join(' ')
                 .toLowerCase()
                 .includes(q)
-                ? `<button type="button" data-act="manual:${i}" style="--c:${accent}"><span class="ref-row">${ic('book')}<span>${esc(title)}</span></span><span class="ref-sub">${esc(sub)}</span></button>`
+                ? `<button type="button" class="ref-guide-btn" data-act="manual:${i}" style="--c:${accent}">${ic('book')}<span>${esc(title)}</span></button>`
                 : '',
             )
             .join('') +
@@ -557,8 +535,7 @@ function doc(i) {
       `<h3 class="doc-section-title">Presets</h3>` +
       `<div class="doc-presets">${presets
         .map((pr, idxP) => {
-          const pcColor = PRESET_COLORS[idxP % PRESET_COLORS.length];
-          return `<button type="button" class="doc-preset" style="--pc:${pcColor}" data-act="loadDocPreset:${i}:${idxP}"><span class="doc-preset-title">${esc(pr.nombre)}</span><span class="doc-preset-note">${esc(pr.nota)}</span><span class="doc-preset-cta">Cargar preset</span></button>`;
+          return `<button type="button" class="doc-preset" data-act="loadDocPreset:${i}:${idxP}"><span class="doc-preset-title">${esc(pr.nombre)}</span><span class="doc-preset-note">${esc(pr.nota)}</span></button>`;
         })
         .join('')}</div>` +
       `<h3 class="doc-section-title">Parámetros</h3>` +

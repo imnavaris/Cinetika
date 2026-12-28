@@ -6,32 +6,40 @@ import { session } from '../session.js';
 import { getPref } from './preferences.js';
 
 const titles = [
-  'Cinta viva en curva Bézier',
-  'Grilla respirante · Tracking sinusoidal',
-  'Toroide 3D en rotación',
-  'Curva de Lissajous armónica (3:4)',
-  'Grietas tectónicas en vivo',
-  'Doble hélice cromática',
-  'Cardumen en corriente Curl',
-  'Sinusoide líquida en fuga',
-  'Colisión Diferencia con feedback',
-  'Gravedad, choques y retorno elástico',
-  'Fuente de partículas con estela',
-  'Constelación Voronoi en vórtice',
-  'Cascada ADSR sincronizada al BPM',
-  'Morfología Lissajous ↔ Estrella',
-  'Caleidoscopio óptico en torsión',
-  'Cartel brutalista duotono cinético',
-  'Túnel espiral psicodélico con feedback',
-  'Glitch cromático y tramado Bayer',
-  'Órbita gravitatoria de anillos polares',
-  'Mosaico de espejos líquidos',
-  'Mapa topográfico mutante en isolíneas',
-  'Tipografía líquida metaball',
-  'Interferencia de campos en fase',
-  'Metamorfosis de siluetas con inercia',
-  'Latido de matriz brutalista en franjas',
-  'Ecos hiperdimensionales 3D',
+  'Serpiente de tinta',
+  'Marea de renglones',
+  'Toroide en deriva',
+  'Nudo armónico 3:4',
+  'Falla tectónica',
+  'Doble hélice en disputa',
+  'Cardumen de papel',
+  'Péndulo líquido',
+  'Dos bloques en choque',
+  'Llueve sobre la imprenta',
+  'Chispa de taller',
+  'Constelación que respira',
+  'Pulso en cascada',
+  'De estrella a onda',
+  'Prisma de ocho caras',
+  'Afiche de dos tintas',
+  'Vértigo de espiral',
+  'Ruido en la señal',
+  'Astrolabio en órbita',
+  'Salón de espejos',
+  'Mapa de viento',
+  'Tinta con tensión',
+  'Dos mares en fase',
+  'Vuelo entre especies',
+  'Latido de concreto',
+  'Órbita en tres tiempos',
+  'Respiro de puntos',
+  'Reloj que se derrite',
+  'Eco de medianoche',
+  'Sismógrafo de palabras',
+  'Mosaico de ceniza',
+  'Humo en contracorriente',
+  'Lámpara de trama',
+  'Catedral de ecos',
 ];
 
 function blank(title) {
@@ -1373,6 +1381,369 @@ function example(j) {
             resplandor: 0.45,
             aberraciónCromática: 8,
             ditheringBayer: false,
+          },
+          [paperNode],
+        );
+        break;
+      }
+      case 26: {
+        // Respiro de puntos — constelación Filotaxis + trama de puntos
+        let lfo = make(27, {
+          forma: 'Seno',
+          modoFrecuencia: 'Hz',
+          frecuencia: 0.38,
+          amplitud: 0.85,
+          offset: 0.15,
+        });
+        let field = make(4, {
+          algoritmo: 'Anillos',
+          escalaX: 3.2,
+          escalaY: 3.2,
+          velocidad: 0.55,
+        });
+        let vor = make(
+          37,
+          {
+            texto: 'RESPIRO ',
+            patrón: 'Filotaxis',
+            cantidad: 180,
+            radio: 450,
+            umbral: 0.25,
+            fuente: 'Archivo Black',
+            tamaño: 28,
+            color: '#0b0b0d',
+          },
+          [field],
+        );
+        let disp = make(
+          43,
+          {
+            modo: 'Repeler',
+            radio: 420,
+            fuerza: 0.72,
+            escalarProximidad: 0.65,
+          },
+          [vor, lfo],
+        );
+        let paperNode = make(31, { colorFondo: '#ebebe7' }, [disp]);
+        a = make(
+          45,
+          {
+            modo: 'Puntos',
+            tamañoCelda: 12,
+            ángulo: 25,
+            colorClaro: '#ebebe7',
+            colorOscuro: '#0b0b0d',
+            contraste: 1.4,
+          },
+          [paperNode],
+        );
+        break;
+      }
+      case 27: {
+        // Reloj que se derrite — regla angular con desplazamiento Curl
+        let dial = make(2, {
+          radio: 360,
+          pasoGrados: 10,
+          tamaño: 32,
+          fuente: 'Bebas Neue',
+          color: '#0b0b0d',
+          orientación: 'radial',
+        });
+        let noise = make(4, {
+          algoritmo: 'FBM',
+          escalaX: 2.2,
+          escalaY: 2.2,
+          velocidad: 0.6,
+          octavas: 3,
+        });
+        let warp = make(
+          16,
+          {
+            modoVector: 'Curl',
+            fuerzaX: 68,
+            fuerzaY: 96,
+            rotarPorCampo: 45,
+          },
+          [dial, noise],
+        );
+        a = make(
+          41,
+          {
+            copias: 4,
+            pasoPx: 14,
+            ángulo: 90,
+            escalaPaso: -0.04,
+            opacidadInicio: 0.65,
+            opacidadFin: 0.1,
+            colorFinal: '#001aff',
+          },
+          [warp],
+        );
+        q = { colorFondo: '#f5f5f2' };
+        break;
+      }
+      case 28: {
+        // Eco de medianoche — explosión de partículas con espejo XY
+        let lfo = make(27, {
+          forma: 'Pulso',
+          modoFrecuencia: 'División BPM',
+          división: '1/2',
+          amplitud: 1,
+          offset: 0.3,
+        });
+        let burst = make(
+          36,
+          {
+            texto: 'NOCHE ',
+            patrón: 'Explosión',
+            cantidad: 80,
+            velocidad: 210,
+            gravedad: 40,
+            vida: 2.8,
+            fuente: 'Syne',
+            tamaño: 30,
+            color: '#f3f3ee',
+          },
+          [lfo],
+        );
+        let paperNode = make(31, { colorFondo: '#0a0a0d' }, [burst]);
+        a = make(
+          46,
+          {
+            modo: 'Espejo XY',
+            repeticionesX: 2,
+            repeticionesY: 2,
+          },
+          [paperNode],
+        );
+        break;
+      }
+      case 29: {
+        // Sismógrafo de palabras — onda de alta frecuencia en filas
+        let lines = make(1, {
+          texto: 'TEMBLOR · ',
+          filas: 28,
+          columnas: 22,
+          tamaño: 18,
+          interlineado: 36,
+          fuente: 'IBM Plex Sans Condensed',
+          peso: 700,
+          color: '#0b0b0d',
+        });
+        let waveY = make(
+          13,
+          {
+            objetivo: 'Posición Y',
+            forma: 'Triángulo',
+            amplitud: 34,
+            frecuencia: 0.42,
+            velocidad: 3.1,
+            variableEje: 'col',
+          },
+          [lines],
+        );
+        a = make(
+          13,
+          {
+            objetivo: 'Rotación',
+            forma: 'Seno',
+            amplitud: 0.25,
+            frecuencia: 0.18,
+            velocidad: 1.7,
+            variableEje: 'row',
+          },
+          [waveY],
+        );
+        q = { colorFondo: '#ebebe7' };
+        break;
+      }
+      case 30: {
+        // Mosaico de ceniza — ruido + dispersión + líneas
+        let mat = make(1, {
+          texto: 'CENIZA ',
+          filas: 20,
+          columnas: 14,
+          tamaño: 36,
+          interlineado: 52,
+          fuente: 'Archivo Black',
+          color: '#0b0b0d',
+        });
+        let scat = make(
+          18,
+          {
+            varX: 22,
+            varY: 22,
+            varRot: 28,
+            varEscala: 0.25,
+            animarSemilla: true,
+          },
+          [mat],
+        );
+        let paperNode = make(31, { colorFondo: '#f5f5f2' }, [scat]);
+        a = make(
+          45,
+          {
+            modo: 'Líneas',
+            tamañoCelda: 10,
+            ángulo: 45,
+            colorClaro: '#f5f5f2',
+            colorOscuro: '#0b0b0d',
+            contraste: 1.5,
+          },
+          [paperNode],
+        );
+        break;
+      }
+      case 31: {
+        // Humo en contracorriente — dos capas en Diferencia con ondas opuestas
+        let aTxt = make(
+          13,
+          {
+            objetivo: 'Posición X',
+            amplitud: 120,
+            frecuencia: 0.25,
+            velocidad: 1.4,
+            variableEje: 'row',
+          },
+          [
+            make(1, {
+              texto: 'HUMO ',
+              filas: 20,
+              columnas: 12,
+              tamaño: 58,
+              interlineado: 64,
+              fuente: 'Archivo Black',
+              color: '#001aff',
+            }),
+          ],
+        );
+        let bTxt = make(
+          13,
+          {
+            objetivo: 'Posición X',
+            amplitud: -120,
+            frecuencia: 0.25,
+            velocidad: 1.4,
+            variableEje: 'row',
+            fase: PI,
+          },
+          [
+            make(1, {
+              texto: 'AGUA ',
+              filas: 20,
+              columnas: 12,
+              tamaño: 58,
+              interlineado: 64,
+              fuente: 'Archivo Black',
+              color: '#e01e00',
+            }),
+          ],
+        );
+        let blend = make(22, { modo: 'Diferencia', opacidadB: 1 }, [
+          aTxt,
+          bTxt,
+        ]);
+        let paperNode = make(31, { colorFondo: '#ebebe7' }, [blend]);
+        a = make(
+          49,
+          {
+            forma: 'Arco',
+            margen: 64,
+            grosorBorde: 2,
+            colorMarco: '#0b0b0d',
+            colorBorde: '#001aff',
+            marcasRegistro: true,
+          },
+          [paperNode],
+        );
+        break;
+      }
+      case 32: {
+        // Lámpara de trama — órbita de partículas + duotono editorial
+        let orbit = make(36, {
+          texto: 'LUZ ',
+          patrón: 'Órbita',
+          cantidad: 110,
+          velocidad: 160,
+          dispersión: 48,
+          vida: 4.5,
+          fuente: 'Bebas Neue',
+          tamaño: 52,
+          color: '#f5f5f2',
+        });
+        let paperNode = make(31, { colorFondo: '#0a0a0d' }, [orbit]);
+        a = make(
+          45,
+          {
+            modo: 'Duotono',
+            tamañoCelda: 8,
+            colorClaro: '#c8ff00',
+            colorOscuro: '#0a0a0d',
+            contraste: 1.5,
+          },
+          [paperNode],
+        );
+        break;
+      }
+      case 33: {
+        // Catedral de ecos — simetría radial con escala pulsante y feedback
+        let lfo = make(27, {
+          forma: 'Seno',
+          modoFrecuencia: 'Hz',
+          frecuencia: 0.25,
+          amplitud: 0.5,
+          offset: 0.85,
+        });
+        let base = make(12, { rotación: 0, escalaX: 1, escalaY: 1 }, [
+          txt('CATEDRAL ', 40, {
+            copias: 6,
+            fuente: 'Syne',
+            color: '#0b0b0d',
+          }),
+        ]);
+        base.links = {
+          escalaX: {
+            source: lfo.id,
+            amount: 1,
+            offset: 0,
+            mode: 'set',
+            enabled: true,
+          },
+          escalaY: {
+            source: lfo.id,
+            amount: 1,
+            offset: 0,
+            mode: 'set',
+            enabled: true,
+          },
+        };
+        let sym = make(
+          14,
+          { modo: 'Radial', segmentos: 6, espejarGlifos: true },
+          [base],
+        );
+        let echo = make(
+          41,
+          {
+            copias: 5,
+            pasoPx: 16,
+            ángulo: 45,
+            escalaPaso: -0.06,
+            opacidadInicio: 0.72,
+            opacidadFin: 0.08,
+            colorFinal: '#001aff',
+          },
+          [sym],
+        );
+        let paperNode = make(31, { colorFondo: '#f5f5f2' }, [echo]);
+        a = make(
+          25,
+          {
+            decaimiento: 0.78,
+            zoom: 1.012,
+            rotación: 0.5,
+            modoFusión: 'Multiplicar',
           },
           [paperNode],
         );

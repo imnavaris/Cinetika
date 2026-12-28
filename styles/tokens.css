@@ -2,21 +2,21 @@
 :root[data-theme='Brut'],
 .light {
   color-scheme: light;
-  --bg-base: #ebebe7;
-  --bg-panel: #f5f5f2;
-  --bg-surface: #e3e3dc;
+  --bg-base: #f2f1ed;
+  --bg-panel: #f7f6f2;
+  --bg-surface: #e8e6df;
   --bg-control: #ffffff;
-  --border-1: #0b0b0d;
-  --border-2: #0b0b0d;
-  --border-soft: rgba(11, 11, 13, 0.16);
-  --fg-1: #0b0b0d;
-  --fg-2: #3b3c42;
-  --fg-3: #6c6d75;
-  --focus-ring: #001aff;
-  --mint: #001aff;
+  --border-1: #0a0a0c;
+  --border-2: #0a0a0c;
+  --border-soft: rgba(10, 10, 12, 0.13);
+  --fg-1: #0a0a0c;
+  --fg-2: #4a4b52;
+  --fg-3: #82838c;
+  --focus-ring: #0019ff;
+  --mint: #0019ff;
   --accent: var(--mint);
   --on-accent: #ffffff;
-  --dots: rgba(11, 11, 13, 0.2);
+  --dots: rgba(10, 10, 12, 0.22);
 
   /* Signal chromatic palette for operator families & manual syntax */
   --fam-gen: #001aff;
@@ -69,10 +69,10 @@
   --fs-md: 18px;
   --fs-lg: clamp(26px, 3.2vw, 38px);
 
-  /* Motion — smooth & responsive, never jerky */
+  /* Motion — physical, crisp & unhurried */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --t-fast: 160ms;
-  --t-med: 240ms;
+  --t-fast: 170ms;
+  --t-med: 260ms;
 
   /* Layout metrics */
   --rail: 88px;

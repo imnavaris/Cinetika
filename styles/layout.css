@@ -32,19 +32,52 @@ body.rail-off #rail {
   display: none;
 }
 
-:is(.full-comp, .full-graph, .clean) #rail {
+:is(.full-comp, .full-graph, .clean, .zen) #rail {
   display: none;
 }
 
-#rail button {
+body.rail-off .rail-restore {
   display: flex;
+}
+
+body:not(.rail-off) header .rail-restore {
+  display: none;
+}
+
+body.zen #app {
+  grid-template-columns: 0 1fr 0;
+  grid-template-rows: 0 minmax(0, 1fr) min(var(--b), 42vh) 0;
+}
+
+body.zen #app > :is(header, footer, nav, aside),
+body.zen .float:not(#exitFull) {
+  display: none !important;
+}
+
+body.zen #app > main {
+  grid-area: 2 / 1 / 3 / -1;
+}
+
+body.zen #app > #lower {
+  grid-area: 3 / 1 / 4 / -1;
+}
+
+body.zen #exitFull {
+  display: flex;
+}
+
+#rail button {
+  position: relative;
+  display: flex;
+  width: 100%;
   height: 60px;
   flex: none;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  font-size: var(--fs-xs);
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   gap: 5px;
   padding: 4px;
   color: var(--fg-2);
@@ -52,11 +85,20 @@ body.rail-off #rail {
   border-radius: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition:
+    color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 
 #rail svg {
   width: 20px;
   height: 20px;
+  transition: transform var(--t-med) var(--ease);
+}
+
+#rail button:hover svg {
+  transform: translateY(-1px);
 }
 
 #rail [data-act='theme'] {
@@ -65,18 +107,23 @@ body.rail-off #rail {
 
 #rail button:last-child[data-act='rail'] {
   margin-top: 0;
+  height: 46px;
+  width: 100%;
+  border-top: var(--line-soft);
 }
 
 #rail button:hover,
 #rail button:focus-visible {
   color: var(--fg-1);
   background: var(--bg-surface);
+  box-shadow: inset 3px 0 0 var(--border-1);
 }
 
 body:has(.shelf [data-act='tab:Operadores'].selected) #rail button:first-child,
 body:has(.shelf [data-act='tab:Recursos'].selected) #rail button:nth-child(3) {
   color: var(--on-accent);
   background: var(--mint);
+  box-shadow: inset 3px 0 0 var(--fg-1);
 }
 
 #app {
@@ -274,12 +321,7 @@ main {
   z-index: 1;
   overflow: hidden;
   touch-action: none;
-  background-color: var(--bg-base);
-  background-image: radial-gradient(var(--dither-dot) 1px, transparent 1px),
-    var(--mesh-stage);
-  background-size:
-    10px 10px,
-    100% 100%;
+  background: var(--bg-base);
   container-type: inline-size;
 }
 
@@ -490,7 +532,8 @@ main {
     gap: 4px;
   }
 
-  #app > header > .grow {
+  #app > header > .grow,
+  #app > header > .title-wrap {
     min-width: 0;
     max-width: none;
     flex: 0 0 auto;
@@ -498,6 +541,7 @@ main {
   }
 
   #app > header #title,
+  #app > header [data-act='zen'],
   #app > header [data-act='fullCanvas'],
   #app > header [data-act='fullGraph'],
   #app #dims,
@@ -607,15 +651,12 @@ main {
 
 @media (max-width: 480px) {
   #app #num,
-  #app .wordmark span {
+  #app .wordmark {
     display: none;
   }
 
-  #app .wordmark {
-    padding-right: 4px;
-  }
-
-  #app > header > .grow {
+  #app > header > .grow,
+  #app > header > .title-wrap {
     display: none;
   }
 

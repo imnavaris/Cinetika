@@ -78,17 +78,18 @@ function updateTime() {
   }
   if (!session.preview && !stage && !session.exporting)
     syncTrack(t, session.playing && !session.tutorial && !dialog.open);
-  $('#timeline')?.style.setProperty(
-    '--playhead',
-    clamp(t / duracion()) * 100 + '%',
-  );
-  let seek = $('#seek'),
-    dur = session.project.canvas.loopDuration || 10;
-  if (seek) {
-    seek.value = t;
-    seek.style.setProperty('--fill', (100 * clamp(t, 0, dur)) / dur + '%');
+  if (session.bottom !== 'Grafo') {
+    const ph = clamp(t / duracion()) * 100 + '%';
+    const tl = $('#timeline');
+    if (tl) tl.style.setProperty('--playhead', ph);
+    let seek = $('#seek'),
+      dur = session.project.canvas.loopDuration || 10;
+    if (seek) {
+      seek.value = t;
+      seek.style.setProperty('--fill', (100 * clamp(t, 0, dur)) / dur + '%');
+    }
+    setText('#seekTime', t.toFixed(2) + ' s');
   }
-  if ($('#seekTime')) $('#seekTime').textContent = t.toFixed(2) + ' s';
 }
 
 async function toggleFull(mode) {
@@ -113,84 +114,79 @@ async function toggleFull(mode) {
 }
 
 function bars() {
-  html(
-    '#views',
-    btn('left', 'panel', 'Operadores', 'mobile') +
-      btn(
-        'grid',
-        'grid',
-        'Cuadrícula de referencia de píxeles',
-        session.grid ? 'active on' : '',
-        '<span class="wide">Retícula</span>',
-      ).replace('<button ', `<button aria-pressed="${session.grid}" `) +
-      (session.grid
-        ? `<button class="gridStep" data-act="gridSize" title="Espaciado de la cuadrícula">${session.gridSize} px</button>`
-        : '') +
-      btn('right', 'panelR', 'Parámetros', 'mobile'),
-  );
+  html('#views', btn('left', 'panel', 'Operadores', 'mobile'));
   html(
     '#tools',
     [
-      'Selección de carácter',
-      'Pluma / Trazo',
-      'Texto directo',
-      'Campo de fuerza',
-      'Paneo',
+      ['tool:V', 'cursor', 'Selección (V)', session.tool === 'V'],
+      ['tool:P', 'pen', 'Pluma (P)', session.tool === 'P'],
+      ['tool:T', 'text', 'Texto (T)', session.tool === 'T'],
     ]
-      .map(
-        (s, i) =>
-          (i === 3 ? '<hr>' : '') +
-          btn(
-            'tool:' + 'VPTFH'[i],
-            ['cursor', 'pen', 'text', 'force', 'hand'][i],
-            s + ' (' + 'VPTFH'[i] + ')',
-            session.tool === 'VPTFH'[i] ? 'on' : '',
-          ),
+      .map(([a, icName, title, on]) =>
+        btn(a, icName, title, on ? 'on' : '').replace(
+          '<button ',
+          `<button aria-pressed="${Boolean(on)}" `,
+        ),
       )
-      .join(''),
+      .join('') +
+      '<hr>' +
+      btn(
+        'grid',
+        'grid',
+        'Grilla de píxeles (Mayús+G)',
+        session.grid ? 'on' : '',
+      ).replace(
+        '<button ',
+        `<button aria-pressed="${Boolean(session.grid)}" `,
+      ) +
+      (session.grid
+        ? `<button class="gridStep" data-act="gridSize" title="Espaciado de la grilla de píxeles">${session.gridSize}</button>`
+        : '') +
+      btn('guide', 'guide', 'Guías (G)', session.guide ? 'on' : '').replace(
+        '<button ',
+        `<button aria-pressed="${Boolean(session.guide)}" `,
+      ) +
+      btn('rules', 'ruler', 'Reglas (R)', session.rules ? 'on' : '').replace(
+        '<button ',
+        `<button aria-pressed="${Boolean(session.rules)}" `,
+      ),
   );
-  html(
-    '#guides',
-    btn('guide', 'guide', 'Guías (G)', session.guide ? 'on' : '') +
-      btn('rules', 'ruler', 'Reglas', session.rules ? 'on' : ''),
-  );
+  html('#guides', '');
   html(
     '#zoom',
     btn('minus', 'minus', 'Reducir') +
       '<button data-act="fit" id="zl" title="Encuadrar lienzo"></button>' +
       btn('plus', 'plus', 'Ampliar') +
       sep +
-      btn('fit', 'fit', 'Encuadrar · Mayús+1'),
+      btn('fullCanvas', 'fit', 'Pantalla completa'),
   );
-  $('#overlay').style.cursor = {
-    V: 'default',
-    P: 'crosshair',
-    T: 'text',
-    F: 'crosshair',
-    H: 'grab',
-  }[session.tool];
-  for (let b of all('#tools button,#guides button'))
-    b.setAttribute('aria-pressed', String(b.classList.contains('on')));
+  $('#overlay').style.cursor =
+    {
+      V: 'grab',
+      P: 'crosshair',
+      T: 'text',
+    }[session.tool] || 'grab';
   const tabBtn = (a, s, selected, controls, icName = '') =>
     btn(a, icName, s, selected ? 'selected' : '', icName ? s : '').replace(
       '<button ',
       `<button role="tab" aria-selected="${selected}" aria-controls="${controls}" tabindex="${selected ? '0' : '-1'}" `,
     );
-  const leftList =
-    session.view === 'Nodos'
-      ? ['Operadores', 'Recursos']
-      : ['Pila', 'Recursos'];
+  const leftLabel =
+    session.tab === 'Recursos'
+      ? 'Recursos'
+      : session.view === 'Nodos'
+        ? 'Operadores'
+        : 'Pila';
   html(
     '#leftTabs',
-    leftList
-      .map((s) => tabBtn('tab:' + s, s, session.tab === s, 'catalog'))
-      .join(''),
+    tabBtn(
+      session.tab === 'Recursos' ? 'tab:Recursos' : 'tab:' + leftLabel,
+      leftLabel,
+      true,
+      'catalog',
+    ),
   );
-  html(
-    '#leftActions',
-    btn('pin', 'pin', 'Fijar biblioteca') +
-      btn('left', 'panel', 'Contraer panel'),
-  );
+  html('#leftActions', btn('pin', 'pin', 'Fijar panel'));
   $('[data-act=pin]')?.setAttribute(
     'aria-pressed',
     String($('#app').classList.contains('pinned')),
@@ -201,20 +197,10 @@ function bars() {
       .map((s) => tabBtn('rightTab:' + s, s, session.right === s, 'inspector'))
       .join(''),
   );
-  html(
-    '#rightActions',
-    '<span class="legend" title="◆ cuadro clave · ↯ parámetro vinculado a una señal"><i>◆</i> clave <i>↯</i> señal</span>' +
-      btn('right', 'panelR', 'Contraer panel'),
-  );
+  html('#rightActions', '');
   html(
     '#bottomTabs',
-    tabBtn(
-      'graph',
-      'Grafo nodal',
-      session.bottom === 'Grafo nodal',
-      'graph',
-      'nodes',
-    ) +
+    tabBtn('graph', 'Grafo', session.bottom === 'Grafo', 'graph', 'nodes') +
       tabBtn(
         'timeline',
         'Línea de tiempo',
@@ -225,7 +211,7 @@ function bars() {
   );
   html(
     '#bottomActions',
-    (session.bottom === 'Grafo nodal'
+    (session.bottom === 'Grafo'
       ? btn('gminus', 'minus', 'Reducir grafo') +
         '<button id="gz" data-act="gfit" title="Zoom del grafo · clic para encuadrar" aria-label="Zoom del grafo, clic para encuadrar"></button>' +
         btn('gplus', 'plus', 'Ampliar grafo') +
@@ -244,16 +230,13 @@ function bars() {
         btn('alignNodes:y', '', 'Alinear verticalmente', 'ico', 'Y') +
         sep +
         btn(
-          'multiEntradas',
-          'nodes',
-          'Acumular conexiones en una entrada · Mayús al soltar',
-          session.multiEntradas ? 'on' : '',
-          '<span class="wide">Acumular</span>',
-        ).replace(
-          '<button ',
-          `<button aria-pressed="${Boolean(session.multiEntradas)}" `,
+          'quick',
+          'plus',
+          'Añadir operador (Mayús+A)',
+          'border',
+          'Operador',
         ) +
-        btn('quick', 'plus', 'Añadir operador (Mayús+A)', 'border', 'Operador')
+        btn('fullGraph', 'fit', 'Ampliar grafo')
       : '') + btn('collapse', 'down', 'Contraer panel'),
   );
   const app = $('#app');
@@ -268,14 +251,12 @@ function bars() {
     .querySelector('footer [data-act="timeline"]')
     ?.setAttribute(
       'aria-pressed',
-      String(
-        session.bottom !== 'Grafo nodal' && session.bottomHeight !== '40px',
-      ),
+      String(session.bottom !== 'Grafo' && session.bottomHeight !== '40px'),
     );
-  show('#graph', session.bottom === 'Grafo nodal');
-  show('#timeline', session.bottom !== 'Grafo nodal');
-  $('#app').classList.toggle('tracksOpen', session.bottom !== 'Grafo nodal');
-  if (session.bottom !== 'Grafo nodal') timeline();
+  show('#graph', session.bottom === 'Grafo');
+  show('#timeline', session.bottom !== 'Grafo');
+  $('#app').classList.toggle('tracksOpen', session.bottom !== 'Grafo');
+  if (session.bottom !== 'Grafo') timeline();
   $('#app').style.setProperty('--b', session.bottomHeight || '');
   if (!session.tutorial && session._booted) {
     setPref('grid', session.grid);

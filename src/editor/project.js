@@ -170,7 +170,7 @@ function load(p) {
   session.view = 'Nodos';
   session.tab = 'Operadores';
   session.right = 'Parámetros';
-  session.bottom = 'Grafo nodal';
+  session.bottom = 'Grafo';
   session.tool = 'V';
   session.zoom = 1;
   session.panX = session.panY = 0;

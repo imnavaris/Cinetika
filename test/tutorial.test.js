@@ -381,7 +381,7 @@ const ALLOWED_CANONICAL_SELECTORS = [
   '#bottomTabs [data-act="',
   '#timeline [data-act="addkey"]',
   '#nodes .node[data-node="',
-  '#guides [data-act="guide"]',
+  '#tools [data-act="guide"]',
   '#sheet',
 ];
 

@@ -10,7 +10,7 @@ import { dialog, modal } from '../components/dialog.js';
 import { btn } from '../components/controls.js';
 
 function thumb(c = sheet) {
-  let w = 225,
+  let w = 320,
     h = round((w * c.height) / c.width),
     a = canvas(w, h),
     q = ctx(a);
@@ -72,10 +72,9 @@ function isolated(p, fn) {
   }
 }
 
-const galleryFrames = new Map(),
-  PREVIEW_W = 200,
-  PREVIEW_H = 164,
-  PREVIEW_FRAMES = 6;
+const posterCache = new Map(),
+  PREVIEW_W = 400,
+  PREVIEW_H = 500;
 
 function drawPreviewTile(tile, frame) {
   if (!tile || !frame?.width || !frame?.height) return;
@@ -89,91 +88,62 @@ function drawPreviewTile(tile, frame) {
   q.drawImage(frame, 0, 0);
 }
 
-async function previewFrames(
-  j,
-  count = PREVIEW_FRAMES,
-  token = session.galleryToken,
-  onFrame,
-) {
-  let p = example(j),
-    W = p.canvas.width,
+function renderDemoFrame(p, targetCanvas, frameNum, firstRun = false) {
+  let W = p.canvas.width,
     H = p.canvas.height,
-    z = Math.min(PREVIEW_W / W, PREVIEW_H / H),
-    ow = Math.max(1, round(W * z)),
-    oh = Math.max(1, round(H * z)),
-    frames = [],
-    source = canvas(W, H),
-    q = ctx(source),
-    old = [
-      session.project,
-      session.frame,
-      session.cache,
-      session.finalG,
-      session.output,
-      session.preview,
-      session.timelineLoopIn,
-      session.timelineLoopOut,
-    ];
-  session.project = p;
-  session.frame = 0;
-  session.cache = new Map();
-  session.preview = true;
-  session.timelineLoopIn = null;
-  session.timelineLoopOut = null;
+    tw = targetCanvas.width,
+    th = targetCanvas.height,
+    z = Math.min(tw / W, th / H),
+    dw = Math.max(1, round(W * z)),
+    dh = Math.max(1, round(H * z)),
+    ox = round((tw - dw) / 2),
+    oy = round((th - dh) / 2),
+    src = canvas(W, H),
+    sq = ctx(src),
+    tq = ctx(targetCanvas);
+  if (!sq || !tq) return;
   try {
-    if (q) {
-      for (let f = 0; f < count; f++) {
-        session.frame = floor(
-          (f / count) * p.canvas.loopDuration * p.canvas.fps,
-        );
-        let v = run(f === 0),
-          paperNode = find(31);
-        q.clearRect(0, 0, W, H);
-        if (paperNode) paper(q, paperNode.params, W, H, time());
-        else {
-          q.fillStyle = '#ebebe7';
-          q.fillRect(0, 0, W, H);
-        }
-        paint(q, v, W, H);
-        let small = canvas(ow, oh),
-          sq = ctx(small);
-        if (!sq) break;
-        sq.drawImage(source, 0, 0, ow, oh);
-        frames.push(small);
-        onFrame?.(small, f);
-        await wait(0);
-        if (token !== session.galleryToken || !dialog.open || !$('#ex0')) break;
-      }
+    session.frame = frameNum;
+    let v = run(firstRun),
+      paperNode = find(31);
+    if (paperNode) paper(sq, paperNode.params, W, H, time());
+    else {
+      sq.fillStyle = '#f2f1ed';
+      sq.fillRect(0, 0, W, H);
     }
+    paint(sq, v, W, H);
+    tq.fillStyle = paperNode?.params?.colorFondo || '#f2f1ed';
+    tq.fillRect(0, 0, tw, th);
+    tq.drawImage(src, ox, oy, dw, dh);
   } finally {
-    source.width = 0;
-    source.height = 0;
-    releaseCacheCanvases();
-    [
-      session.project,
-      session.frame,
-      session.cache,
-      session.finalG,
-      session.output,
-      session.preview,
-      session.timelineLoopIn,
-      session.timelineLoopOut,
-    ] = old;
+    src.width = 0;
+    src.height = 0;
   }
-  return frames;
+}
+
+function renderPoster(j) {
+  let p = example(j),
+    poster = canvas(PREVIEW_W, PREVIEW_H);
+  isolated(p, () => {
+    try {
+      // Cuadro representativo en t=0.6s (nítido, exacto al lienzo)
+      let f = Math.min(
+        Math.max(1, floor(0.6 * (p.canvas.fps || 60))),
+        floor((p.canvas.loopDuration || 10) * (p.canvas.fps || 60)) - 1,
+      );
+      renderDemoFrame(p, poster, f, true);
+    } finally {
+      releaseCacheCanvases();
+    }
+  });
+  return poster;
 }
 
 function libraryTabs(demos) {
   return (
     '<div class="row libraryTabs">' +
     btn('library', 'lib', 'Mis archivos', demos ? '' : 'on', 'Mis archivos') +
-    btn(
-      'gallery',
-      'grid',
-      'Demos animados',
-      demos ? 'on' : '',
-      'Demos animados',
-    ) +
+    btn('gallery', 'grid', 'Demos', demos ? 'on' : '', 'Demos') +
     '</div>'
   );
 }
@@ -187,17 +157,16 @@ const norm = (s) =>
 async function gallery() {
   modal(
     'Biblioteca',
-    `<div class="gallery-hero"><h3>DEMOS EN MOVIMIENTO</h3><span>${titles.length} PIEZAS EXPERIMENTALES</span></div>` +
-      libraryTabs(true) +
-      '<div class="row"><input class="grow" id="galq" placeholder="Buscar demo animado…" aria-label="Buscar demo animado"></div>' +
-      '<div class="grid" id="galleryGrid">' +
+    libraryTabs(true) +
+      '<div class="row"><input class="grow" id="galq" placeholder="Buscar composición…" aria-label="Buscar composición"></div>' +
+      '<div class="grid gallery-grid" id="galleryGrid">' +
       titles
         .map(
           (s, j) =>
-            `<button class="col tile" data-ex="${j}" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${esc(s)}"></canvas><span>${esc(s)}</span></button>`,
+            `<button class="tile lib-item" data-ex="${j}" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${esc(s)}"></canvas><span class="cut">${esc(s)}</span></button>`,
         )
         .join('') +
-      '</div><p id="galEmpty" hidden>Sin demos que coincidan.</p>',
+      '</div><p id="galEmpty" hidden>Sin composiciones que coincidan.</p>',
     1080,
   );
   const qEl = $('#galq');
@@ -214,71 +183,118 @@ async function gallery() {
       if (emptyEl) emptyEl.hidden = shown > 0;
     };
   }
-  let token = ++session.galleryToken,
-    f = 0,
-    visible = new Set();
-  let io =
-    'IntersectionObserver' in window
-      ? new IntersectionObserver(
-          (entries) => {
-            for (let e of entries) {
-              let j = +e.target.dataset.j;
-              e.isIntersecting ? visible.add(j) : visible.delete(j);
-            }
-          },
-          { root: dialog, rootMargin: '120px' },
-        )
-      : null;
-  for (let j = 0; j < titles.length; j++) {
-    let id = `ex${j}`,
-      tile = $('#' + id);
-    if (tile) {
-      tile.dataset.j = j;
-      io?.observe(tile);
+  let token = ++session.galleryToken;
+  let hoveredIdx = -1;
+  let activeProj = null;
+  let activeCache = null;
+  let activeStart = 0;
+  let rafId = 0;
+
+  const stopLive = () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    if (activeCache) {
+      let prevCache = session.cache;
+      session.cache = activeCache;
+      releaseCacheCanvases();
+      session.cache = prevCache;
+      activeCache = null;
     }
-    let cached = galleryFrames.get(j);
-    if (cached?.length) drawPreviewTile(tile, cached[0]);
-  }
-  let animating = false,
-    last = 0;
-  const animate = (ts) => {
-    if (token !== session.galleryToken || !dialog.open || !$('#ex0')) {
-      io?.disconnect();
-      animating = false;
+    activeProj = null;
+    hoveredIdx = -1;
+  };
+
+  const liveTick = (ts) => {
+    if (
+      token !== session.galleryToken ||
+      !dialog.open ||
+      hoveredIdx < 0 ||
+      !activeProj
+    ) {
+      stopLive();
       return;
     }
-    if (!animating) return;
-    requestAnimationFrame(animate);
-    if (ts - last < 110) return;
-    last = ts;
-    let list = visible.size ? visible : null;
-    for (let j = 0; j < titles.length; j++) {
-      if (list && !list.has(j)) continue;
-      let frames = galleryFrames.get(j);
-      if (frames?.length)
-        drawPreviewTile($('#ex' + j), frames[f % frames.length]);
+    let tile = $('#ex' + hoveredIdx);
+    if (!tile) {
+      stopLive();
+      return;
     }
-    f++;
+    let elapsedSec = Math.max(0, (ts - activeStart) / 1000);
+    let fps = activeProj.canvas.fps || 60;
+    let totalF = Math.max(
+      1,
+      floor((activeProj.canvas.loopDuration || 10) * fps),
+    );
+    let frameNum = floor(elapsedSec * fps) % totalF;
+    let old = [
+      session.project,
+      session.frame,
+      session.cache,
+      session.finalG,
+      session.output,
+      session.preview,
+      session.timelineLoopIn,
+      session.timelineLoopOut,
+    ];
+    session.project = activeProj;
+    session.cache = activeCache;
+    session.preview = true;
+    session.timelineLoopIn = null;
+    session.timelineLoopOut = null;
+    try {
+      renderDemoFrame(activeProj, tile, frameNum, frameNum === 0);
+    } finally {
+      [
+        session.project,
+        session.frame,
+        session.cache,
+        session.finalG,
+        session.output,
+        session.preview,
+        session.timelineLoopIn,
+        session.timelineLoopOut,
+      ] = old;
+    }
+    rafId = requestAnimationFrame(liveTick);
   };
+
   const still =
     document.documentElement.classList.contains('no-motion') ||
     matchMedia('(prefers-reduced-motion: reduce)').matches;
-  animating = !still;
-  if (!animating) {
-    for (let j = 0; j < titles.length; j++) {
-      let frames = galleryFrames.get(j);
-      if (frames?.length) drawPreviewTile($('#ex' + j), frames[0]);
+
+  // Render posters en alta nitidez primero y animar en vivo a velocidad real 1.0x al pasar el cursor
+  for (let j = 0; j < titles.length; j++) {
+    let tileBtn = $(`#galleryGrid .tile[data-ex="${j}"]`);
+    let tile = $('#ex' + j);
+    let cached = posterCache.get(j);
+    if (cached) drawPreviewTile(tile, cached);
+    if (tileBtn && !still) {
+      tileBtn.onpointerenter = () => {
+        if (token !== session.galleryToken || !dialog.open) return;
+        stopLive();
+        hoveredIdx = j;
+        activeProj = example(j);
+        activeCache = new Map();
+        activeStart = performance.now();
+        rafId = requestAnimationFrame(liveTick);
+      };
+      tileBtn.onpointerleave = () => {
+        if (hoveredIdx === j) {
+          stopLive();
+          let p = posterCache.get(j);
+          if (p && tile) drawPreviewTile(tile, p);
+        }
+      };
     }
   }
-  requestAnimationFrame(animate);
+
   for (let j = 0; j < titles.length && token === session.galleryToken; j++) {
-    if (galleryFrames.has(j)) continue;
-    if (token !== session.galleryToken || !dialog.open || !$('#ex0')) return;
-    let frames = await previewFrames(j, PREVIEW_FRAMES, token, (c, n) => {
-      if (n === 0) drawPreviewTile($('#ex' + j), c);
-    });
-    if (token !== session.galleryToken || !dialog.open || !$('#ex0')) return;
-    if (frames.length) galleryFrames.set(j, frames);
+    if (posterCache.has(j)) continue;
+    if (token !== session.galleryToken || !dialog.open || !$('#ex0')) break;
+    let p = renderPoster(j);
+    posterCache.set(j, p);
+    drawPreviewTile($('#ex' + j), p);
+    await wait(0);
   }
 }
 

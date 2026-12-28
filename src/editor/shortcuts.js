@@ -12,7 +12,7 @@ import { sync } from '../media/projection.js';
 import { seek, play, setTool } from './transport.js';
 import { position } from '../ui/canvas.js';
 import { toggleFull } from '../ui/toolbar.js';
-import { graph } from '../ui/graph.js';
+import { graph, fitGraph } from '../ui/graph.js';
 import { inspect, refocus, setParam } from '../ui/inspector.js';
 
 function bindShortcuts() {
@@ -130,6 +130,12 @@ function bindShortcuts() {
       }
       return;
     } else if (k === 'escape') {
+      if (document.body.classList.contains('zen')) {
+        document.body.classList.remove('zen');
+        position();
+        fitGraph();
+        return;
+      }
       if (session.fullMode) {
         toggleFull(session.fullMode);
         return;
@@ -162,14 +168,19 @@ function bindShortcuts() {
       session.muted = !session.muted;
       audioUpdate();
       return;
-    } else if ('vptfh'.includes(k) && k.length === 1) {
+    } else if (e.shiftKey && k === 'g') {
+      action = 'grid';
+    } else if ('vpt'.includes(k) && k.length === 1) {
       setTool(k.toUpperCase());
       return;
+    } else if (k === 'z' && !e.shiftKey) {
+      action = 'zen';
     } else
       action = {
         '.': 'next',
         ',': 'prev',
         g: 'guide',
+        r: 'rules',
         b: 'bypass',
         d: 'display',
         l: 'lock',

@@ -331,6 +331,10 @@ function gTransform() {
   if ($('#gz')) $('#gz').textContent = round(session.gz * 100) + '%';
   $('#world').style.transform =
     `translate(${session.gx}px,${session.gy}px) scale(${session.gz})`;
+  const step = Math.max(8, (session.graphGridSize || 20) * session.gz);
+  const major = step * 4;
+  $('#graph').style.backgroundSize =
+    `${major}px ${major}px, ${major}px ${major}px, ${step}px ${step}px, ${step}px ${step}px`;
   $('#graph').style.backgroundPosition = `${session.gx}px ${session.gy}px`;
   renderMinimap();
 }
@@ -356,12 +360,16 @@ function fitGraph() {
 
 function graphZoom(
   f,
-  x = $('#graph').clientWidth / 2,
-  y = $('#graph').clientHeight / 2,
+  x = graphEl.clientWidth / 2,
+  y = graphEl.clientHeight / 2,
 ) {
-  const z = clamp(session.gz * f, 0.12, 3);
-  session.gx = x - ((x - session.gx) * z) / session.gz;
-  session.gy = y - ((y - session.gy) * z) / session.gz;
+  const prev = session.gz;
+  const z = clamp(prev * f, 0.12, 3);
+  if (Math.abs(z - prev) < 1e-6) return;
+  const wx = (x - session.gx) / prev;
+  const wy = (y - session.gy) / prev;
+  session.gx = x - wx * z;
+  session.gy = y - wy * z;
   session.gz = z;
   gTransform();
 }

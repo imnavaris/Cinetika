@@ -103,8 +103,8 @@ function ensureInspectorParam(ctx, key) {
 
 function ensureGraphOpen() {
   let dirty = false;
-  if (session.bottom !== 'Grafo nodal') {
-    session.bottom = 'Grafo nodal';
+  if (session.bottom !== 'Grafo') {
+    session.bottom = 'Grafo';
     dirty = true;
   }
   if (session.bottomHeight === '40px') {
@@ -841,31 +841,8 @@ const tutorials = [
       steps: [
         paramStep(17, 'colisiónGlifos', true),
         paramStep(17, 'rigidezResortes', 40),
-        {
-          key: 'tool:F',
-          title: 'Herramienta Fuerza',
-          label: 'Active la herramienta Fuerza (F).',
-          target: () => '#tools [data-act="tool:F"]',
-          check: () => session.tool === 'F',
-          apply: () => setTool('F'),
-        },
-        {
-          key: 'forceClick',
-          title: 'Aplicar impulso',
-          label: 'Pulse sobre los caracteres en el lienzo.',
-          target: () => '#sheet',
-          check: () =>
-            session.tool === 'F' &&
-            Boolean(session.mouse.down || session.tutorial?._forcePulsed),
-          apply: () => {
-            setTool('F');
-            session.mouse.x = 540;
-            session.mouse.y = 675;
-            session.mouse.down = true;
-            if (session.tutorial) session.tutorial._forcePulsed = true;
-            setTimeout(() => (session.mouse.down = false), 500);
-          },
-        },
+        paramStep(17, 'punteroModo', 'vórtice'),
+        paramStep(17, 'turbulencia', 90),
       ],
     },
     {
@@ -1470,7 +1447,7 @@ const tutorials = [
           key: 'guideBtn',
           title: 'Mostrar guías en visor',
           label: 'Active el botón de guías sobre el lienzo.',
-          target: () => '#guides [data-act="guide"]',
+          target: () => '#tools [data-act="guide"]',
           check: () => Boolean(session.guide),
           apply: () => {
             session.guide = true;
@@ -1958,7 +1935,7 @@ function restoreStepState(s, snap) {
     session.selected = node(s.id) ? s.id : nodes()[0]?.id;
     session.tool = snap.tool || 'V';
     session.right = snap.right || 'Parámetros';
-    session.bottom = snap.bottom || 'Grafo nodal';
+    session.bottom = snap.bottom || 'Grafo';
     session.guide = Boolean(snap.guide);
     s._forcePulsed = Boolean(snap._forcePulsed);
     session.dirty = true;
@@ -2132,7 +2109,7 @@ function lab(i, variant = 0) {
   session.wire = null;
   session.guide = false;
   session.right = 'Parámetros';
-  session.bottom = 'Grafo nodal';
+  session.bottom = 'Grafo';
   session.tool = 'V';
 
   const { project: labProject, ctx } = buildOperatorSnippet(

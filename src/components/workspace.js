@@ -586,42 +586,23 @@ export function shell({ btn, esc: escapeHtml, project, loop, playing }) {
       ),
     )
     .join('');
-  const logoMark =
-    '<svg class="logo-c" viewBox="0 0 20 20" aria-hidden="true">' +
-    '<path d="M14.5 4.5 A6.8 6.8 0 1 0 14.5 15.5" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
-    '<circle cx="14.5" cy="4.5" r="2.1" fill="var(--mint)"/>' +
-    '<circle cx="5.2" cy="5.2" r="1.7" fill="currentColor"/>' +
-    '<circle cx="3.2" cy="10" r="1.7" fill="currentColor"/>' +
-    '<circle cx="5.2" cy="14.8" r="1.7" fill="currentColor"/>' +
-    '<circle cx="14.5" cy="15.5" r="2.1" fill="var(--mint)"/>' +
-    '</svg>';
   document.querySelector('header').innerHTML =
-    '<strong class="wordmark">' +
-    logoMark +
-    '<span>Cinetika</span></strong>' +
-    '<div class="row grow"><input aria-label="Título de composición" id="title" value="' +
+    '<strong class="wordmark"><span>Cinetika</span></strong>' +
+    '<div class="row grow title-wrap"><input aria-label="Título de composición" id="title" value="' +
     escapeHtml(project.title) +
     '">' +
-    btn('save', 'save', 'Guardar · Ctrl S') +
+    btn('save', 'save', 'Guardar · Ctrl S', 'save-btn') +
     '</div><div class="layouts">' +
     work +
     '</div>' +
-    btn(
-      'commands',
-      'command',
-      'Comandos · Ctrl K',
-      'shortcut',
-      '<span class="wide">Ctrl K</span>',
-    ) +
-    btn('rail', 'panel', 'Mostrar barra lateral', 'wide') +
-    btn('right', 'panelR', 'Mostrar u ocultar inspector', 'wide') +
-    btn('fullCanvas', 'screen', 'Pantalla completa') +
-    btn('fullGraph', 'nodes', 'Ampliar grafo') +
+    btn('zen', 'eye', 'Modo zen · Z', 'ico') +
+    btn('rail', 'panel', 'Barra lateral', 'ico rail-restore') +
+    btn('right', 'panelR', 'Inspector', 'ico') +
     btn(
       'export',
       'export',
       'Exportar',
-      'primary',
+      'primary export-btn',
       '<span class="wide">Exportar</span>',
     );
   document.querySelector('#rail').innerHTML = [
@@ -630,10 +611,10 @@ export function shell({ btn, esc: escapeHtml, project, loop, playing }) {
     ['shelf:Recursos', 'img', 'Recursos'],
     ['reference', 'book', 'Manual'],
     ['theme', 'settings', 'Ajustes'],
-    ['rail', 'panel', 'Contraer barra lateral', 'Ocultar'],
+    ['rail', 'panel', 'Contraer barra'],
   ]
-    .map(([a, ic, name, txt]) =>
-      btn(a, ic, name, '', `<span>${txt || name}</span>`),
+    .map(([a, ic, name]) =>
+      btn(a, ic, name, '', a === 'rail' ? '' : `<span>${name}</span>`),
     )
     .join('');
   for (const el of document.querySelectorAll('[data-act="rail"]'))

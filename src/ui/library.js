@@ -42,7 +42,9 @@ async function library(preset = false) {
           let name = preset ? r.name : r.title,
             s = ':' + j + ':' + +preset;
           return norm([name, ...(r.tags || [])].join(' ')).includes(q)
-            ? `<div class="tile col" data-rec="${esc(r.id)}">${preset ? '' : `<img alt="${esc(name)}" src="${esc(r.thumbnailDataUrl || '')}" data-act="open${s}">`}<button class="cut" data-act="open${s}">${esc(name)}</button><div class="row spread">${btn('rename' + s, 'pen', 'Renombrar') + btn('duplicate' + s, 'copy', 'Duplicar') + (preset ? btn('overwrite' + s, 'save', 'Sobrescribir') : btn('download' + s, 'export', 'Exportar JSON') + btn('slot' + s, 'screen', 'Asignar escena rápida')) + btn('delRecord' + s, 'trash', 'Eliminar')}</div></div>`
+            ? preset
+              ? `<div class="tile preset-tile" data-rec="${esc(r.id)}" data-rec-idx="${j}" data-rec-preset="1"><button class="cut grow" data-act="open${s}" title="Clic derecho para más opciones">${esc(name)}</button></div>`
+              : `<button class="tile lib-item" data-rec="${esc(r.id)}" data-rec-idx="${j}" data-rec-preset="0" data-act="open${s}" title="${esc(name)} · Clic derecho para opciones"><img alt="${esc(name)}" src="${esc(r.thumbnailDataUrl || '')}"><span class="cut">${esc(name)}</span></button>`
             : '';
         })
         .join('') || '<p>No hay elementos guardados con estos criterios.</p>',

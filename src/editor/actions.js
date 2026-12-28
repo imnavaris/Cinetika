@@ -392,12 +392,26 @@ async function act(a, b, c, d) {
       render(true);
       break;
     }
+    case 'zen': {
+      const on = document.body.classList.toggle('zen');
+      if (on) {
+        session.fullMode = null;
+        document.body.classList.remove('full-comp', 'full-graph');
+      }
+      position();
+      fitGraph();
+      break;
+    }
     case 'fullCanvas':
     case 'fullGraph':
+      document.body.classList.remove('zen');
       toggleFull(a === 'fullCanvas' ? 'comp' : 'graph');
       break;
     case 'fullExit':
+      document.body.classList.remove('zen');
       if (session.fullMode) toggleFull(session.fullMode);
+      position();
+      fitGraph();
       break;
     case 'mapParam': {
       if (!n) break;
@@ -648,7 +662,7 @@ async function act(a, b, c, d) {
     case 'graph':
     case 'timeline':
       if (session.view === 'Pila') session.view = 'Dividida';
-      session.bottom = a === 'graph' ? 'Grafo nodal' : 'Línea de tiempo';
+      session.bottom = a === 'graph' ? 'Grafo' : 'Línea de tiempo';
       if (session.bottomHeight === '40px') togglePanel('b');
       bars();
       fitGraph();
@@ -880,14 +894,14 @@ async function act(a, b, c, d) {
         keyframe(b);
       }
       inspect();
-      if (session.bottom !== 'Grafo nodal') timeline();
+      if (session.bottom !== 'Grafo') timeline();
       changed();
       break;
     }
     case 'timelineSnap':
       session.timelineSnap = !session.timelineSnap;
       setPref('timelineSnap', session.timelineSnap);
-      if (session.bottom !== 'Grafo nodal') timeline();
+      if (session.bottom !== 'Grafo') timeline();
       msg(
         session.timelineSnap
           ? 'Ajuste temporal activado'
@@ -922,7 +936,7 @@ async function act(a, b, c, d) {
         msg('No hay pistas compatibles para pegar');
         break;
       }
-      if (session.bottom !== 'Grafo nodal') timeline();
+      if (session.bottom !== 'Grafo') timeline();
       changed();
       msg(
         `${count} ${count === 1 ? 'cuadro clave pegado' : 'cuadros clave pegados'}`,
@@ -943,7 +957,7 @@ async function act(a, b, c, d) {
       if (cv.loopOut != null && cv.loopOut <= cv.loopIn) delete cv.loopOut;
       session.timelineLoopIn = cv.loopIn;
       session.timelineLoopOut = cv.loopOut ?? null;
-      if (session.bottom !== 'Grafo nodal') timeline();
+      if (session.bottom !== 'Grafo') timeline();
       changed();
       sync('TRANSPORT_SYNC');
       break;
@@ -962,7 +976,7 @@ async function act(a, b, c, d) {
       if (cv.loopIn != null && cv.loopIn >= cv.loopOut) delete cv.loopIn;
       session.timelineLoopIn = cv.loopIn ?? null;
       session.timelineLoopOut = cv.loopOut;
-      if (session.bottom !== 'Grafo nodal') timeline();
+      if (session.bottom !== 'Grafo') timeline();
       changed();
       sync('TRANSPORT_SYNC');
       break;
@@ -981,7 +995,7 @@ async function act(a, b, c, d) {
       delete cv.loopOut;
       session.timelineLoopIn = null;
       session.timelineLoopOut = null;
-      if (session.bottom !== 'Grafo nodal') timeline();
+      if (session.bottom !== 'Grafo') timeline();
       changed();
       sync('TRANSPORT_SYNC');
       break;
@@ -991,7 +1005,7 @@ async function act(a, b, c, d) {
       if (!tr) break;
       push();
       tr.muted = !tr.muted;
-      if (session.bottom !== 'Grafo nodal') timeline();
+      if (session.bottom !== 'Grafo') timeline();
       changed();
       break;
     }

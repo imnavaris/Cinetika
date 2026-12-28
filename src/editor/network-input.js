@@ -35,9 +35,28 @@ import { sound } from '../media/audio.js';
 import { inspect } from '../ui/inspector.js';
 
 function bindNetworkInput() {
+  let suppressContext = false;
+  graphEl.addEventListener(
+    'contextmenu',
+    (e) => {
+      if (suppressContext) {
+        suppressContext = false;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
   graphEl.onwheel = (e) => {
     e.preventDefault();
-    graphZoom(Math.exp(-e.deltaY * 0.0015), ...local(e, graphEl));
+    const dy =
+      e.deltaMode === 1
+        ? e.deltaY * 16
+        : e.deltaMode === 2
+          ? e.deltaY * 100
+          : e.deltaY;
+    const factor = Math.pow(1.0014, -clamp(dy, -240, 240));
+    graphZoom(factor, ...local(e, graphEl));
   };
   graphEl.ondblclick = (e) => {
     if (!e.target.closest('.node')) {
@@ -46,11 +65,84 @@ function bindNetworkInput() {
     }
   };
   graphEl.onpointerdown = (e) => {
-    if (e.button === 2) return;
     const card = e.target.closest('.node'),
       port = e.target.closest('.port'),
       edge = e.target.dataset.edge,
       n = node(card?.dataset.node);
+    // Clic derecho arrastrando en el grafo = selección múltiple (marquee)
+    if (e.button === 2) {
+      if (port || card) return;
+      const x0 = e.clientX,
+        y0 = e.clientY,
+        base = e.shiftKey ? new Set(session.graphSel) : new Set(),
+        marq = document.createElement('div');
+      let moved = false;
+      marq.className = 'marquee';
+      marq.style.display = 'none';
+      document.body.appendChild(marq);
+      gesture(
+        e,
+        (x, y, ev) => {
+          const dx = ev.clientX - x0,
+            dy = ev.clientY - y0;
+          if (!moved && Math.hypot(dx, dy) < 5) return;
+          moved = true;
+          const left = Math.min(x0, ev.clientX),
+            top = Math.min(y0, ev.clientY),
+            w = Math.abs(dx),
+            h = Math.abs(dy),
+            gr = graphEl.getBoundingClientRect();
+          marq.style.display = 'block';
+          Object.assign(marq.style, {
+            left: left + 'px',
+            top: top + 'px',
+            width: w + 'px',
+            height: h + 'px',
+          });
+          const wx = (left - gr.left - session.gx) / session.gz,
+            wy = (top - gr.top - session.gy) / session.gz,
+            ww = w / session.gz,
+            wh = h / session.gz;
+          const next = new Set(base);
+          for (const v of nodes())
+            if (
+              v.x < wx + ww &&
+              v.x + cardWidth(v) > wx &&
+              v.y < wy + wh &&
+              v.y + cardHeight(v) > wy
+            )
+              next.add(v.id);
+          session.graphSel = next;
+          all('#nodes .node').forEach((el) =>
+            el.classList.toggle(
+              'sel',
+              session.graphSel.has(el.dataset.node) ||
+                el.dataset.node === session.selected,
+            ),
+          );
+        },
+        (ev) => {
+          marq.remove();
+          if (!moved) {
+            window.__openContextMenu?.(graphEl, ev.clientX, ev.clientY);
+            return;
+          }
+          if (session.graphSel.size)
+            session.selected = [...session.graphSel][0];
+          all('#nodes .node').forEach((el) =>
+            el.classList.toggle(
+              'sel',
+              session.graphSel.has(el.dataset.node) ||
+                el.dataset.node === session.selected,
+            ),
+          );
+          inspect();
+          wires();
+          renderMinimap();
+        },
+      );
+      return;
+    }
     if (n && e.target.closest('.grip')) {
       resizeCard(e, n, card, session.gz, {
         gesture,
@@ -159,89 +251,36 @@ function bindNetworkInput() {
       return;
     }
     if (e.target.closest('button')) return;
-    if (
-      (!n && e.button === 0 && !session.space) ||
-      (n && e.button === 0 && !session.space && e.altKey)
-    ) {
-      const x0 = e.clientX,
-        y0 = e.clientY,
-        base = e.shiftKey ? new Set(session.graphSel) : new Set(),
-        marq = document.createElement('div');
-      let moved = false;
-      marq.className = 'marquee';
-      marq.style.display = 'none';
-      document.body.appendChild(marq);
+    // Clic izquierdo arrastrando sobre el fondo (o con espacio/rueda) = paneo
+    if (!n || e.button === 1 || session.space) {
+      const a = session.gx,
+        b = session.gy,
+        x0 = e.clientX,
+        y0 = e.clientY;
+      let panned = false;
+      session.wire = null;
+      wires();
+      graphEl.style.cursor = 'grabbing';
       gesture(
         e,
         (x, y, ev) => {
-          const dx = ev.clientX - x0,
-            dy = ev.clientY - y0;
-          if (!moved && Math.hypot(dx, dy) < 4) return;
-          moved = true;
-          const left = Math.min(x0, ev.clientX),
-            top = Math.min(y0, ev.clientY),
-            w = Math.abs(dx),
-            h = Math.abs(dy),
-            gr = graphEl.getBoundingClientRect();
-          marq.style.display = 'block';
-          Object.assign(marq.style, {
-            left: left + 'px',
-            top: top + 'px',
-            width: w + 'px',
-            height: h + 'px',
-          });
-          const wx = (left - gr.left - session.gx) / session.gz,
-            wy = (top - gr.top - session.gy) / session.gz,
-            ww = w / session.gz,
-            wh = h / session.gz;
-          const next = new Set(base);
-          for (const v of nodes())
-            if (
-              v.x < wx + ww &&
-              v.x + cardWidth(v) > wx &&
-              v.y < wy + wh &&
-              v.y + cardHeight(v) > wy
-            )
-              next.add(v.id);
-          session.graphSel = next;
-          all('#nodes .node').forEach((el) =>
-            el.classList.toggle(
-              'sel',
-              session.graphSel.has(el.dataset.node) ||
-                el.dataset.node === session.selected,
-            ),
-          );
+          if (!panned && Math.hypot(ev.clientX - x0, ev.clientY - y0) >= 3)
+            panned = true;
+          session.gx = a + x;
+          session.gy = b + y;
+          gTransform();
         },
         () => {
-          marq.remove();
-          if (!moved) {
-            if (!e.shiftKey) session.graphSel.clear();
-          } else if (session.graphSel.size)
-            session.selected = [...session.graphSel][0];
-          all('#nodes .node').forEach((el) =>
-            el.classList.toggle(
-              'sel',
-              session.graphSel.has(el.dataset.node) ||
-                el.dataset.node === session.selected,
-            ),
-          );
-          inspect();
-          wires();
-          renderMinimap();
+          graphEl.style.cursor = '';
+          if (!panned && !e.shiftKey && !n) {
+            session.graphSel.clear();
+            all('#nodes .node').forEach((el) =>
+              el.classList.toggle('sel', el.dataset.node === session.selected),
+            );
+            renderMinimap();
+          }
         },
       );
-      return;
-    }
-    if (!n || e.button === 1 || session.space) {
-      const a = session.gx,
-        b = session.gy;
-      session.wire = null;
-      wires();
-      gesture(e, (x, y) => {
-        session.gx = a + x;
-        session.gy = b + y;
-        gTransform();
-      });
       return;
     }
     e.preventDefault();

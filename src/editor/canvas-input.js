@@ -58,7 +58,45 @@ function bindCanvasInput() {
   over.onpointerdown = (e) => {
     let [x, y] = canvasPos(e),
       { width: W, height: H } = session.project.canvas;
-    if (session.space || session.tool === 'H' || e.button === 1) {
+    // Clic derecho en lienzo: arrastrar selecciona glifos, clic simple abre menú contextual
+    if (e.button === 2) {
+      let g = session.finalG;
+      if (!g) return;
+      let original = session.selection.slice(),
+        moved = false;
+      gesture(
+        e,
+        (u, v) => {
+          if (!moved && hypot(u, v) < 5) return;
+          moved = true;
+          let dx = u / session.scale,
+            dy = v / session.scale;
+          session.box = [x, y, dx, dy];
+          session.selection = e.shiftKey ? original.slice() : [];
+          for (let i = 0; i < g.count; i++)
+            if (
+              (g.x[i] - x) * (g.x[i] - x - dx) <= 0 &&
+              (g.y[i] - y) * (g.y[i] - y - dy) <= 0
+            )
+              session.selection.push(i);
+          overlay();
+        },
+        (ev) => {
+          session.box = null;
+          if (!moved) {
+            window.__openContextMenu?.(over, ev.clientX, ev.clientY);
+            return;
+          }
+          session.right = 'Parámetros';
+          bars();
+          inspect();
+          overlay();
+          checkTutorial();
+        },
+      );
+      return;
+    }
+    if (session.space || e.button === 1) {
       let a = session.panX,
         b = session.panY;
       gesture(e, (dx, dy) => {
@@ -75,22 +113,6 @@ function bindCanvasInput() {
       let el = $('[data-key=texto]');
       el?.focus();
       el?.select();
-      return;
-    }
-    if (session.tool === 'F') {
-      if (!find(17)) add(17);
-      session.mouse.down = true;
-      session.mouse.x = x;
-      session.mouse.y = y;
-      if (!session.playing) play(true);
-      gesture(
-        e,
-        () => {},
-        () => {
-          session.mouse.down = false;
-          checkTutorial();
-        },
-      );
       return;
     }
     if (session.tool === 'P') {
@@ -154,6 +176,34 @@ function bindCanvasInput() {
       }
     }
     if (handle) hit = j;
+    // Clic izquierdo sobre el fondo del lienzo (o sin hit en glifo) = paneo natural
+    if (hit === -1 && !handle) {
+      let a = session.panX,
+        b = session.panY,
+        panned = false;
+      over.style.cursor = 'grabbing';
+      gesture(
+        e,
+        (dx, dy) => {
+          if (!panned && hypot(dx, dy) >= 3) panned = true;
+          session.panMoved = true;
+          session.panX = a + dx;
+          session.panY = b + dy;
+          position();
+        },
+        () => {
+          over.style.cursor = 'grab';
+          if (!panned && !e.shiftKey) {
+            session.selection = [];
+            session.box = null;
+            bars();
+            inspect();
+            overlay();
+          }
+        },
+      );
+      return;
+    }
     session.box = null;
     let original = session.selection.slice(),
       moved = false;

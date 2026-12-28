@@ -9,8 +9,9 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
   popup.setAttribute('aria-label', 'Comandos');
   document.body.append(popup);
   const base = [
-    ['graph', 'Grafo nodal', 'nodes'],
+    ['graph', 'Grafo', 'nodes'],
     ['timeline', 'Línea de tiempo', 'time'],
+    ['zen', 'Modo zen', 'fit'],
     ['autoLayout', 'Ordenar grafo', 'grid'],
     ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
     ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
@@ -18,11 +19,11 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
     ['presets', 'Presets del nodo', 'lib'],
     ['lab', 'Tutorial interactivo del nodo', 'help'],
     ['library', 'Biblioteca', 'lib'],
-    ['reference', 'Enciclopedia', 'book'],
+    ['reference', 'Manual', 'book'],
     ['theme', 'Preferencias', 'settings'],
     ['undo', 'Deshacer', 'undo'],
     ['redo', 'Rehacer', 'redo'],
-    ['fullCanvas', 'Pantalla completa', 'screen'],
+    ['fullCanvas', 'Pantalla completa', 'fit'],
     ['fullGraph', 'Ampliar grafo', 'nodes'],
     ['workspace:monitor', 'Espacio · Monitor', 'screen'],
     ['workspace:patch', 'Espacio · Grafo', 'grid'],
@@ -167,93 +168,126 @@ export function installCommands({ act, ic, selectNode, sel, idx }) {
         return;
       e.preventDefault();
       e.stopPropagation();
-      const n = target.closest('[data-node]'),
-        edge = target.closest('[data-edge]'),
-        op = target.closest('[data-op]'),
-        key = target.closest('[data-key]'),
-        keyframe = target.closest('.key');
-      let items;
-      if (target.closest('dialog')) items = [['close', 'Cerrar', 'down']];
-      else if (n) {
-        const id = n.dataset.node;
-        const multi = session.graphSel.size > 1 && session.graphSel.has(id);
-        if (!multi) selectNode(id);
-        else session.selected = id;
-        const opIdx = idx(sel());
-        items = [
-          ['display:' + id, 'Ver salida', 'eye'],
-          ['nodeInfo:' + id, 'Valores en vivo', 'info'],
-          ['bypass:' + id, 'Omitir', 'loop'],
-          ['lock:' + id, 'Congelar', 'pause'],
-          ...(multi
-            ? [
-                ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
-                ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
-              ]
-            : []),
-          ['presets', 'Presets del nodo', 'lib'],
-          ['lab:' + opIdx, 'Tutorial interactivo', 'help'],
-          ['doc:' + opIdx, 'Ver documentación', 'book'],
-          ['copy', 'Duplicar', 'copy'],
-          ['delete', 'Eliminar', 'trash'],
-        ];
-      } else if (edge)
-        items = [['disconnect:' + edge.dataset.edge, 'Desconectar', 'cross']];
-      else if (op)
-        items = [
-          ops[+op.dataset.op],
-          ['doc:' + op.dataset.op, 'Consultar operador', 'book'],
-        ];
-      else if (key)
-        items = [
-          [
-            'paramActions:' + key.dataset.key,
-            'Acciones del parámetro',
-            'settings',
-          ],
-          ['key:' + key.dataset.key, 'Insertar clave', 'plus'],
-          ['mapParam:' + key.dataset.key, 'Mapear señal', 'mapping'],
-        ];
-      else if (keyframe)
-        items = [
-          [keyframe.dataset.act, 'Editar clave', 'pen'],
-          [
-            'borrarKey:' + keyframe.dataset.act.split(':').slice(1).join(':'),
-            'Eliminar clave',
-            'trash',
-          ],
-        ];
-      else if (target.closest('#graph'))
-        items = [
-          ['quick', 'Añadir operador', 'plus'],
-          ['autoLayout', 'Ordenar grafo', 'grid'],
-          ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
-          ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
-          ['graphSnap', 'Ajustar a grilla de nodos', 'grid'],
-          ['gfit', 'Encuadrar', 'fit'],
-          ['fullGraph', 'Ampliar grafo', 'nodes'],
-          ['undo', 'Deshacer', 'undo'],
-        ];
-      else if (target.closest('main'))
-        items = [
-          ['fit', 'Encuadrar', 'fit'],
-          ['guide', 'Guías', 'guide'],
-          ['rules', 'Reglas', 'ruler'],
-          ['fullCanvas', 'Pantalla completa', 'screen'],
-          ['export', 'Exportar', 'export'],
-        ];
-      else if (target.closest('footer,#timeline'))
-        items = [
-          ['play', 'Reproducir o pausar', 'play'],
-          ['zero', 'Ir al inicio', 'prev'],
-          ['loop', 'Repetir', 'loop'],
-          ['timeline', 'Ver pistas', 'time'],
-        ];
-      else items = base.slice(0, 8);
-      open(items, e.clientX, e.clientY);
+      // En fondo de grafo o lienzo, el menú contextual se abre en pointerup si NO hubo arrastre (para permitir selección con clic derecho)
+      if (
+        (target.closest('#graph') &&
+          !target.closest('[data-node],[data-edge]')) ||
+        target.closest('main #overlay')
+      ) {
+        return;
+      }
+      openContextFor(target, e.clientX, e.clientY);
     },
     true,
   );
+  function openContextFor(target, x, y) {
+    const n = target.closest('[data-node]'),
+      edge = target.closest('[data-edge]'),
+      op = target.closest('[data-op]'),
+      key = target.closest('[data-key]'),
+      keyframe = target.closest('.key');
+    let items;
+    if (target.closest('dialog')) {
+      const recEl = target.closest('[data-rec]');
+      if (recEl) {
+        const recIdx = +recEl.dataset.recIdx;
+        const isPreset = recEl.dataset.recPreset === '1';
+        const s = ':' + recIdx + ':' + (isPreset ? 1 : 0);
+        items = [
+          ['open' + s, 'Abrir', 'eye'],
+          ['rename' + s, 'Renombrar', 'pen'],
+          ['duplicate' + s, 'Duplicar', 'copy'],
+          ...(isPreset
+            ? [['overwrite' + s, 'Sobrescribir', 'save']]
+            : [
+                ['download' + s, 'Exportar JSON', 'export'],
+                ['slot' + s, 'Asignar escena rápida', 'screen'],
+              ]),
+          ['delRecord' + s, 'Eliminar', 'trash'],
+        ];
+      } else {
+        items = [['close', 'Cerrar', 'down']];
+      }
+    } else if (n) {
+      const id = n.dataset.node;
+      const multi = session.graphSel.size > 1 && session.graphSel.has(id);
+      if (!multi) selectNode(id);
+      else session.selected = id;
+      const opIdx = idx(sel());
+      items = [
+        ['display:' + id, 'Ver salida', 'eye'],
+        ['nodeInfo:' + id, 'Valores en vivo', 'info'],
+        ['bypass:' + id, 'Omitir', 'loop'],
+        ['lock:' + id, 'Congelar', 'pause'],
+        ...(multi
+          ? [
+              ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
+              ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
+            ]
+          : []),
+        ['presets', 'Presets del nodo', 'lib'],
+        ['lab:' + opIdx, 'Tutorial interactivo', 'help'],
+        ['doc:' + opIdx, 'Ver documentación', 'book'],
+        ['copy', 'Duplicar', 'copy'],
+        ['delete', 'Eliminar', 'trash'],
+      ];
+    } else if (edge)
+      items = [['disconnect:' + edge.dataset.edge, 'Desconectar', 'cross']];
+    else if (op)
+      items = [
+        ops[+op.dataset.op],
+        ['doc:' + op.dataset.op, 'Consultar operador', 'book'],
+      ];
+    else if (key)
+      items = [
+        [
+          'paramActions:' + key.dataset.key,
+          'Acciones del parámetro',
+          'settings',
+        ],
+        ['key:' + key.dataset.key, 'Insertar clave', 'plus'],
+        ['mapParam:' + key.dataset.key, 'Mapear señal', 'mapping'],
+      ];
+    else if (keyframe)
+      items = [
+        [keyframe.dataset.act, 'Editar clave', 'pen'],
+        [
+          'borrarKey:' + keyframe.dataset.act.split(':').slice(1).join(':'),
+          'Eliminar clave',
+          'trash',
+        ],
+      ];
+    else if (target.closest('#graph'))
+      items = [
+        ['quick', 'Añadir operador', 'plus'],
+        ['autoLayout', 'Ordenar grafo', 'grid'],
+        ['alignNodes:x', 'Alinear nodos (X)', 'ruler'],
+        ['alignNodes:y', 'Alinear nodos (Y)', 'ruler'],
+        ['graphSnap', 'Ajustar a grilla de nodos', 'grid'],
+        ['gfit', 'Encuadrar', 'fit'],
+        ['fullGraph', 'Ampliar grafo', 'nodes'],
+        ['undo', 'Deshacer', 'undo'],
+      ];
+    else if (target.closest('main'))
+      items = [
+        ['fit', 'Encuadrar', 'fit'],
+        ['grid', 'Grilla de píxeles', 'grid'],
+        ['guide', 'Guías', 'guide'],
+        ['rules', 'Reglas', 'ruler'],
+        ['fullCanvas', 'Pantalla completa', 'fit'],
+        ['export', 'Exportar', 'export'],
+      ];
+    else if (target.closest('footer,#timeline'))
+      items = [
+        ['play', 'Reproducir o pausar', 'play'],
+        ['zero', 'Ir al inicio', 'prev'],
+        ['loop', 'Repetir', 'loop'],
+        ['timeline', 'Ver pistas', 'time'],
+      ];
+    else items = base.slice(0, 8);
+    open(items, x, y);
+  }
+  window.__openContextMenu = openContextFor;
   window.addEventListener('resize', hide);
   return palette;
 }
