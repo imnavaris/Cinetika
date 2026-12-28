@@ -53,7 +53,7 @@ test('cinetikaAPI ejecuta ciclo completo de nodos, conexiones, mapeos y keyframe
 
   const kf = api.setKey(wave.id, 'frecuencia', 1.5, 2.25);
   assert.equal(kf.ok, true);
-  assert.equal(kf.track.keyframes.length, 1);
+  assert.equal(kf.track.keys.length, 1);
 
   const rk = api.removeKey(wave.id, 'frecuencia', 1.5);
   assert.equal(rk.removed, 1);

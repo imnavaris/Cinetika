@@ -1,4 +1,4 @@
-const CACHE = 'cinetika-studio-v11';
+const CACHE = 'cinetika-studio-v12';
 const SHELL = [
   '/',
   '/index.html',
@@ -30,9 +30,14 @@ const SHELL = [
   '/src/components/workspace.js',
   '/src/editor/actions.js',
   '/src/editor/api.js',
+  '/src/editor/blank.js',
   '/src/editor/canvas-input.js',
   '/src/editor/clipboard.js',
   '/src/editor/delete.js',
+  '/src/editor/demo-catalog.js',
+  '/src/editor/demos/part1.js',
+  '/src/editor/demos/part2.js',
+  '/src/editor/demos/part3.js',
   '/src/editor/diagnostics.js',
   '/src/editor/drop.js',
   '/src/editor/examples.js',

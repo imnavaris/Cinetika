@@ -4,6 +4,7 @@ import {
   node,
   edges,
   make,
+  connect as graphConnect,
   find,
   pistaDe,
   time,
@@ -25,9 +26,14 @@ import { push, changed } from './persistence.js';
 import { validProject, uid, copy } from '../ui/base.js';
 import { clamp } from '../primitivas.js';
 import { ponerClave, leerLink } from '../automatizacion.js';
-import { example, titles, blank } from './examples.js';
+import { blank } from './blank.js';
 import { refresh } from './selection.js';
 import { sheet, render } from '../ui/canvas.js';
+
+function registerExampleProvider(fn) {
+  globalThis.__cinetikaExampleProvider = fn;
+}
+const getExampleProvider = () => globalThis.__cinetikaExampleProvider || null;
 
 /**
  * Normaliza un objeto de entrada de mensaje OSC/externo y lo aplica al
@@ -325,33 +331,25 @@ function createCinetikaAPI() {
       const to = node(toId);
       if (!from || !to)
         return { ok: false, error: 'Origen o destino inválido' };
-      const conns = session.project.graph.connections;
-      const existing = conns.find(
-        (e) => e.toNode === toId && Number(e.toPort) === Number(slot),
-      );
-      if (existing) {
-        existing.fromNode = fromId;
-        existing.delayed = Boolean(delayed);
-      } else {
-        conns.push({
-          id: uid(),
-          fromNode: fromId,
-          fromPort: 0,
-          toNode: toId,
-          toPort: Number(slot) || 0,
-          delayed: Boolean(delayed),
-        });
-      }
-      commit(true);
-      return { ok: true, connections: copy(conns) };
+      const ok = graphConnect(from, to, Number(slot) || 0, Boolean(delayed));
+      commit(ok);
+      return { ok, connections: copy(session.project.graph.connections) };
     },
     disconnect(fromId, toId, slot = null) {
       const before = session.project.graph.connections.length;
+      const to = node(toId);
+      const toInputs = to ? def(to)?.inputs || [] : [];
       session.project.graph.connections =
         session.project.graph.connections.filter((e) => {
           if (e.fromNode !== fromId || e.toNode !== toId) return true;
-          if (slot !== null && Number(e.toPort) !== Number(slot)) return true;
-          return false;
+          if (slot === null) return false;
+          if (e.toPort === slot || String(e.toPort) === String(slot))
+            return false;
+          if (typeof slot === 'number' && slot === 0 && toInputs.length <= 1)
+            return false;
+          const m = String(e.toPort || '').match(/(\d+)$/);
+          if (m && Number(m[1]) === Number(slot)) return false;
+          return true;
         });
       const removed = before - session.project.graph.connections.length;
       commit(removed > 0);
@@ -408,19 +406,13 @@ function createCinetikaAPI() {
           id: uid(),
           nodeId,
           key: param,
-          easing,
+          interp: easing === 'lineal' ? 'Lineal' : 'Suave',
           muted: false,
-          keyframes: [],
+          keys: [],
         };
         session.project.timeline.tracks.push(tr);
       }
-      tr.keyframes = ponerClave(
-        tr.keyframes,
-        Number(seconds),
-        Number(value),
-        duracion(),
-      );
-      if (easing) tr.easing = easing;
+      tr.keys = ponerClave(tr.keys, Number(seconds), Number(value), duracion());
       commit(true);
       return { ok: true, track: copy(tr) };
     },
@@ -428,21 +420,29 @@ function createCinetikaAPI() {
       const tr = pistaDe(nodeId, param);
       if (!tr) return { ok: false, error: 'Pista no encontrada' };
       const t = Number(seconds);
-      const before = tr.keyframes.length;
-      tr.keyframes = tr.keyframes.filter((k) => Math.abs(k.t - t) > 1e-3);
-      commit(tr.keyframes.length !== before);
-      return { ok: true, removed: before - tr.keyframes.length };
+      const before = tr.keys.length;
+      tr.keys = tr.keys.filter((k) => Math.abs(k.t - t) > 1e-3);
+      commit(tr.keys.length !== before);
+      return { ok: true, removed: before - tr.keys.length };
     },
 
     // --- Demos, exportación y diagnóstico ---
     listExamples() {
-      return titles.map((title, index) => ({ index, title }));
+      const prov = getExampleProvider()?.();
+      if (!prov) return [];
+      return prov.titles.map((title, index) => ({
+        index,
+        title,
+        category: prov.categoryOf(index),
+      }));
     },
     loadExample(index) {
+      const prov = getExampleProvider()?.();
+      if (!prov) return { ok: false, error: 'Catálogo no inicializado' };
       const i = Number(index);
-      if (!Number.isInteger(i) || i < 0 || i >= titles.length)
+      if (!Number.isInteger(i) || i < 0 || i >= prov.titles.length)
         return { ok: false, error: `Demo inválido: ${index}` };
-      const p = example(i);
+      const p = prov.build(i);
       try {
         load(p);
       } catch {
@@ -450,7 +450,7 @@ function createCinetikaAPI() {
         session.dirty = true;
       }
       safeRefresh();
-      return { ok: true, index: i, title: titles[i] };
+      return { ok: true, index: i, title: prov.titles[i] };
     },
     renderFrame(seconds = null, mime = 'image/png') {
       if (seconds !== null) this.setTime(seconds);
@@ -537,6 +537,7 @@ function installAgentAPI() {
 export {
   createCinetikaAPI,
   installAgentAPI,
+  registerExampleProvider,
   ingestOSCMessage,
   randomizeParamsForNode,
 };

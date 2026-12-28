@@ -220,7 +220,7 @@ function bindDiagnostics() {
         Object.keys(nodePresets).length === 50 &&
         totalPresets >= 150 &&
         presetCounts.every((n) => n >= 3) &&
-        titles.length >= 104 &&
+        titles.length >= 200 &&
         formulas.every(Boolean) &&
         references.every((r) => r.ok) &&
         operatorChecks.every((r) => r.ok) &&

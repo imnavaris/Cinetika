@@ -181,7 +181,7 @@ test('Todos los 50 operadores tienen al menos 3 presets válidos', () => {
   }
 });
 
-test('examples.js ofrece blankProject y 112 plantillas animadas válidas en 8 categorías; encyclopedia.js cubre 50 operadores', async () => {
+test('examples.js ofrece blankProject y 216 plantillas animadas válidas en 9 categorías; encyclopedia.js cubre 50 operadores', async () => {
   const prevLoc = globalThis.location;
   const prevDoc = globalThis.document;
   const makeMockCtx = (c) => ({
@@ -265,9 +265,10 @@ test('examples.js ofrece blankProject y 112 plantillas animadas válidas en 8 ca
     assert.equal(blank.title, 'Nuevo');
     assert(validProject(blank));
 
-    assert.equal(categories.length, 8);
-    assert.equal(titles.length, 112);
-    assert.equal(new Set(titles).size, 112, 'Hay títulos de demos duplicados');
+    assert.equal(categories.length, 9);
+    assert.equal(titles.length, 216);
+    assert.equal(new Set(titles).size, 216, 'Hay títulos de demos duplicados');
+    const topologySigs = new Set();
     const usedNewTypes = new Set();
     const snapshotState = (p) => {
       const g = session.finalG;
@@ -315,6 +316,16 @@ test('examples.js ofrece blankProject y 112 plantillas animadas válidas en 8 ca
       );
       const p = example(j);
       assert(validProject(p), `ejemplo ${j} inválido`);
+      topologySigs.add(
+        p.graph.nodes
+          .map((n) => n.type)
+          .sort()
+          .join(',') +
+          '|' +
+          p.graph.connections.length +
+          '|' +
+          p.timeline.tracks.length,
+      );
       for (const n of p.graph.nodes) {
         if (types.indexOf(n.type) >= 36) usedNewTypes.add(n.type);
       }
@@ -339,7 +350,18 @@ test('examples.js ofrece blankProject y 112 plantillas animadas válidas en 8 ca
         true,
         `El demo ${j} (${titles[j]}) es estático; todos los demos deben estar animados`,
       );
+      if (session.finalG?.count) {
+        assert(
+          Number.isFinite(session.finalG.x[0]) &&
+            Number.isFinite(session.finalG.y[0]),
+          `El demo ${j} (${titles[j]}) produjo coordenadas NaN/Inf`,
+        );
+      }
     }
+    assert(
+      topologySigs.size >= 140,
+      `Diversidad estructural baja: ${topologySigs.size} firmas únicas para 216 demos`,
+    );
     for (let i = 36; i < 50; i++) {
       assert(usedNewTypes.has(types[i]), `operador ${types[i]} sin plantilla`);
     }
