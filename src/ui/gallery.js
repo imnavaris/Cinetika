@@ -1,7 +1,12 @@
 import { sheet } from './canvas.js';
 import { round, canvas, ctx, floor, $, esc, all } from './base.js';
 import { session } from '../session.js';
-import { example, titles } from '../editor/examples.js';
+import {
+  example,
+  titles,
+  categories,
+  exampleCategory,
+} from '../editor/examples.js';
 import { run } from '../engine/render.js';
 import { find, time } from '../engine/graph.js';
 import { paper, paint } from '../engine/layers.js';
@@ -155,40 +160,48 @@ const norm = (s) =>
     .toLowerCase();
 
 async function gallery() {
+  const byCategory = new Map();
+  for (const cat of categories) byCategory.set(cat, []);
+  for (let j = 0; j < titles.length; j++) {
+    const cat = exampleCategory(j);
+    if (!byCategory.has(cat)) byCategory.set(cat, []);
+    byCategory.get(cat).push(j);
+  }
+
+  const sectionsHtml = [...byCategory.entries()]
+    .map(
+      ([cat, indices]) =>
+        `<details open class="gallery-section" data-cat="${esc(cat)}">` +
+        `<summary class="gallery-summary"><span class="gallery-arrow" aria-hidden="true">▾</span><span class="gallery-cat-title">${esc(cat)}</span><span class="gallery-count" data-count-for="${esc(cat)}">${indices.length}</span></summary>` +
+        `<div class="grid gallery-grid">` +
+        indices
+          .map(
+            (j) =>
+              `<button class="tile lib-item" data-ex="${j}" data-cat="${esc(cat)}" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${esc(titles[j])}"></canvas><span class="cut">${esc(titles[j])}</span></button>`,
+          )
+          .join('') +
+        `</div></details>`,
+    )
+    .join('');
+
   modal(
     'Biblioteca',
     libraryTabs(true) +
-      '<div class="row"><input class="grow" id="galq" placeholder="Buscar composición…" aria-label="Buscar composición"></div>' +
-      '<div class="grid gallery-grid" id="galleryGrid">' +
-      titles
-        .map(
-          (s, j) =>
-            `<button class="tile lib-item" data-ex="${j}" data-act="example:${j}"><canvas id="ex${j}" width="${PREVIEW_W}" height="${PREVIEW_H}" aria-label="${esc(s)}"></canvas><span class="cut">${esc(s)}</span></button>`,
-        )
-        .join('') +
-      '</div><p id="galEmpty" hidden>Sin composiciones que coincidan.</p>',
+      '<div class="row"><input class="grow" id="galq" placeholder="Buscar por título o categoría…" aria-label="Buscar composición"></div>' +
+      `<div id="gallerySections">${sectionsHtml}</div>` +
+      '<p id="galEmpty" hidden>Sin composiciones que coincidan.</p>',
     1080,
   );
-  const qEl = $('#galq');
-  if (qEl) {
-    qEl.oninput = () => {
-      const q = norm(qEl.value);
-      let shown = 0;
-      for (const el of all('#galleryGrid .tile[data-ex]')) {
-        const match = norm(titles[+el.dataset.ex]).includes(q);
-        el.hidden = !match;
-        if (match) shown++;
-      }
-      const emptyEl = $('#galEmpty');
-      if (emptyEl) emptyEl.hidden = shown > 0;
-    };
-  }
+
   let token = ++session.galleryToken;
   let hoveredIdx = -1;
   let activeProj = null;
   let activeCache = null;
   let activeStart = 0;
   let rafId = 0;
+  let rendering = false;
+  const pendingQueue = [];
+  const queuedSet = new Set();
 
   const stopLive = () => {
     if (rafId) cancelAnimationFrame(rafId);
@@ -203,6 +216,78 @@ async function gallery() {
     activeProj = null;
     hoveredIdx = -1;
   };
+
+  const pumpQueue = async () => {
+    if (rendering) return;
+    rendering = true;
+    try {
+      while (
+        pendingQueue.length &&
+        token === session.galleryToken &&
+        dialog.open
+      ) {
+        let j = pendingQueue.shift();
+        queuedSet.delete(j);
+        if (posterCache.has(j)) continue;
+        let tile = $('#ex' + j);
+        if (!tile) continue;
+        let p = renderPoster(j);
+        posterCache.set(j, p);
+        drawPreviewTile(tile, p);
+        await wait(0);
+      }
+    } finally {
+      rendering = false;
+    }
+  };
+
+  const enqueuePoster = (j) => {
+    if (posterCache.has(j) || queuedSet.has(j)) return;
+    queuedSet.add(j);
+    pendingQueue.push(j);
+    pumpQueue();
+  };
+
+  const qEl = $('#galq');
+  if (qEl) {
+    qEl.oninput = () => {
+      const q = norm(qEl.value);
+      let shown = 0;
+      for (const sec of all('#gallerySections .gallery-section')) {
+        const cat = sec.dataset.cat || '';
+        const catMatch = q.length > 0 && norm(cat).includes(q);
+        let secShown = 0;
+        for (const el of sec.querySelectorAll('.tile[data-ex]')) {
+          const j = +el.dataset.ex;
+          const match = !q || catMatch || norm(titles[j]).includes(q);
+          el.hidden = !match;
+          if (match) {
+            secShown++;
+            shown++;
+            if (sec.open) enqueuePoster(j);
+          }
+        }
+        sec.hidden = secShown === 0;
+        if (q && secShown > 0) sec.open = true;
+        const badge = sec.querySelector('.gallery-count');
+        if (badge) badge.textContent = String(secShown);
+      }
+      const emptyEl = $('#galEmpty');
+      if (emptyEl) emptyEl.hidden = shown > 0;
+    };
+  }
+
+  for (const sec of all('#gallerySections .gallery-section')) {
+    const arrow = sec.querySelector('.gallery-arrow');
+    sec.addEventListener('toggle', () => {
+      if (arrow) arrow.textContent = sec.open ? '▾' : '▸';
+      if (sec.open) {
+        for (const el of sec.querySelectorAll('.tile[data-ex]')) {
+          if (!el.hidden) enqueuePoster(+el.dataset.ex);
+        }
+      }
+    });
+  }
 
   const liveTick = (ts) => {
     if (
@@ -262,12 +347,32 @@ async function gallery() {
     document.documentElement.classList.contains('no-motion') ||
     matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Render posters en alta nitidez primero y animar en vivo a velocidad real 1.0x al pasar el cursor
+  const observer =
+    typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(
+          (entries) => {
+            if (token !== session.galleryToken || !dialog.open) {
+              observer.disconnect();
+              return;
+            }
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const j = +entry.target.dataset.ex;
+              enqueuePoster(j);
+              observer.unobserve(entry.target);
+            }
+          },
+          { rootMargin: '240px 0px' },
+        )
+      : null;
+
+  // Hidratar posters cacheados y conectar preview en vivo 1.0x al pasar el cursor
   for (let j = 0; j < titles.length; j++) {
-    let tileBtn = $(`#galleryGrid .tile[data-ex="${j}"]`);
+    let tileBtn = $(`#gallerySections .tile[data-ex="${j}"]`);
     let tile = $('#ex' + j);
     let cached = posterCache.get(j);
-    if (cached) drawPreviewTile(tile, cached);
+    if (cached && tile) drawPreviewTile(tile, cached);
+    else if (observer && tileBtn) observer.observe(tileBtn);
     if (tileBtn && !still) {
       tileBtn.onpointerenter = () => {
         if (token !== session.galleryToken || !dialog.open) return;
@@ -288,13 +393,11 @@ async function gallery() {
     }
   }
 
-  for (let j = 0; j < titles.length && token === session.galleryToken; j++) {
-    if (posterCache.has(j)) continue;
-    if (token !== session.galleryToken || !dialog.open || !$('#ex0')) break;
-    let p = renderPoster(j);
-    posterCache.set(j, p);
-    drawPreviewTile($('#ex' + j), p);
-    await wait(0);
+  // Fallback si el entorno no dispara IntersectionObserver inmediatamente
+  if (!observer) {
+    for (let j = 0; j < titles.length && token === session.galleryToken; j++) {
+      enqueuePoster(j);
+    }
   }
 }
 

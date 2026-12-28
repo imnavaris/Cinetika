@@ -66,8 +66,10 @@ function field(p, t, f) {
             const cellX = (ix + j) * 100 + p.semilla;
             for (let k = -1; k < 2; k++) {
               const hv = cellX + iy + k,
-                dx = fx - j - hash(hv),
-                dyv = fy - k - hash(hv + 999),
+                px = 0.5 + 0.42 * sin(z + hash(hv) * T),
+                py = 0.5 + 0.42 * Math.cos(z * 0.9 + hash(hv + 999) * T),
+                dx = fx - j - px,
+                dyv = fy - k - py,
                 sq = dx * dx + dyv * dyv;
               if (sq < minSq) minSq = sq;
             }

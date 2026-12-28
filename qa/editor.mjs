@@ -886,7 +886,7 @@ async function runQa() {
     assert.equal(diagReport.operators, 50);
     assert.ok(diagReport.presets >= 150);
     assert.ok(diagReport.tutorials >= 100);
-    assert.equal(diagReport.examples, 34);
+    assert.ok(diagReport.examples >= 104);
     assert.deepEqual(
       diagReport.presetFailures,
       [],

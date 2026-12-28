@@ -413,3 +413,32 @@ small,
 [hidden] {
   display: none !important;
 }
+
+/* Custom architectural scrollbars — thin, flat, theme-synced */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg-2) 38%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg-2) 35%, transparent);
+  border-radius: 0;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--mint);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

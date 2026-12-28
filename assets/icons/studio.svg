@@ -109,4 +109,5 @@
   <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol>
   <symbol id="dots" viewBox="0 0 24 24"><path d="M4 4h.1M12 4h.1M20 4h.1M4 12h.1M12 12h.1M20 12h.1M4 20h.1M12 20h.1M20 20h.1"/></symbol>
   <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5"/></symbol>
+  <symbol id="shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
 </svg>

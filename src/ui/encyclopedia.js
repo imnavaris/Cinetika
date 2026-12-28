@@ -104,7 +104,7 @@ const usageTips = [
   'El modo Radial de 6 u 8 segmentos convierte una palabra simple en un emblema cinético.',
   'Bajá dOpacidad a valores negativos para que las copias se desvanezcan en profundidad.',
   'El modo Curl evita que las letras se amontonen y produce corrientes fluidas tipo tinta.',
-  'Activá la herramienta Fuerza (F) y arrastrá el cursor sobre el lienzo para empujar las letras.',
+  'Activá el modo vórtice en el inspector para atraer o arremolinar letras alrededor del foco.',
   'Activá Animar semilla para un efecto stop-motion o glitch tipográfico instantáneo.',
   'Activá Solo contorno y subí Grosor de trazo para tipografía brutalista hueca.',
   'Apretá V, hacé clic en cualquier letra del lienzo y movela, rotala o escribí otro carácter.',
@@ -528,7 +528,7 @@ function doc(i) {
         cachedImg
           ? `<img src="${cachedImg}" alt="Vista previa de ${esc(names[i])}">`
           : `<span class="dim">Generando vista previa…</span>`
-      }<span class="doc-preview-caption">Vista en vivo</span></div>` +
+      }</div>` +
       `</div>` +
       `<h3 class="doc-section-title">Conexiones</h3>` +
       buildPortSection(ins, outs) +
@@ -556,7 +556,7 @@ function doc(i) {
     renderOperatorPreview(i).then((url) => {
       const wrap = $('#docPreviewWrap');
       if (!wrap || !url) return;
-      wrap.innerHTML = `<img src="${url}" alt="Vista previa de ${esc(names[i])}"><span class="doc-preview-caption">Vista en vivo</span>`;
+      wrap.innerHTML = `<img src="${url}" alt="Vista previa de ${esc(names[i])}">`;
     });
   }
 }

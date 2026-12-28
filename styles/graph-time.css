@@ -3,7 +3,7 @@
   overflow: hidden;
   touch-action: none;
   flex: 1;
-  cursor: grab;
+  cursor: default;
   background-color: var(--bg-base);
   background-image: linear-gradient(
       to right,
@@ -97,7 +97,7 @@
   background: var(--bg-panel);
   border: 1px solid var(--border-1);
   border-radius: 0;
-  cursor: grab;
+  cursor: default;
   touch-action: none;
   transition:
     border-color var(--t-fast) var(--ease),

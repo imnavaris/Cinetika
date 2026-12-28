@@ -25,6 +25,7 @@ import {
 import { load, history } from './project.js';
 import { example, layout, blankProject } from './examples.js';
 import { presetsFor } from './presets.js';
+import { randomizeParamsForNode } from './api.js';
 import { setPref } from './preferences.js';
 import { session } from '../session.js';
 import {
@@ -736,6 +737,16 @@ async function act(a, b, c, d) {
         refresh();
         changed();
       } else msg('No se encontró el puerto');
+      break;
+    }
+    case 'randomizeNode': {
+      if (!n) break;
+      push();
+      randomizeParamsForNode(n, Date.now());
+      inspect();
+      graph();
+      changed();
+      msg(`Parámetros aleatorizados · ${def(n).name}`);
       break;
     }
     case 'copy':

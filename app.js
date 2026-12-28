@@ -27,6 +27,7 @@ import { load } from './src/editor/project.js';
 import { bars } from './src/ui/toolbar.js';
 import { fontLoad, tick } from './src/engine/playback.js';
 import { register } from './src/editor/resources.js';
+import { installAgentAPI } from './src/editor/api.js';
 
 bindPersistence();
 
@@ -45,6 +46,8 @@ bindAudio();
 bindShortcuts();
 
 bindDiagnostics();
+
+installAgentAPI();
 
 if (!stage) initWorkspace();
 else applyPreferences();

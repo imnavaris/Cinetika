@@ -34,7 +34,7 @@ function inspect() {
     '#help',
     btn('doc', 'help', 'Documentación', 'docs', 'Documentación ' + ic('right')),
   );
-  let title = `<div class="row pad" style="--c:${color(i)};border-bottom:var(--line)"><span class="badge">${ic(chars ? 'cursor' : symbols[i])}</span><h2 class="grow">${chars ? 'Caracteres (' + session.selection.length + ')' : names[i]}</h2>${btn(chars ? 'deselect' : 'more', chars ? 'right' : 'more', chars ? 'Volver' : 'Opciones del nodo')}</div>`;
+  let title = `<div class="row pad insp-head" style="--c:${color(i)};border-bottom:var(--line)"><span class="badge">${ic(chars ? 'cursor' : symbols[i])}</span><h2 class="grow">${chars ? 'Caracteres (' + session.selection.length + ')' : names[i]}</h2>${chars ? btn('deselect', 'right', 'Volver') : btn('randomizeNode', 'shuffle', 'Aleatorizar parámetros', 'rand-btn')}</div>`;
   if (session.right === 'Datos') {
     html('#inspector', title + '<div id="stats"></div>');
     dataPanel();
@@ -99,13 +99,13 @@ function inspect() {
     body += section('', btn('uploadImage', '', 'Cargar imagen', 'border'));
   let presets = !chars ? presetsFor(n.type) : [],
     presetBar = presets.length
-      ? `<div class="preset-bar" aria-label="Presets del nodo"><span class="preset-bar-label">Presets</span><div class="preset-list">${presets
+      ? `<div class="preset-bar" aria-label="Presets del nodo"><div class="row spread"><span class="preset-bar-label">Presets</span><span class="preset-bar-count">${presets.length}</span></div><div class="preset-list">${presets
           .map((pr, idxP) => {
             const on = Object.entries(pr.params || {}).every(
               ([pk, pv]) =>
                 JSON.stringify(n.params?.[pk]) === JSON.stringify(pv),
             );
-            return `<button class="preset-chip${on ? ' on' : ''}" data-act="applyPreset:${idxP}" aria-pressed="${on}" title="${esc(pr.nota || pr.nombre)}">${esc(pr.nombre)}</button>`;
+            return `<button class="preset-chip${on ? ' on' : ''}" data-act="applyPreset:${idxP}" aria-pressed="${on}" title="${esc(pr.nota || pr.nombre)}"><span class="preset-chip-title">${esc(pr.nombre)}</span>${pr.nota ? `<span class="preset-chip-note">${esc(pr.nota)}</span>` : ''}</button>`;
           })
           .join('')}</div></div>`
       : '';

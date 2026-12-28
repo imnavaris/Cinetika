@@ -181,7 +181,7 @@ test('Todos los 50 operadores tienen al menos 3 presets válidos', () => {
   }
 });
 
-test('examples.js ofrece blankProject y 34 plantillas animadas válidas; encyclopedia.js cubre 50 operadores', async () => {
+test('examples.js ofrece blankProject y 112 plantillas animadas válidas en 8 categorías; encyclopedia.js cubre 50 operadores', async () => {
   const prevLoc = globalThis.location;
   const prevDoc = globalThis.document;
   const makeMockCtx = (c) => ({
@@ -250,9 +250,8 @@ test('examples.js ofrece blankProject y 34 plantillas animadas válidas; encyclo
     },
   };
   try {
-    const { titles, example, blankProject } = await import(
-      '../src/editor/examples.js'
-    );
+    const { titles, categories, exampleCategory, example, blankProject } =
+      await import('../src/editor/examples.js');
     const { descriptions, examplesExpr } = await import(
       '../src/ui/encyclopedia.js'
     );
@@ -266,7 +265,9 @@ test('examples.js ofrece blankProject y 34 plantillas animadas válidas; encyclo
     assert.equal(blank.title, 'Nuevo');
     assert(validProject(blank));
 
-    assert.equal(titles.length, 34);
+    assert.equal(categories.length, 8);
+    assert.equal(titles.length, 112);
+    assert.equal(new Set(titles).size, 112, 'Hay títulos de demos duplicados');
     const usedNewTypes = new Set();
     const snapshotState = (p) => {
       const g = session.finalG;
@@ -307,7 +308,11 @@ test('examples.js ofrece blankProject y 34 plantillas animadas válidas; encyclo
       return gHash + '##' + dynHash;
     };
 
-    for (let j = 0; j < 34; j++) {
+    for (let j = 0; j < titles.length; j++) {
+      assert(
+        categories.includes(exampleCategory(j)),
+        `categoría inválida en demo ${j}`,
+      );
       const p = example(j);
       assert(validProject(p), `ejemplo ${j} inválido`);
       for (const n of p.graph.nodes) {

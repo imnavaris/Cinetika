@@ -5,42 +5,1395 @@ import { cardHeight } from '../components/node.js';
 import { session } from '../session.js';
 import { getPref } from './preferences.js';
 
-const titles = [
-  'Serpiente de tinta',
-  'Marea de renglones',
-  'Toroide en deriva',
-  'Nudo armónico 3:4',
-  'Falla tectónica',
-  'Doble hélice en disputa',
-  'Cardumen de papel',
-  'Péndulo líquido',
-  'Dos bloques en choque',
-  'Llueve sobre la imprenta',
-  'Chispa de taller',
-  'Constelación que respira',
-  'Pulso en cascada',
-  'De estrella a onda',
-  'Prisma de ocho caras',
-  'Afiche de dos tintas',
-  'Vértigo de espiral',
-  'Ruido en la señal',
-  'Astrolabio en órbita',
-  'Salón de espejos',
-  'Mapa de viento',
-  'Tinta con tensión',
-  'Dos mares en fase',
-  'Vuelo entre especies',
-  'Latido de concreto',
-  'Órbita en tres tiempos',
-  'Respiro de puntos',
-  'Reloj que se derrite',
-  'Eco de medianoche',
-  'Sismógrafo de palabras',
-  'Mosaico de ceniza',
-  'Humo en contracorriente',
-  'Lámpara de trama',
-  'Catedral de ecos',
+const categories = [
+  'Cinética',
+  'Geometría',
+  'Editorial',
+  'Grillas y tramas',
+  'Física y partículas',
+  'Pulso y ondas',
+  'Óptica y distorsión',
+  'Experimental',
 ];
+
+const BASE_DEMOS = [
+  ['Cinta en curva', 'Cinética'],
+  ['Grilla en onda', 'Cinética'],
+  ['Toroide', 'Geometría'],
+  ['Nudo armónico', 'Geometría'],
+  ['Falla tectónica', 'Grillas y tramas'],
+  ['Doble hélice', 'Geometría'],
+  ['Pez tipográfico', 'Geometría'],
+  ['Sinusoide vertical', 'Cinética'],
+  ['Bloques en diferencia', 'Experimental'],
+  ['Lluvia tipográfica', 'Física y partículas'],
+  ['Fuente de partículas', 'Física y partículas'],
+  ['Constelación Voronoi', 'Física y partículas'],
+  ['Pulso en cascada', 'Pulso y ondas'],
+  ['Morfología en onda', 'Cinética'],
+  ['Prisma de ocho lados', 'Óptica y distorsión'],
+  ['Afiche duotono', 'Editorial'],
+  ['Túnel espiral', 'Óptica y distorsión'],
+  ['Ruido en la señal', 'Experimental'],
+  ['Anillos en órbita', 'Geometría'],
+  ['Mosaico de espejos', 'Óptica y distorsión'],
+  ['Isolíneas topográficas', 'Grillas y tramas'],
+  ['Trama líquida', 'Óptica y distorsión'],
+  ['Campos en fase', 'Pulso y ondas'],
+  ['Siluetas en transición', 'Geometría'],
+  ['Franjas brutalistas', 'Editorial'],
+  ['Órbita en tres tiempos', 'Experimental'],
+  ['Trama de puntos', 'Grillas y tramas'],
+  ['Regla fluida', 'Óptica y distorsión'],
+  ['Explosión simétrica', 'Física y partículas'],
+  ['Sismógrafo tipográfico', 'Pulso y ondas'],
+  ['Mosaico de líneas', 'Grillas y tramas'],
+  ['Capas en contrafase', 'Editorial'],
+  ['Órbita en duotono', 'Grillas y tramas'],
+  ['Simetría radial', 'Editorial'],
+];
+
+const EXTRA_DEMOS = [
+  // Cinética (10 → total 14)
+  {
+    title: 'Deslizamiento horizontal',
+    cat: 'Cinética',
+    kind: 'wave',
+    texto: 'MOVIMIENTO ',
+    modo: 'matrix',
+    objetivo: 'Posición X',
+    forma: 'Seno',
+    eje: 'row',
+    amp: 95,
+    freq: 0.22,
+    vel: 1.8,
+    filas: 18,
+    cols: 16,
+    size: 28,
+    lead: 54,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+  },
+  {
+    title: 'Escala en cadena',
+    cat: 'Cinética',
+    kind: 'wave',
+    texto: 'RITMO · ',
+    modo: 'text',
+    objetivo: 'Escala',
+    forma: 'Triángulo',
+    eje: 'i',
+    amp: 0.52,
+    freq: 0.28,
+    vel: 2.2,
+    copias: 16,
+    size: 42,
+    font: 'Syne',
+    bg: '#0a0a0d',
+    fg: '#c8ff00',
+  },
+  {
+    title: 'Rotación por columna',
+    cat: 'Cinética',
+    kind: 'wave',
+    texto: 'EJE ',
+    modo: 'matrix',
+    objetivo: 'Rotación',
+    forma: 'Coseno',
+    eje: 'col',
+    amp: 0.9,
+    freq: 0.3,
+    vel: 1.9,
+    filas: 16,
+    cols: 14,
+    size: 34,
+    lead: 62,
+    font: 'Archivo Black',
+    bg: '#f5f5f2',
+    fg: '#001aff',
+  },
+  {
+    title: 'Tracking alterno',
+    cat: 'Cinética',
+    kind: 'wave',
+    texto: 'ESPACIO Y FORMA',
+    modo: 'matrix',
+    objetivo: 'Tracking por fila',
+    forma: 'Seno',
+    eje: 'row',
+    amp: 34,
+    freq: 0.32,
+    vel: 1.6,
+    filas: 26,
+    cols: 24,
+    size: 18,
+    lead: 36,
+    font: 'Space Mono',
+    bg: '#0b0b0d',
+    fg: '#f3f3ee',
+  },
+  {
+    title: 'Relevo diagonal',
+    cat: 'Cinética',
+    kind: 'expr',
+    texto: 'RELEVO ',
+    copias: 24,
+    size: 32,
+    font: 'Archivo Black',
+    x: '110 + 860 * mod(u + t * 0.14, 1)',
+    y: '140 + 1070 * (0.5 + 0.42 * sin(u * TAU * 2 - t * 1.9))',
+    rot: '0.28 * cos(u * TAU * 2 - t * 1.9)',
+    bg: '#ebebe7',
+    fg: '#e01e00',
+    stops: ['#e01e00', '#0b0b0d', '#001aff'],
+  },
+  {
+    title: 'Cinta circular rápida',
+    cat: 'Cinética',
+    kind: 'path',
+    texto: 'GIRO CONTINUO · ',
+    shape: 'Círculo',
+    radio: 380,
+    copias: 20,
+    size: 28,
+    font: 'Bebas Neue',
+    lfoFreq: 0.16,
+    spacing: 1.8,
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    echo: true,
+    echoColor: '#001aff',
+  },
+  {
+    title: 'Bucle en infinito',
+    cat: 'Cinética',
+    kind: 'path',
+    texto: 'INFINITO · ',
+    shape: 'Infinito',
+    radio: 420,
+    copias: 22,
+    size: 26,
+    font: 'Syne',
+    lfoFreq: 0.12,
+    spacing: 1.7,
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+    stops: ['#001aff', '#e01e00'],
+  },
+  {
+    title: 'Péndulo de columnas',
+    cat: 'Cinética',
+    kind: 'expr',
+    texto: 'COLUMNA ',
+    copias: 20,
+    size: 34,
+    font: 'Bebas Neue',
+    x: '140 + 800 * u',
+    y: '675 + 360 * sin(u * TAU + t * 2.1)',
+    scaleY: '1 + 0.55 * abs(cos(u * TAU + t * 2.1))',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+  },
+  {
+    title: 'Pulso de opacidad',
+    cat: 'Cinética',
+    kind: 'wave',
+    texto: 'SEÑAL ',
+    modo: 'matrix',
+    objetivo: 'Opacidad',
+    forma: 'Sierra',
+    eje: 'r',
+    amp: 0.85,
+    freq: 0.24,
+    vel: 2.0,
+    filas: 20,
+    cols: 16,
+    size: 30,
+    lead: 52,
+    font: 'Archivo Black',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+  },
+  {
+    title: 'Deriva vertical',
+    cat: 'Cinética',
+    kind: 'expr',
+    texto: 'DERIVA · ',
+    copias: 18,
+    size: 42,
+    font: 'Archivo Black',
+    x: '540 + 300 * cos(u * TAU * 3 + t * 1.1)',
+    y: 'mod(u * 1350 + t * 180, 1350)',
+    rot: '0.18 * sin(t * 2 + u * 8)',
+    bg: '#0b0b0d',
+    fg: '#c8ff00',
+    echo: true,
+    echoColor: '#001aff',
+  },
+
+  // Geometría (8 → total 14)
+  {
+    title: 'Polígono hexagonal',
+    cat: 'Geometría',
+    kind: 'path',
+    texto: 'HEXÁGONO · ',
+    shape: 'Polígono',
+    lados: 6,
+    radio: 400,
+    copias: 24,
+    size: 24,
+    font: 'Space Mono',
+    lfoFreq: 0.1,
+    spacing: 1.7,
+    bg: '#f5f5f2',
+    fg: '#001aff',
+  },
+  {
+    title: 'Superelipse en rotación',
+    cat: 'Geometría',
+    kind: 'path',
+    texto: 'CURVA LAME · ',
+    shape: 'Superelipse',
+    radio: 410,
+    paramA: 3,
+    paramB: 3,
+    copias: 22,
+    size: 24,
+    font: 'Archivo Black',
+    lfoFreq: 0.11,
+    spacing: 1.9,
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    raster: true,
+    stroke: '#c8ff00',
+  },
+  {
+    title: 'Estrella de cinco puntas',
+    cat: 'Geometría',
+    kind: 'path',
+    texto: 'ESTRELLA · ',
+    shape: 'Estrella',
+    lados: 5,
+    radio: 430,
+    copias: 22,
+    size: 24,
+    font: 'Syne',
+    lfoFreq: 0.13,
+    spacing: 1.8,
+    bg: '#ebebe7',
+    fg: '#e01e00',
+  },
+  {
+    title: 'Nudo de trébol',
+    cat: 'Geometría',
+    kind: 'path',
+    texto: 'TRÉBOL · ',
+    shape: 'Lissajous',
+    paramA: 2,
+    paramB: 3,
+    radio: 420,
+    copias: 24,
+    size: 24,
+    font: 'Archivo',
+    lfoFreq: 0.12,
+    spacing: 1.7,
+    bg: '#0b0b0d',
+    fg: '#c8ff00',
+  },
+  {
+    title: 'Silueta de gato',
+    cat: 'Geometría',
+    kind: 'path',
+    texto: 'FELINO · ',
+    shape: 'Gato',
+    radio: 430,
+    copias: 22,
+    size: 24,
+    font: 'Syne',
+    lfoFreq: 0.11,
+    spacing: 1.8,
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    stops: ['#0b0b0d', '#001aff'],
+  },
+  {
+    title: 'Mariposa vectorial',
+    cat: 'Geometría',
+    kind: 'path',
+    texto: 'MARIPOSA · ',
+    shape: 'Mariposa',
+    radio: 440,
+    copias: 24,
+    size: 22,
+    font: 'Syne',
+    lfoFreq: 0.1,
+    spacing: 1.7,
+    bg: '#f5f5f2',
+    fg: '#6d00ff',
+  },
+  {
+    title: 'Reloj polar',
+    cat: 'Geometría',
+    kind: 'dial',
+    radio: 390,
+    paso: 12,
+    formato: 'numérico',
+    orient: 'radial',
+    size: 30,
+    font: 'Bebas Neue',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    accent: '#c8ff00',
+    lfoFreq: 0.08,
+  },
+  {
+    title: 'Espiral de Arquímedes',
+    cat: 'Geometría',
+    kind: 'spiral',
+    texto: 'ARQUÍMEDES · ',
+    spiral: 'Arquímedes',
+    vueltas: 4.2,
+    r0: 36,
+    r1: 455,
+    copias: 28,
+    size: 24,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#001aff',
+    lfoFreq: 0.11,
+  },
+
+  // Editorial (10 → total 14)
+  {
+    title: 'Titular con eco',
+    cat: 'Editorial',
+    kind: 'wave',
+    texto: 'PRENSA\nVIVA',
+    modo: 'text',
+    objetivo: 'Posición X',
+    forma: 'Seno',
+    eje: 'i',
+    amp: 48,
+    freq: 0.25,
+    vel: 1.5,
+    copias: 1,
+    size: 170,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    echo: true,
+    echoColor: '#e01e00',
+    frame: 'Marco',
+    border: '#0b0b0d',
+  },
+  {
+    title: 'Cartel con arco',
+    cat: 'Editorial',
+    kind: 'stagger',
+    texto: 'EDICIÓN ',
+    patron: 'Hexagonal',
+    cant: 78,
+    radio: 420,
+    size: 42,
+    font: 'Bebas Neue',
+    curva: 'Elástica',
+    orden: 'Centro',
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+    frame: 'Arco',
+    border: '#001aff',
+  },
+  {
+    title: 'Díptico de contraste',
+    cat: 'Editorial',
+    kind: 'blend',
+    textoA: 'LUZ ',
+    textoB: 'SOMBRA ',
+    modo: 'Diferencia',
+    size: 64,
+    filas: 16,
+    cols: 10,
+    lead: 72,
+    font: 'Archivo Black',
+    bg: '#f5f5f2',
+    colorA: '#001aff',
+    colorB: '#e01e00',
+    frame: 'Marco',
+    border: '#0b0b0d',
+  },
+  {
+    title: 'Columna suiza',
+    cat: 'Editorial',
+    kind: 'wave',
+    texto: 'SISTEMA TIPOGRÁFICO · ',
+    modo: 'matrix',
+    objetivo: 'Posición X',
+    forma: 'Coseno',
+    eje: 'row',
+    amp: 40,
+    freq: 0.18,
+    vel: 1.3,
+    filas: 20,
+    cols: 22,
+    size: 22,
+    lead: 54,
+    font: 'IBM Plex Sans Condensed',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    frame: 'Marco',
+    border: '#e01e00',
+  },
+  {
+    title: 'Portada en franjas',
+    cat: 'Editorial',
+    kind: 'blend',
+    textoA: 'FORMA ',
+    textoB: 'RITMO ',
+    modo: 'Exclusión',
+    size: 58,
+    filas: 18,
+    cols: 12,
+    lead: 64,
+    font: 'Archivo Black',
+    bg: '#0a0a0d',
+    colorA: '#c8ff00',
+    colorB: '#f3f3ee',
+    frame: 'Franjas',
+    border: '#c8ff00',
+  },
+  {
+    title: 'Afiche en círculo',
+    cat: 'Editorial',
+    kind: 'path',
+    texto: 'TIPOGRAFÍA EXPERIMENTAL · ',
+    shape: 'Círculo',
+    radio: 340,
+    copias: 16,
+    size: 26,
+    font: 'Syne',
+    lfoFreq: 0.09,
+    spacing: 1.8,
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    frame: 'Círculo',
+    border: '#c8ff00',
+  },
+  {
+    title: 'Márgenes de registro',
+    cat: 'Editorial',
+    kind: 'wave',
+    texto: 'ARCHIVO 01 · ',
+    modo: 'matrix',
+    objetivo: 'Escala',
+    forma: 'Seno',
+    eje: 'row',
+    amp: 0.35,
+    freq: 0.2,
+    vel: 1.6,
+    filas: 16,
+    cols: 14,
+    size: 28,
+    lead: 60,
+    font: 'Space Mono',
+    bg: '#f5f5f2',
+    fg: '#001aff',
+    frame: 'Marco',
+    border: '#001aff',
+  },
+  {
+    title: 'Duotono carmesí',
+    cat: 'Editorial',
+    kind: 'halftone',
+    texto: 'IMPRESIÓN ',
+    modo: 'Duotono',
+    cell: 9,
+    angle: 15,
+    light: '#f5f5f2',
+    dark: '#b8001f',
+    bg: '#0b0b0d',
+    fg: '#f5f5f2',
+    size: 46,
+    filas: 16,
+    cols: 12,
+    lead: 64,
+    font: 'Archivo Black',
+    frame: 'Marco',
+    border: '#b8001f',
+  },
+  {
+    title: 'Bloques editoriales',
+    cat: 'Editorial',
+    kind: 'stagger',
+    texto: 'FOLIO ',
+    patron: 'Filotaxis',
+    cant: 96,
+    radio: 430,
+    size: 32,
+    font: 'Archivo Black',
+    curva: 'Rebote',
+    orden: 'Índice',
+    bg: '#0b0b0d',
+    fg: '#f3f3ee',
+    frame: 'Marco',
+    border: '#f3f3ee',
+  },
+  {
+    title: 'Sello concéntrico',
+    cat: 'Editorial',
+    kind: 'dial',
+    radio: 350,
+    paso: 15,
+    formato: 'alfabético',
+    orient: 'tangente',
+    size: 34,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    accent: '#e01e00',
+    lfoFreq: 0.07,
+    frame: 'Círculo',
+    border: '#0b0b0d',
+  },
+
+  // Grillas y tramas (9 → total 14)
+  {
+    title: 'Trama cruzada densa',
+    cat: 'Grillas y tramas',
+    kind: 'halftone',
+    texto: 'TRAMA ',
+    modo: 'Trama cruzada',
+    cell: 10,
+    angle: 45,
+    light: '#f5f5f2',
+    dark: '#0b0b0d',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    size: 40,
+    filas: 18,
+    cols: 14,
+    lead: 54,
+    font: 'Archivo Black',
+  },
+  {
+    title: 'Líneas inclinadas',
+    cat: 'Grillas y tramas',
+    kind: 'halftone',
+    texto: 'LÍNEA ',
+    modo: 'Líneas',
+    cell: 11,
+    angle: 30,
+    light: '#0a0a0d',
+    dark: '#c8ff00',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    size: 44,
+    filas: 16,
+    cols: 12,
+    lead: 58,
+    font: 'Bebas Neue',
+  },
+  {
+    title: 'Puntos cobalto',
+    cat: 'Grillas y tramas',
+    kind: 'halftone',
+    texto: 'PUNTO ',
+    modo: 'Puntos',
+    cell: 12,
+    angle: 20,
+    light: '#ebebe7',
+    dark: '#001aff',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    size: 44,
+    filas: 16,
+    cols: 12,
+    lead: 58,
+    font: 'Archivo Black',
+  },
+  {
+    title: 'Grilla con umbral',
+    cat: 'Grillas y tramas',
+    kind: 'mask',
+    texto: 'SÍ / NO ',
+    algo: 'Simplex',
+    escala: 2.8,
+    vel: 0.45,
+    granularidad: 'Palabra',
+    umbral: 0.48,
+    size: 28,
+    lead: 36,
+    font: 'Archivo Black',
+    bg: '#0a0a0d',
+    fg: '#c8ff00',
+  },
+  {
+    title: 'Bandas celulares',
+    cat: 'Grillas y tramas',
+    kind: 'mask',
+    texto: 'CELDA ',
+    algo: 'Voronoi',
+    escala: 3.6,
+    vel: 0.5,
+    granularidad: 'Carácter',
+    umbral: 0.48,
+    lfoUmbral: true,
+    size: 26,
+    lead: 34,
+    font: 'Space Mono',
+    bg: '#f5f5f2',
+    fg: '#001aff',
+  },
+  {
+    title: 'Anillos de densidad',
+    cat: 'Grillas y tramas',
+    kind: 'mask',
+    texto: 'DENSIDAD ',
+    algo: 'Anillos',
+    escala: 3.8,
+    vel: 0.6,
+    granularidad: 'Palabra',
+    umbral: 0.46,
+    size: 24,
+    lead: 34,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+  },
+  {
+    title: 'Isolíneas FBM',
+    cat: 'Grillas y tramas',
+    kind: 'contour',
+    texto: 'COTA · ',
+    algo: 'FBM',
+    niveles: 6,
+    escala: 2.3,
+    vel: 0.42,
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    stops: ['#001aff', '#c8ff00', '#f3f3ee'],
+  },
+  {
+    title: 'Contornos radiales',
+    cat: 'Grillas y tramas',
+    kind: 'contour',
+    texto: 'RELIEVE · ',
+    algo: 'Anillos',
+    niveles: 5,
+    escala: 2.8,
+    vel: 0.5,
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+    stops: ['#0b0b0d', '#e01e00', '#001aff'],
+  },
+  {
+    title: 'Mosaico regular',
+    cat: 'Grillas y tramas',
+    kind: 'kaleido',
+    texto: 'MOD ',
+    tileMode: 'Mosaico',
+    rx: 3,
+    ry: 3,
+    sectores: 4,
+    size: 44,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+  },
+
+  // Física y partículas (10 → total 14)
+  {
+    title: 'Rebote lateral',
+    cat: 'Física y partículas',
+    kind: 'physics',
+    texto: 'IMPACTO ',
+    filas: 7,
+    cols: 12,
+    lead: 118,
+    size: 42,
+    font: 'Archivo Black',
+    gx: 140,
+    gy: 90,
+    wind: 45,
+    turb: 32,
+    spring: 32,
+    collide: true,
+    bg: '#ebebe7',
+    fg: '#001aff',
+  },
+  {
+    title: 'Resorte en calma',
+    cat: 'Física y partículas',
+    kind: 'physics',
+    texto: 'ELÁSTICO ',
+    filas: 8,
+    cols: 14,
+    lead: 108,
+    size: 38,
+    font: 'Syne',
+    gx: 0,
+    gy: 60,
+    wind: -25,
+    turb: 40,
+    spring: 54,
+    collide: true,
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+  },
+  {
+    title: 'Viento cruzado',
+    cat: 'Física y partículas',
+    kind: 'physics',
+    texto: 'VIENTO ',
+    filas: 8,
+    cols: 14,
+    lead: 108,
+    size: 38,
+    font: 'Bebas Neue',
+    gx: 60,
+    gy: 120,
+    wind: 95,
+    turb: 55,
+    spring: 28,
+    collide: false,
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+  },
+  {
+    title: 'Tormenta de lluvia',
+    cat: 'Física y partículas',
+    kind: 'particles',
+    texto: 'GOTA ',
+    patron: 'Lluvia',
+    cant: 90,
+    vel: 240,
+    grav: 190,
+    disp: 26,
+    vida: 3.0,
+    size: 28,
+    font: 'Space Mono',
+    bg: '#0a0a0d',
+    fg: '#60e4cc',
+    echo: true,
+    echoColor: '#001aff',
+  },
+  {
+    title: 'Órbita de chispas',
+    cat: 'Física y partículas',
+    kind: 'particles',
+    texto: 'ÓRBITA ',
+    patron: 'Órbita',
+    cant: 96,
+    vel: 190,
+    grav: 0,
+    disp: 50,
+    vida: 4.0,
+    size: 30,
+    font: 'Archivo Black',
+    bg: '#0b0b0d',
+    fg: '#c8ff00',
+    echo: true,
+    echoColor: '#d9006c',
+  },
+  {
+    title: 'Estallido central',
+    cat: 'Física y partículas',
+    kind: 'particles',
+    texto: 'PULSO ',
+    patron: 'Explosión',
+    cant: 84,
+    vel: 250,
+    grav: 60,
+    disp: 360,
+    vida: 2.6,
+    size: 28,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#e01e00',
+  },
+  {
+    title: 'Fuente en vórtice',
+    cat: 'Física y partículas',
+    kind: 'particles',
+    texto: 'REMOLINO ',
+    patron: 'Fuente',
+    cant: 80,
+    vel: 220,
+    grav: 80,
+    disp: 65,
+    vida: 3.2,
+    size: 24,
+    font: 'Syne',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    attractor: 'Vórtice',
+  },
+  {
+    title: 'Filotaxis en lente',
+    cat: 'Física y partículas',
+    kind: 'voronoi',
+    texto: 'SEMILLA ',
+    patron: 'Filotaxis',
+    cant: 130,
+    radio: 430,
+    size: 24,
+    font: 'Archivo',
+    attr: 'Lente',
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+  },
+  {
+    title: 'Hexágonos repelidos',
+    cat: 'Física y partículas',
+    kind: 'voronoi',
+    texto: 'REPULSIÓN ',
+    patron: 'Hexagonal',
+    cant: 100,
+    radio: 430,
+    size: 26,
+    font: 'Bebas Neue',
+    attr: 'Repeler',
+    bg: '#0b0b0d',
+    fg: '#c8ff00',
+  },
+  {
+    title: 'Muestreo Halton',
+    cat: 'Física y partículas',
+    kind: 'voronoi',
+    texto: 'CAMPO ',
+    patron: 'Halton',
+    cant: 120,
+    radio: 420,
+    size: 26,
+    font: 'Space Mono',
+    attr: 'Atraer',
+    bg: '#ebebe7',
+    fg: '#001aff',
+  },
+
+  // Pulso y ondas (11 → total 14)
+  {
+    title: 'Seno armónico',
+    cat: 'Pulso y ondas',
+    kind: 'wave',
+    texto: 'SENO · ',
+    modo: 'matrix',
+    objetivo: 'Posición Y',
+    forma: 'Seno',
+    eje: 'col',
+    amp: 52,
+    freq: 0.34,
+    vel: 2.1,
+    filas: 18,
+    cols: 18,
+    size: 24,
+    lead: 52,
+    font: 'Archivo Black',
+    bg: '#f5f5f2',
+    fg: '#001aff',
+  },
+  {
+    title: 'Onda cuadrada',
+    cat: 'Pulso y ondas',
+    kind: 'wave',
+    texto: 'PULSO ',
+    modo: 'matrix',
+    objetivo: 'Posición Y',
+    forma: 'Cuadrada',
+    eje: 'col',
+    amp: 46,
+    freq: 0.44,
+    vel: 4.6,
+    filas: 18,
+    cols: 16,
+    size: 24,
+    lead: 56,
+    font: 'Space Mono',
+    bg: '#0a0a0d',
+    fg: '#c8ff00',
+  },
+  {
+    title: 'Diente de sierra',
+    cat: 'Pulso y ondas',
+    kind: 'wave',
+    texto: 'SIERRA ',
+    modo: 'matrix',
+    objetivo: 'Posición X',
+    forma: 'Sierra',
+    eje: 'row',
+    amp: 78,
+    freq: 0.32,
+    vel: 2.4,
+    filas: 18,
+    cols: 16,
+    size: 24,
+    lead: 56,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#e01e00',
+  },
+  {
+    title: 'Interferencia doble',
+    cat: 'Pulso y ondas',
+    kind: 'field',
+    texto: 'INTERFERENCIA ',
+    algoA: 'Ondas seno',
+    algoB: 'Ondas seno',
+    op: 'ADD',
+    modoVec: 'Gradiente',
+    fx: 72,
+    fy: 72,
+    size: 22,
+    lead: 36,
+    font: 'Archivo Black',
+    bg: '#0b0b0d',
+    fg: '#f3f3ee',
+    stops: ['#001aff', '#60e4cc', '#f3f3ee'],
+  },
+  {
+    title: 'Anillos en suma',
+    cat: 'Pulso y ondas',
+    kind: 'field',
+    texto: 'ONDA ',
+    algoA: 'Anillos',
+    algoB: 'Simplex',
+    op: 'MULTIPLY',
+    modoVec: 'Escalar',
+    fx: 68,
+    fy: 68,
+    size: 26,
+    lead: 38,
+    font: 'Syne',
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+    stops: ['#0b0b0d', '#001aff'],
+  },
+  {
+    title: 'Cascada inversa',
+    cat: 'Pulso y ondas',
+    kind: 'stagger',
+    texto: 'RETORNO ',
+    patron: 'Hexagonal',
+    cant: 92,
+    radio: 430,
+    size: 32,
+    font: 'Archivo Black',
+    curva: 'Desacelerar',
+    orden: 'Inverso',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+  },
+  {
+    title: 'Cascada aleatoria',
+    cat: 'Pulso y ondas',
+    kind: 'stagger',
+    texto: 'AZAR ',
+    patron: 'Filotaxis',
+    cant: 108,
+    radio: 440,
+    size: 28,
+    font: 'Space Mono',
+    curva: 'Rebote',
+    orden: 'Aleatorio',
+    bg: '#ebebe7',
+    fg: '#001aff',
+  },
+  {
+    title: 'Pulso por palabra',
+    cat: 'Pulso y ondas',
+    kind: 'stagger',
+    texto: 'TIEMPO COMPÁS ',
+    patron: 'Halton',
+    cant: 88,
+    radio: 420,
+    size: 30,
+    font: 'Bebas Neue',
+    curva: 'Suave',
+    orden: 'Palabra',
+    bg: '#f5f5f2',
+    fg: '#e01e00',
+  },
+  {
+    title: 'Gradiente en fase',
+    cat: 'Pulso y ondas',
+    kind: 'field',
+    texto: 'FASE ',
+    algoA: 'Ondas seno',
+    algoB: 'Anillos',
+    op: 'LERP',
+    modoVec: 'Curl',
+    fx: 80,
+    fy: 60,
+    size: 24,
+    lead: 36,
+    font: 'Archivo Black',
+    bg: '#0a0a0d',
+    fg: '#c8ff00',
+    stops: ['#c8ff00', '#001aff', '#e01e00'],
+  },
+  {
+    title: 'Marea de ruido suave',
+    cat: 'Pulso y ondas',
+    kind: 'wave',
+    texto: 'MAREA ',
+    modo: 'matrix',
+    objetivo: 'Posición Y',
+    forma: 'Ruido suave',
+    eje: 'col',
+    amp: 60,
+    freq: 0.2,
+    vel: 1.5,
+    filas: 20,
+    cols: 16,
+    size: 24,
+    lead: 50,
+    font: 'Syne',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+  },
+  {
+    title: 'Expansión radial',
+    cat: 'Pulso y ondas',
+    kind: 'wave',
+    texto: 'RADIAL ',
+    modo: 'matrix',
+    objetivo: 'Escala',
+    forma: 'Coseno',
+    eje: 'r',
+    amp: 0.55,
+    freq: 0.3,
+    vel: 2.2,
+    filas: 18,
+    cols: 16,
+    size: 26,
+    lead: 52,
+    font: 'Archivo Black',
+    bg: '#0b0b0d',
+    fg: '#60e4cc',
+  },
+
+  // Óptica y distorsión (9 → total 14)
+  {
+    title: 'Caleidoscopio séxtuple',
+    cat: 'Óptica y distorsión',
+    kind: 'kaleido',
+    texto: 'ÓPTICA · ',
+    sectores: 6,
+    torsion: 35,
+    tileMode: 'Espejo XY',
+    rx: 2,
+    ry: 2,
+    size: 38,
+    font: 'Syne',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+  },
+  {
+    title: 'Caleidoscopio doce',
+    cat: 'Óptica y distorsión',
+    kind: 'kaleido',
+    texto: 'PRISMA ',
+    sectores: 12,
+    torsion: 50,
+    tileMode: 'Caleidoscopio',
+    rx: 2,
+    ry: 2,
+    size: 32,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#001aff',
+  },
+  {
+    title: 'Espejo vertical',
+    cat: 'Óptica y distorsión',
+    kind: 'kaleido',
+    texto: 'REFLEJO ',
+    sectores: 4,
+    torsion: 18,
+    tileMode: 'Bandas',
+    rx: 3,
+    ry: 2,
+    size: 42,
+    font: 'Bebas Neue',
+    bg: '#0b0b0d',
+    fg: '#c8ff00',
+  },
+  {
+    title: 'Espiral logarítmica',
+    cat: 'Óptica y distorsión',
+    kind: 'spiral',
+    texto: 'LOGARITMO · ',
+    spiral: 'Logarítmica',
+    vueltas: 5.0,
+    r0: 28,
+    r1: 465,
+    copias: 30,
+    size: 22,
+    font: 'Space Mono',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    lfoFreq: 0.14,
+    echo: true,
+    echoColor: '#d9006c',
+  },
+  {
+    title: 'Espiral doble S',
+    cat: 'Óptica y distorsión',
+    kind: 'spiral',
+    texto: 'CURVA S · ',
+    spiral: 'Doble S',
+    vueltas: 3.5,
+    r0: 36,
+    r1: 440,
+    copias: 24,
+    size: 24,
+    font: 'Archivo Black',
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+    lfoFreq: 0.13,
+  },
+  {
+    title: 'Cadena de volutas',
+    cat: 'Óptica y distorsión',
+    kind: 'spiral',
+    texto: 'VOLUTA · ',
+    spiral: 'Cadena de volutas',
+    vueltas: 3.0,
+    r0: 40,
+    r1: 420,
+    copias: 26,
+    size: 22,
+    font: 'Syne',
+    bg: '#ebebe7',
+    fg: '#e01e00',
+    lfoFreq: 0.12,
+  },
+  {
+    title: 'Distorsión Curl',
+    cat: 'Óptica y distorsión',
+    kind: 'field',
+    texto: 'CURL ',
+    algoA: 'Simplex',
+    algoB: 'FBM',
+    op: 'LERP',
+    modoVec: 'Curl',
+    fx: 95,
+    fy: 95,
+    size: 26,
+    lead: 40,
+    font: 'Archivo Black',
+    bg: '#0a0a0d',
+    fg: '#60e4cc',
+    stops: ['#60e4cc', '#001aff'],
+  },
+  {
+    title: 'Lente gravitatoria',
+    cat: 'Óptica y distorsión',
+    kind: 'voronoi',
+    texto: 'LENTE ',
+    patron: 'Hexagonal',
+    cant: 112,
+    radio: 440,
+    size: 28,
+    font: 'Archivo Black',
+    attr: 'Lente',
+    bg: '#0b0b0d',
+    fg: '#f3f3ee',
+  },
+  {
+    title: 'Deformación en cruz',
+    cat: 'Óptica y distorsión',
+    kind: 'morph',
+    shapeA: 'Estrella',
+    shapeB: 'Polígono',
+    texto: 'TORSIÓN · ',
+    size: 24,
+    font: 'Archivo Black',
+    bg: '#f5f5f2',
+    fg: '#0b0b0d',
+    stroke: '#e01e00',
+  },
+
+  // Experimental (11 → total 14)
+  {
+    title: 'Cifrado César',
+    cat: 'Experimental',
+    kind: 'mutate',
+    texto: 'MENSAJE CODIFICADO ',
+    op: 'Desplazamiento César',
+    filas: 18,
+    cols: 20,
+    size: 28,
+    lead: 52,
+    font: 'Space Mono',
+    bg: '#0a0a0d',
+    fg: '#c8ff00',
+    postfx: 'bayer',
+  },
+  {
+    title: 'Permutación semilla',
+    cat: 'Experimental',
+    kind: 'mutate',
+    texto: 'ORDEN Y AZAR ',
+    op: 'Permutación por semilla',
+    filas: 16,
+    cols: 16,
+    size: 32,
+    lead: 58,
+    font: 'Archivo Black',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    scatter: true,
+  },
+  {
+    title: 'Revelado progresivo',
+    cat: 'Experimental',
+    kind: 'mutate',
+    texto: 'REVELADO EN CURSO ',
+    op: 'Revelado progresivo',
+    filas: 18,
+    cols: 18,
+    size: 28,
+    lead: 52,
+    font: 'IBM Plex Sans Condensed',
+    bg: '#0b0b0d',
+    fg: '#f3f3ee',
+    postfx: 'glow',
+  },
+  {
+    title: 'Sustitución puntual',
+    cat: 'Experimental',
+    kind: 'mutate',
+    texto: 'CARÁCTER OCULTO ',
+    op: 'Sustitución condicional',
+    filas: 16,
+    cols: 16,
+    size: 32,
+    lead: 58,
+    font: 'Syne',
+    bg: '#f5f5f2',
+    fg: '#001aff',
+    scatter: true,
+  },
+  {
+    title: 'Inversión de orden',
+    cat: 'Experimental',
+    kind: 'mutate',
+    texto: 'ESPEJO LEXICO ',
+    op: 'Inversión de orden',
+    filas: 18,
+    cols: 16,
+    size: 30,
+    lead: 54,
+    font: 'Bebas Neue',
+    bg: '#0a0a0d',
+    fg: '#e01e00',
+  },
+  {
+    title: 'Mezcla por exclusión',
+    cat: 'Experimental',
+    kind: 'blend',
+    textoA: 'ALFA ',
+    textoB: 'BETA ',
+    modo: 'Exclusión',
+    size: 62,
+    filas: 16,
+    cols: 10,
+    lead: 70,
+    font: 'Archivo Black',
+    bg: '#0b0b0d',
+    colorA: '#001aff',
+    colorB: '#c8ff00',
+    feedback: true,
+  },
+  {
+    title: 'Mezcla XOR',
+    cat: 'Experimental',
+    kind: 'blend',
+    textoA: 'BINARIO ',
+    textoB: 'VECTOR ',
+    modo: 'XOR',
+    size: 54,
+    filas: 16,
+    cols: 12,
+    lead: 68,
+    font: 'Archivo Black',
+    bg: '#f5f5f2',
+    colorA: '#0b0b0d',
+    colorB: '#e01e00',
+    feedback: true,
+  },
+  {
+    title: 'Interferencia paramétrica',
+    cat: 'Experimental',
+    kind: 'expr',
+    texto: 'VECTOR ',
+    copias: 30,
+    size: 28,
+    font: 'Space Mono',
+    x: '540 + 380 * sin(u * TAU * 3 + t * 1.2) * cos(u * TAU * 2 - t * 0.7)',
+    y: '675 + 420 * cos(u * TAU * 4 + t * 0.9)',
+    rot: 'u * TAU + t',
+    bg: '#0a0a0d',
+    fg: '#60e4cc',
+    stops: ['#60e4cc', '#d9006c', '#c8ff00'],
+    feedback: true,
+  },
+  {
+    title: 'Morfología ave a pez',
+    cat: 'Experimental',
+    kind: 'morph',
+    shapeA: 'Ave',
+    shapeB: 'Pez',
+    texto: 'TRANSICIÓN · ',
+    size: 22,
+    font: 'Syne',
+    bg: '#ebebe7',
+    fg: '#0b0b0d',
+    stroke: '#001aff',
+  },
+  {
+    title: 'Morfología gato a infinito',
+    cat: 'Experimental',
+    kind: 'morph',
+    shapeA: 'Gato',
+    shapeB: 'Infinito',
+    texto: 'CAMBIO · ',
+    size: 22,
+    font: 'Archivo',
+    bg: '#0a0a0d',
+    fg: '#f3f3ee',
+    stroke: '#c8ff00',
+  },
+  {
+    title: 'Cruce en espiral',
+    cat: 'Experimental',
+    kind: 'expr',
+    texto: 'CRUCE ',
+    copias: 24,
+    size: 32,
+    font: 'Archivo Black',
+    x: '540 + 340 * cos(u * TAU * 5 + t * 1.3)',
+    y: '675 + 340 * sin(u * TAU * 5 + t * 1.3)',
+    sizeExpr: '18 + 26 * (0.5 + 0.5 * sin(u * TAU * 4 - t * 2.1))',
+    bg: '#0b0b0d',
+    fg: '#f3f3ee',
+    stops: ['#001aff', '#c8ff00'],
+    echo: true,
+    echoColor: '#001aff',
+  },
+];
+
+const demoMeta = [
+  ...BASE_DEMOS.map(([title, category]) => ({ title, category })),
+  ...EXTRA_DEMOS.map((d) => ({ title: d.title, category: d.cat })),
+];
+
+const titles = demoMeta.map((d) => d.title);
+
+function exampleCategory(j) {
+  return demoMeta[j]?.category || categories[0];
+}
 
 function blank(title) {
   return {
@@ -129,23 +1482,42 @@ function example(j) {
     }
     switch (j) {
       case 0: {
-        // Cinta viva en curva Bézier (animada + entrega glifos reales)
+        // Cinta viva en curva Bézier serpentina (legible y fluida)
         let lfo = make(27, {
           forma: 'Sierra',
           modoFrecuencia: 'Hz',
-          frecuencia: 0.14,
-          amplitud: 50,
-          offset: 50,
+          frecuencia: 0.12,
+          amplitud: 100,
+          offset: 0,
+        });
+        let curve = make(6, {
+          puntosControl: [
+            [0.08, 0.14],
+            [0.86, 0.24],
+            [0.14, 0.42],
+            [0.88, 0.6],
+            [0.16, 0.78],
+            [0.84, 0.88],
+          ],
+          rama: [],
+          cerrada: false,
+          suavizado: 0.92,
+          tensión: 0.45,
+          subdivisiones: 1024,
         });
         let onPath = path(
-          txt('BRUTALISMO · CINETIKA · ', 38, {
+          txt('CINETIKA · ', 42, {
             fuente: 'Archivo Black',
-            copias: 18,
+            copias: 6,
             color: '#001aff',
             mayúsculas: true,
           }),
-          make(6, { suavizado: 0.88, subdivisiones: 1024 }),
-          { espaciado: 1.6, compensarCurvatura: 0.72, bucle: true },
+          curve,
+          {
+            espaciado: 3.4,
+            compensarCurvatura: 0.65,
+            bucle: true,
+          },
         );
         onPath.links = {
           inicioPorc: {
@@ -161,9 +1533,9 @@ function example(j) {
           {
             objetivo: 'Escala',
             forma: 'Seno',
-            amplitud: 0.28,
-            frecuencia: 0.22,
-            velocidad: 2.1,
+            amplitud: 0.18,
+            frecuencia: 0.18,
+            velocidad: 1.8,
             variableEje: 'i',
           },
           [onPath],
@@ -220,20 +1592,50 @@ function example(j) {
         );
         q = { colorFondo: '#ebebe7' };
         break;
-      case 3:
-        // Curva de Lissajous armónica (3:4)
+      case 3: {
+        // Nudo armónico Lissajous (3:4) con recorrido continuo y pulso suave
+        let lfo = make(27, {
+          forma: 'Sierra',
+          modoFrecuencia: 'Hz',
+          frecuencia: 0.09,
+          amplitud: 100,
+          offset: 0,
+        });
+        let onLiss = path(
+          txt('ARMÓNICO · ', 24, {
+            copias: 28,
+            color: '#0b0b0d',
+            fuente: 'Archivo Black',
+          }),
+          make(5, {
+            primitiva: 'Lissajous',
+            radio: 430,
+            paramA: 3,
+            paramB: 4,
+            resolución: 512,
+          }),
+          { espaciado: 2.2, compensarCurvatura: 0.65, bucle: true },
+        );
+        onLiss.links = {
+          inicioPorc: {
+            source: lfo.id,
+            amount: 1,
+            offset: 0,
+            mode: 'set',
+            enabled: true,
+          },
+        };
         a = make(
           26,
-          { scaleY: '1+0.45*sin(u*TAU*8+t*2)', rot: 'rot+0.2*sin(t+u*TAU)' },
-          [
-            path(
-              txt('LISSAJOUS · ', 22, { color: '#0b0b0d', fuente: 'Syne' }),
-              make(5, { primitiva: 'Lissajous', radio: 460 }),
-            ),
-          ],
+          {
+            scaleY: '1 + 0.28 * sin(u * TAU * 6 + t * 2.2)',
+            rot: 'rot + 0.14 * sin(t * 1.4 + u * TAU)',
+          },
+          [onLiss],
         );
         q = { colorFondo: '#f5f5f2' };
         break;
+      }
       case 4:
         // Grietas tectónicas en vivo (mantiene benchmark rápido en índice 4)
         a = make(
@@ -349,17 +1751,29 @@ function example(j) {
         q = { colorFondo: '#f5f5f2', textura: 'Papel prensa' };
         break;
       case 9:
-        // Gravedad, choques y retorno elástico
+        // Lluvia tipográfica ordenada: gravedad suave, colisión limpia y retorno elástico
         a = make(
           17,
-          { colisiónGlifos: true, rigidezResortes: 52, turbulencia: 60 },
+          {
+            gravedadY: 160,
+            viento: 18,
+            turbulencia: 24,
+            amortiguación: 0.94,
+            colisiónGlifos: true,
+            rigidezResortes: 36,
+            retornoOrigen: 28,
+            restitución: 0.45,
+            límitesLienzo: 'rebote',
+          },
           [
             make(1, {
-              texto: 'GRAVEDAD Y RETORNO',
-              filas: 16,
-              interlineado: 62,
-              tamaño: 63,
-              fuente: 'Bebas Neue',
+              texto: 'LLUVIA · ',
+              filas: 8,
+              columnas: 16,
+              interlineado: 112,
+              tamaño: 44,
+              alineación: 'centro',
+              fuente: 'Archivo Black',
               color: '#0b0b0d',
             }),
           ],
@@ -367,7 +1781,7 @@ function example(j) {
         q = { colorFondo: '#ebebe7' };
         break;
       case 10: {
-        // Fuente de partículas con estela
+        // Fuente de partículas limpia y legible con estela acotada
         let lfo = make(27, {
           forma: 'Pulso',
           modoFrecuencia: 'División BPM',
@@ -377,22 +1791,22 @@ function example(j) {
         });
         let noise = make(4, {
           algoritmo: 'Simplex',
-          escalaX: 2.5,
-          escalaY: 2.5,
-          velocidad: 0.35,
+          escalaX: 2.2,
+          escalaY: 2.2,
+          velocidad: 0.32,
         });
         let particles = make(
           36,
           {
-            texto: 'CINETIKA ',
+            texto: 'CHISPA ',
             patrón: 'Fuente',
-            cantidad: 96,
-            velocidad: 260,
-            gravedad: 150,
-            dispersión: 58,
-            vida: 3.2,
+            cantidad: 56,
+            velocidad: 210,
+            gravedad: 120,
+            dispersión: 48,
+            vida: 3.4,
             fuente: 'Archivo Black',
-            tamaño: 26,
+            tamaño: 30,
             color: '#f3f3ee',
           },
           [lfo, noise],
@@ -400,12 +1814,12 @@ function example(j) {
         let echo = make(
           41,
           {
-            copias: 6,
-            pasoPx: 14,
-            ángulo: 110,
+            copias: 4,
+            pasoPx: 12,
+            ángulo: 105,
             escalaPaso: -0.06,
-            opacidadInicio: 0.78,
-            opacidadFin: 0.08,
+            opacidadInicio: 0.72,
+            opacidadFin: 0.12,
             colorFinal: '#c8ff00',
           },
           [particles],
@@ -415,7 +1829,7 @@ function example(j) {
           {
             colorFondo: '#0a0a0d',
             textura: 'Grano fílmico',
-            opacidadTextura: 0.1,
+            opacidadTextura: 0.08,
           },
           [echo],
         );
@@ -564,10 +1978,10 @@ function example(j) {
         break;
       }
       case 13: {
-        // Morfología Lissajous ↔ Estrella
+        // Morfología Lissajous ↔ Estrella con texto legible sobre la curva
         let shapeA = make(5, {
           primitiva: 'Lissajous',
-          radio: 410,
+          radio: 400,
           paramA: 3,
           paramB: 4,
           resolución: 512,
@@ -596,8 +2010,8 @@ function example(j) {
           39,
           {
             modo: 'Onda',
-            amplitud: 32,
-            frecuencia: 0.02,
+            amplitud: 26,
+            frecuencia: 0.018,
             velocidad: 1.8,
           },
           [shapeA, noise],
@@ -620,26 +2034,27 @@ function example(j) {
           {
             colorRelleno: '#111115',
             colorTrazo: '#001aff',
-            grosorTrazo: 6,
+            grosorTrazo: 2,
             rellenar: true,
             suavizadoBorde: 2,
             cerrar: true,
           },
           [morph],
         );
-        let tNode = txt('MORFOLOGÍA VECTORIAL · ', 22, {
-          copias: 16,
-          fuente: 'Archivo',
+        let tNode = txt('ONDA · ', 28, {
+          copias: 24,
+          fuente: 'Archivo Black',
           peso: 700,
           color: '#f3f3ee',
         });
         let onPath = path(tNode, morph, {
-          espaciado: 1.5,
+          espaciado: 2.6,
           alinearTangente: true,
-          compensarCurvatura: 0.7,
+          compensarCurvatura: 0.45,
+          escalaPorCurvatura: 0,
           bucle: true,
         });
-        a = make(22, { modo: 'Pantalla', opacidadB: 1 }, [raster, onPath]);
+        a = make(22, { modo: 'Normal', opacidadB: 1 }, [raster, onPath]);
         q = { colorFondo: '#0a0a0d' };
         break;
       }
@@ -1749,14 +3164,806 @@ function example(j) {
         );
         break;
       }
-      default:
-        a = make(0);
+      default: {
+        let extra = EXTRA_DEMOS[j - BASE_DEMOS.length];
+        if (extra) {
+          ({ node: a, paper: q } = buildExtraDemo(extra, { txt, grid, path }));
+        } else {
+          a = make(0);
+        }
+      }
     }
     finish(a, q);
   } finally {
     session.project = previous;
   }
   return p;
+}
+
+function buildExtraDemo(d, { txt, grid, path }) {
+  let a,
+    q = { colorFondo: d.bg || '#f5f5f2' };
+  const wrapFrame = (node) =>
+    d.frame
+      ? make(
+          49,
+          {
+            forma: d.frame,
+            margen: 54,
+            grosorBorde: 2,
+            colorMarco: d.bg || '#0a0a0d',
+            colorBorde: d.border || d.fg || '#001aff',
+            marcasRegistro: true,
+          },
+          [def(node).outputs.includes('I') ? node : make(31, q, [node])],
+        )
+      : node;
+  const wrapEcho = (node) =>
+    d.echo
+      ? make(
+          41,
+          {
+            copias: 5,
+            pasoPx: 14,
+            ángulo: 115,
+            escalaPaso: -0.05,
+            opacidadInicio: 0.76,
+            opacidadFin: 0.1,
+            colorFinal: d.echoColor || '#001aff',
+          },
+          [node],
+        )
+      : node;
+  const wrapColor = (node) =>
+    d.stops
+      ? make(19, { modo: 'Por índice u', paradas: d.stops }, [node])
+      : node;
+
+  switch (d.kind) {
+    case 'wave': {
+      let src =
+        d.modo === 'text'
+          ? make(0, {
+              texto: d.texto,
+              tamaño: d.size || 42,
+              repetir: (d.copias || 1) > 1,
+              copias: d.copias || 1,
+              fuente: d.font || 'Archivo Black',
+              color: d.fg || '#0b0b0d',
+            })
+          : make(1, {
+              texto: d.texto,
+              filas: d.filas || 18,
+              columnas: d.cols || 16,
+              tamaño: d.size || 24,
+              interlineado: d.lead || 48,
+              alineación: 'centro',
+              fuente: d.font || 'Archivo Black',
+              color: d.fg || '#0b0b0d',
+            });
+      a = wrapFrame(
+        wrapEcho(
+          make(
+            13,
+            {
+              objetivo: d.objetivo || 'Posición Y',
+              forma: d.forma || 'Seno',
+              amplitud: d.amp ?? 42,
+              frecuencia: d.freq ?? 0.25,
+              velocidad: d.vel ?? 1.8,
+              variableEje: d.eje || 'col',
+            },
+            [src],
+          ),
+        ),
+      );
+      break;
+    }
+    case 'path': {
+      let lfo = make(27, {
+        forma: 'Sierra',
+        modoFrecuencia: 'Hz',
+        frecuencia: d.lfoFreq || 0.11,
+        amplitud: 100,
+        offset: 0,
+      });
+      let shape = make(5, {
+        primitiva: d.shape || 'Círculo',
+        radio: d.radio || 400,
+        lados: d.lados || 6,
+        paramA: d.paramA || 3,
+        paramB: d.paramB || 4,
+        resolución: 512,
+      });
+      let onP = path(
+        txt(d.texto, d.size || 24, {
+          copias: d.copias || 22,
+          fuente: d.font || 'Archivo Black',
+          color: d.fg || '#0b0b0d',
+        }),
+        shape,
+        {
+          espaciado: d.spacing ?? 1.8,
+          compensarCurvatura: 0.55,
+          bucle: true,
+        },
+      );
+      onP.links = {
+        inicioPorc: {
+          source: lfo.id,
+          amount: 1,
+          offset: 0,
+          mode: 'set',
+          enabled: true,
+        },
+      };
+      onP = wrapColor(onP);
+      if (d.raster) {
+        let r = make(
+          38,
+          {
+            colorRelleno: '#111115',
+            colorTrazo: d.stroke || '#c8ff00',
+            grosorTrazo: 2,
+            rellenar: true,
+            cerrar: true,
+          },
+          [shape],
+        );
+        a = make(22, { modo: 'Normal', opacidadB: 1 }, [r, onP]);
+      } else {
+        a = wrapFrame(wrapEcho(onP));
+      }
+      break;
+    }
+    case 'spiral': {
+      let lfo = make(27, {
+        forma: 'Sierra',
+        modoFrecuencia: 'Hz',
+        frecuencia: d.lfoFreq || 0.12,
+        amplitud: 100,
+        offset: 0,
+      });
+      let sp = make(7, {
+        tipo: d.spiral || 'Arquímedes',
+        vueltas: d.vueltas || 4,
+        radioInicio: d.r0 || 30,
+        radioFin: d.r1 || 450,
+        sentido: 'horario',
+      });
+      let onS = path(
+        txt(d.texto, d.size || 24, {
+          copias: d.copias || 26,
+          fuente: d.font || 'Archivo Black',
+          color: d.fg || '#0b0b0d',
+        }),
+        sp,
+        { espaciado: 1.6, compensarCurvatura: 0.65, bucle: true },
+      );
+      onS.links = {
+        inicioPorc: {
+          source: lfo.id,
+          amount: 1,
+          offset: 0,
+          mode: 'set',
+          enabled: true,
+        },
+      };
+      a = wrapEcho(wrapColor(onS));
+      break;
+    }
+    case 'dial': {
+      let lfo = make(27, {
+        forma: 'Sierra',
+        modoFrecuencia: 'Hz',
+        frecuencia: d.lfoFreq || 0.08,
+        amplitud: 360,
+        offset: 0,
+      });
+      let dial = make(2, {
+        radio: d.radio || 380,
+        pasoGrados: d.paso || 12,
+        formato: d.formato || 'numérico',
+        orientación: d.orient || 'radial',
+        tamaño: d.size || 30,
+        fuente: d.font || 'Bebas Neue',
+        color: d.fg || '#0b0b0d',
+      });
+      let ringsNode = make(9, {
+        rotaciónGlobal: 0,
+        fuente: d.font || 'Bebas Neue',
+        color: d.accent || '#001aff',
+      });
+      ringsNode.links = {
+        rotaciónGlobal: {
+          source: lfo.id,
+          amount: 1,
+          offset: 0,
+          mode: 'set',
+          enabled: true,
+        },
+      };
+      a = wrapFrame(make(21, {}, [dial, ringsNode]));
+      break;
+    }
+    case 'expr': {
+      let src = txt(d.texto, d.size || 30, {
+        copias: d.copias || 22,
+        fuente: d.font || 'Archivo Black',
+        color: d.fg || '#0b0b0d',
+      });
+      let expr = make(
+        26,
+        {
+          x: d.x || 'x',
+          y: d.y || 'y',
+          rot: d.rot || 'rot',
+          scaleY: d.scaleY || 'scaleY',
+          size: d.sizeExpr || 'size',
+        },
+        [src],
+      );
+      let out = wrapEcho(wrapColor(expr));
+      a = d.feedback
+        ? make(
+            25,
+            {
+              decaimiento: 0.82,
+              zoom: 1.008,
+              rotación: 0.6,
+              modoFusión: 'Pantalla',
+            },
+            [make(31, q, [out])],
+          )
+        : wrapFrame(out);
+      break;
+    }
+    case 'particles': {
+      let lfo = make(27, {
+        forma: 'Pulso',
+        modoFrecuencia: 'División BPM',
+        división: '1',
+        amplitud: 1,
+        offset: 0.25,
+      });
+      let pt = make(
+        36,
+        {
+          texto: d.texto,
+          patrón: d.patron || 'Fuente',
+          cantidad: d.cant || 80,
+          velocidad: d.vel || 220,
+          gravedad: d.grav ?? 100,
+          dispersión: d.disp ?? 50,
+          vida: d.vida || 3.2,
+          fuente: d.font || 'Archivo Black',
+          tamaño: d.size || 28,
+          color: d.fg || '#f3f3ee',
+        },
+        [lfo],
+      );
+      if (d.attractor) {
+        pt = make(
+          43,
+          {
+            modo: d.attractor,
+            radio: 380,
+            fuerza: 0.8,
+            rotarTangente: 44,
+            escalarProximidad: 0.35,
+          },
+          [pt, lfo],
+        );
+      }
+      a = wrapFrame(wrapEcho(pt));
+      break;
+    }
+    case 'voronoi': {
+      let lfo = make(27, {
+        forma: 'Seno',
+        modoFrecuencia: 'Hz',
+        frecuencia: 0.4,
+        amplitud: 0.85,
+        offset: 0.15,
+      });
+      let vor = make(37, {
+        texto: d.texto,
+        patrón: d.patron || 'Filotaxis',
+        cantidad: d.cant || 120,
+        radio: d.radio || 430,
+        fuente: d.font || 'Archivo Black',
+        tamaño: d.size || 26,
+        color: d.fg || '#0b0b0d',
+      });
+      a = make(
+        43,
+        {
+          modo: d.attr || 'Vórtice',
+          radio: 390,
+          fuerza: 0.78,
+          rotarTangente: 36,
+          escalarProximidad: 0.55,
+        },
+        [vor, lfo],
+      );
+      break;
+    }
+    case 'physics': {
+      a = make(
+        17,
+        {
+          gravedadX: d.gx ?? 0,
+          gravedadY: d.gy ?? 140,
+          viento: d.wind ?? 20,
+          turbulencia: d.turb ?? 28,
+          amortiguación: 0.94,
+          rigidezResortes: d.spring ?? 36,
+          retornoOrigen: 26,
+          colisiónGlifos: Boolean(d.collide),
+          restitución: 0.45,
+          límitesLienzo: 'rebote',
+        },
+        [
+          make(1, {
+            texto: d.texto,
+            filas: d.filas || 8,
+            columnas: d.cols || 14,
+            interlineado: d.lead || 108,
+            tamaño: d.size || 38,
+            alineación: 'centro',
+            fuente: d.font || 'Archivo Black',
+            color: d.fg || '#0b0b0d',
+          }),
+        ],
+      );
+      break;
+    }
+    case 'halftone': {
+      let mat = make(
+        13,
+        {
+          objetivo: 'Escala',
+          amplitud: 0.42,
+          frecuencia: 0.22,
+          velocidad: 2.0,
+          variableEje: 'r',
+        },
+        [
+          make(1, {
+            texto: d.texto,
+            filas: d.filas || 16,
+            columnas: d.cols || 12,
+            tamaño: d.size || 44,
+            interlineado: d.lead || 58,
+            alineación: 'centro',
+            fuente: d.font || 'Archivo Black',
+            color: d.fg || '#0b0b0d',
+          }),
+        ],
+      );
+      let paperNode = make(31, q, [mat]);
+      let ht = make(
+        45,
+        {
+          modo: d.modo || 'Puntos',
+          tamañoCelda: d.cell || 10,
+          ángulo: d.angle ?? 30,
+          colorClaro: d.light || '#f5f5f2',
+          colorOscuro: d.dark || '#0b0b0d',
+          contraste: 1.45,
+        },
+        [paperNode],
+      );
+      a = wrapFrame(ht);
+      break;
+    }
+    case 'mask': {
+      let fld = make(4, {
+        algoritmo: d.algo || 'Simplex',
+        escalaX: d.escala || 3.0,
+        escalaY: d.escala || 3.0,
+        velocidad: d.vel || 0.42,
+        contraste: 1.6,
+      });
+      a = make(
+        23,
+        {
+          umbralMin: d.umbral ?? 0.48,
+          granularidad: d.granularidad || 'Palabra',
+          deshilachadoBorde: 0.16,
+        },
+        [
+          grid(d.texto, {
+            tamaño: d.size || 26,
+            interlineado: d.lead || 34,
+            fuente: d.font || 'Archivo Black',
+            color: d.fg || '#f3f3ee',
+          }),
+          fld,
+        ],
+      );
+      if (d.lfoUmbral) {
+        let lfo = make(27, {
+          forma: 'Seno',
+          modoFrecuencia: 'Hz',
+          frecuencia: 0.35,
+          amplitud: 0.32,
+          offset: d.umbral ?? 0.48,
+        });
+        a.links = {
+          umbralMin: {
+            source: lfo.id,
+            amount: 1,
+            offset: 0,
+            mode: 'set',
+            enabled: true,
+          },
+        };
+      }
+      break;
+    }
+    case 'contour': {
+      let fld = make(4, {
+        algoritmo: d.algo || 'FBM',
+        escalaX: d.escala || 2.4,
+        escalaY: d.escala || 2.4,
+        octavas: 3,
+        velocidad: d.vel || 0.45,
+        contraste: 1.5,
+      });
+      let ct = make(
+        10,
+        {
+          modo: 'Isolíneas',
+          niveles: d.niveles || 5,
+          simplificación: 2.5,
+          iteracionesSuavizado: 2,
+        },
+        [fld],
+      );
+      let onC = path(
+        txt(d.texto, 20, {
+          copias: 60,
+          fuente: 'IBM Plex Sans Condensed',
+          peso: 700,
+          color: d.fg || '#0b0b0d',
+        }),
+        ct,
+        { espaciado: 1.4, compensarCurvatura: 0.55 },
+      );
+      a = wrapColor(onC);
+      break;
+    }
+    case 'field': {
+      let fA = make(4, {
+        algoritmo: d.algoA || 'Ondas seno',
+        escalaX: 3.8,
+        escalaY: 2.8,
+        velocidad: 0.6,
+      });
+      let fB = make(4, {
+        algoritmo: d.algoB || 'Anillos',
+        escalaX: 3.4,
+        escalaY: 3.4,
+        velocidad: 0.5,
+      });
+      let logic = make(24, { operación: d.op || 'ADD', recortar01: true }, [
+        fA,
+        fB,
+      ]);
+      let mat = grid(d.texto, {
+        filas: 30,
+        tamaño: d.size || 24,
+        interlineado: d.lead || 36,
+        fuente: d.font || 'Archivo Black',
+        color: d.fg || '#0b0b0d',
+      });
+      let disp = make(
+        16,
+        {
+          modoVector: d.modoVec || 'Gradiente',
+          fuerzaX: d.fx || 72,
+          fuerzaY: d.fy || 72,
+          escalarPorCampo: 0.75,
+          rotarPorCampo: 26,
+        },
+        [mat, logic],
+      );
+      a = d.stops
+        ? make(19, { modo: 'Por campo', paradas: d.stops }, [disp, logic])
+        : disp;
+      break;
+    }
+    case 'stagger': {
+      let env = make(47, {
+        ataque: 0.08,
+        decaimiento: 0.25,
+        sostenido: 0.5,
+        liberación: 0.35,
+        cicloBPM: true,
+        división: '2',
+        amplitud: 1,
+      });
+      let vor = make(37, {
+        texto: d.texto,
+        patrón: d.patron || 'Hexagonal',
+        cantidad: d.cant || 96,
+        radio: d.radio || 430,
+        fuente: d.font || 'Archivo Black',
+        tamaño: d.size || 32,
+        color: d.fg || '#0b0b0d',
+      });
+      let st = make(
+        44,
+        {
+          progreso: 0.5,
+          ventana: 0.38,
+          curva: d.curva || 'Suave',
+          orden: d.orden || 'Centro',
+          desplazamientoY: 60,
+          escalaInicial: 0.2,
+          rotaciónInicial: 24,
+          opacidadInicial: 0.05,
+        },
+        [vor],
+      );
+      st.links = {
+        progreso: {
+          source: env.id,
+          amount: 1,
+          offset: 0,
+          mode: 'set',
+          enabled: true,
+        },
+      };
+      a = wrapFrame(st);
+      break;
+    }
+    case 'kaleido': {
+      let lfo = make(27, {
+        forma: 'Seno',
+        modoFrecuencia: 'Hz',
+        frecuencia: 0.2,
+        amplitud: 70,
+        offset: 0,
+      });
+      let t = make(
+        13,
+        {
+          objetivo: 'Posición Y',
+          amplitud: 52,
+          frecuencia: 0.3,
+          velocidad: 2.0,
+        },
+        [
+          txt(d.texto, d.size || 38, {
+            copias: 10,
+            fuente: d.font || 'Syne',
+            color: d.fg || '#f3f3ee',
+          }),
+        ],
+      );
+      let kal = make(
+        42,
+        {
+          sectores: d.sectores || 6,
+          reflejarAlternos: true,
+          torsión: d.torsion || 28,
+          radioOffset: 90,
+        },
+        [t],
+      );
+      kal.links = {
+        torsión: {
+          source: lfo.id,
+          amount: 1,
+          offset: d.torsion || 28,
+          mode: 'set',
+          enabled: true,
+        },
+      };
+      let pNode = make(31, q, [kal]);
+      a = make(
+        46,
+        {
+          modo: d.tileMode || 'Espejo XY',
+          repeticionesX: d.rx || 2,
+          repeticionesY: d.ry || 2,
+        },
+        [pNode],
+      );
+      break;
+    }
+    case 'morph': {
+      let sA = make(5, {
+        primitiva: d.shapeA || 'Estrella',
+        radio: 395,
+        lados: 6,
+        resolución: 512,
+      });
+      let sB = make(5, {
+        primitiva: d.shapeB || 'Polígono',
+        radio: 395,
+        lados: 5,
+        resolución: 512,
+      });
+      let lfo = make(27, {
+        forma: 'Seno',
+        modoFrecuencia: 'Hz',
+        frecuencia: 0.32,
+        amplitud: 0.5,
+        offset: 0.5,
+      });
+      let m = make(40, { progreso: 0.5, cerrar: true, muestras: 256 }, [
+        sA,
+        sB,
+      ]);
+      m.links = {
+        progreso: {
+          source: lfo.id,
+          amount: 1,
+          offset: 0,
+          mode: 'set',
+          enabled: true,
+        },
+      };
+      let r = make(
+        38,
+        {
+          colorRelleno: d.bg || '#f5f5f2',
+          colorTrazo: d.stroke || '#001aff',
+          grosorTrazo: 2,
+          rellenar: false,
+          cerrar: true,
+        },
+        [m],
+      );
+      let onM = path(
+        txt(d.texto, d.size || 24, {
+          copias: 24,
+          fuente: d.font || 'Archivo Black',
+          color: d.fg || '#0b0b0d',
+        }),
+        m,
+        {
+          espaciado: 2.3,
+          compensarCurvatura: 0.45,
+          escalaPorCurvatura: 0,
+          bucle: true,
+        },
+      );
+      a = make(22, { modo: 'Normal', opacidadB: 1 }, [r, onM]);
+      break;
+    }
+    case 'blend': {
+      let aTxt = make(
+        13,
+        {
+          objetivo: 'Posición X',
+          amplitud: 110,
+          frecuencia: 0.24,
+          velocidad: 1.4,
+          variableEje: 'row',
+        },
+        [
+          make(1, {
+            texto: d.textoA,
+            filas: d.filas || 16,
+            columnas: d.cols || 10,
+            tamaño: d.size || 60,
+            interlineado: d.lead || 68,
+            alineación: 'centro',
+            fuente: d.font || 'Archivo Black',
+            color: d.colorA || '#001aff',
+          }),
+        ],
+      );
+      let bTxt = make(
+        13,
+        {
+          objetivo: 'Posición X',
+          amplitud: -110,
+          frecuencia: 0.24,
+          velocidad: 1.4,
+          variableEje: 'row',
+          fase: PI,
+        },
+        [
+          make(1, {
+            texto: d.textoB,
+            filas: d.filas || 16,
+            columnas: d.cols || 10,
+            tamaño: d.size || 60,
+            interlineado: d.lead || 68,
+            alineación: 'centro',
+            fuente: d.font || 'Archivo Black',
+            color: d.colorB || '#e01e00',
+          }),
+        ],
+      );
+      let bl = make(22, { modo: d.modo || 'Diferencia', opacidadB: 1 }, [
+        aTxt,
+        bTxt,
+      ]);
+      a = d.feedback
+        ? make(
+            25,
+            {
+              decaimiento: 0.78,
+              zoom: 1.006,
+              rotación: 0.4,
+              modoFusión: 'Diferencia',
+            },
+            [make(31, q, [bl])],
+          )
+        : wrapFrame(bl);
+      break;
+    }
+    case 'mutate': {
+      let lfo = make(27, {
+        forma: 'Triángulo',
+        modoFrecuencia: 'División BPM',
+        división: '1',
+        amplitud: 0.5,
+        offset: 0.5,
+      });
+      let mat = make(1, {
+        texto: d.texto,
+        filas: d.filas || 18,
+        columnas: d.cols || 18,
+        tamaño: d.size || 30,
+        interlineado: d.lead || 52,
+        alineación: 'centro',
+        fuente: d.font || 'Space Mono',
+        color: d.fg || '#c8ff00',
+      });
+      let mut = make(
+        30,
+        {
+          operación: d.op || 'Desplazamiento César',
+          progreso: 0.4,
+          semilla: 23,
+        },
+        [mat],
+      );
+      mut.links = {
+        progreso: {
+          source: lfo.id,
+          amount: 0.9,
+          offset: 0.05,
+          mode: 'set',
+          enabled: true,
+        },
+      };
+      let out = d.scatter
+        ? make(
+            18,
+            {
+              varX: 14,
+              varY: 8,
+              varRot: 8,
+              varEscala: 0.12,
+              animarSemilla: true,
+            },
+            [mut],
+          )
+        : mut;
+      a = d.postfx
+        ? make(
+            32,
+            {
+              ditheringBayer: d.postfx === 'bayer',
+              resplandor: d.postfx === 'glow' ? 0.42 : 0,
+            },
+            [make(31, q, [out])],
+          )
+        : out;
+      break;
+    }
+    default:
+      a = make(0);
+  }
+  return { node: a, paper: q };
 }
 
 function blankProject(title = 'Sin título') {
@@ -1782,4 +3989,14 @@ function blankProject(title = 'Sin título') {
   return p;
 }
 
-export { layout, example, titles, blank, finish, blankProject };
+export {
+  layout,
+  example,
+  titles,
+  categories,
+  exampleCategory,
+  demoMeta,
+  blank,
+  finish,
+  blankProject,
+};
